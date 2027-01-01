@@ -24,10 +24,16 @@ const BGM_TRACKS = {
 }
 
 const BGM_STATE_GAIN = {
-  title: 0.72,
-  camp: 0.74,
-  raid_explore: 0.62,
-  raid_combat: 0.88,
+  title: 0.62,
+  camp: 0.46,
+  raid_explore: 0.42,
+  raid_combat: 0.54,
+}
+
+const BGM_LEVEL_GAIN = {
+  soft: 0.18,
+  whisper: 0.09,
+  off: 0.0001,
 }
 
 const SFX_MANIFEST = {
@@ -76,6 +82,7 @@ export class AudioEngine {
     this.ready = false
     this._muted = false
     this._bgmEnabled = true
+    this._bgmLevel = 'soft' // 'soft' | 'whisper' | 'off'
     this._loadPrefs()
 
     // Buses
@@ -85,9 +92,13 @@ export class AudioEngine {
     this.reverbNode = null
     this.reverbReturn = null
     this.bgmGain = null
+    this.bgmDuckGain = null
+    this.bgmLowpass = null
+    this.bgmMidScoop = null
     this.ambienceGain = null
     this.sfxGain = null
     this.uiGain = null
+    this._stingerDuckUntil = 0
 
     // Organic Noise Buffers (ONLY for atmospheric snow-wind & soft heartbeat)
     this.pinkBuffer = null
@@ -132,13 +143,21 @@ export class AudioEngine {
   get bgmEnabled() { return this._bgmEnabled }
   set bgmEnabled(val) { this.setBgmEnabled(Boolean(val)) }
 
+  get bgmLevel() { return this._bgmLevel }
+
   _loadPrefs() {
     try {
       const raw = localStorage.getItem(AUDIO_PREFS_KEY)
       if (!raw) return
       const p = JSON.parse(raw)
       if (typeof p.muted === 'boolean') this._muted = p.muted
-      if (typeof p.bgmEnabled === 'boolean') this._bgmEnabled = p.bgmEnabled
+      if (typeof p.bgmLevel === 'string' && BGM_LEVEL_GAIN[p.bgmLevel] !== undefined) {
+        this._bgmLevel = p.bgmLevel
+        this._bgmEnabled = p.bgmLevel !== 'off'
+      } else if (typeof p.bgmEnabled === 'boolean') {
+        this._bgmEnabled = p.bgmEnabled
+        this._bgmLevel = p.bgmEnabled ? 'soft' : 'off'
+      }
     } catch { /* ignore */ }
   }
 
@@ -147,6 +166,7 @@ export class AudioEngine {
       localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
         muted: this._muted,
         bgmEnabled: this._bgmEnabled,
+        bgmLevel: this._bgmLevel,
       }))
     } catch { /* ignore */ }
   }
@@ -161,17 +181,29 @@ export class AudioEngine {
     }
   }
 
-  setBgmEnabled(enabled) {
-    this._bgmEnabled = Boolean(enabled)
+  setBgmLevel(level) {
+    const next = BGM_LEVEL_GAIN[level] !== undefined ? level : 'soft'
+    this._bgmLevel = next
+    this._bgmEnabled = next !== 'off'
     this._savePrefs()
     if (this.ready && this.bgmGain && this.ctx) {
       const now = this.ctx.currentTime
       this.bgmGain.gain.cancelScheduledValues(now)
-      this.bgmGain.gain.setTargetAtTime(this._bgmEnabled ? 0.56 : 0.0001, now, 0.18)
+      this.bgmGain.gain.setTargetAtTime(BGM_LEVEL_GAIN[next], now, 0.22)
       if (this._bgmEnabled && !this._activeBgmSource) {
         this._transitionBgmTo(this.musicState)
       }
     }
+  }
+
+  cycleBgmLevel() {
+    const next = this._bgmLevel === 'soft' ? 'whisper' : this._bgmLevel === 'whisper' ? 'off' : 'soft'
+    this.setBgmLevel(next)
+    return next
+  }
+
+  setBgmEnabled(enabled) {
+    this.setBgmLevel(enabled ? 'soft' : 'off')
   }
 
   setMusicState(state) {
@@ -182,7 +214,8 @@ export class AudioEngine {
     if (!this.ready) return
     this._transitionBgmTo(state)
     if (state === 'raid_combat' && prev !== 'raid_combat' && !this._muted && this._bgmEnabled) {
-      this._playSample('war_drum', { vol: 0.42, wet: 0.30, rate: 0.96 })
+      // Soft distant low-passed war-drum pulse instead of a loud intrusive bang
+      this._playSample('war_drum', { vol: 0.14, wet: 0.26, rate: 0.86, lowpass: 420 })
     }
   }
 
@@ -246,10 +279,29 @@ export class AudioEngine {
       this.reverbReturn.gain.value = 0.28
       this.reverbNode.connect(this.reverbReturn).connect(this.warmEq)
 
-      // 4. Dedicated Mixing Buses
+      // 4. Dedicated Mixing Buses (BGM shaped softly behind wind & foley so it NEVER feels intrusive!)
       this.bgmGain = this.ctx.createGain()
-      this.bgmGain.gain.value = this._bgmEnabled ? 0.56 : 0.0001
-      this.bgmGain.connect(this.warmEq)
+      this.bgmGain.gain.value = BGM_LEVEL_GAIN[this._bgmLevel] ?? BGM_LEVEL_GAIN.soft
+
+      this.bgmDuckGain = this.ctx.createGain()
+      this.bgmDuckGain.gain.value = 1.0
+
+      // Gentle distance EQ: roll off harsh string/drum clatter & carve 1.6kHz presence band
+      this.bgmLowpass = this.ctx.createBiquadFilter()
+      this.bgmLowpass.type = 'lowpass'
+      this.bgmLowpass.frequency.value = 2400
+      this.bgmLowpass.Q.value = 0.55
+
+      this.bgmMidScoop = this.ctx.createBiquadFilter()
+      this.bgmMidScoop.type = 'peaking'
+      this.bgmMidScoop.frequency.value = 1600
+      this.bgmMidScoop.Q.value = 0.85
+      this.bgmMidScoop.gain.value = -4.5
+
+      this.bgmGain.connect(this.bgmDuckGain).connect(this.bgmLowpass).connect(this.bgmMidScoop).connect(this.warmEq)
+      const bgmRevSend = this.ctx.createGain()
+      bgmRevSend.gain.value = 0.18
+      this.bgmMidScoop.connect(bgmRevSend).connect(this.reverbNode)
 
       this.ambienceGain = this.ctx.createGain()
       this.ambienceGain.gain.value = 0.34
@@ -412,7 +464,7 @@ export class AudioEngine {
     if (this._activeBgmKey === stateKey && this._activeBgmSource) return
 
     const now = this.ctx.currentTime
-    const fadeSec = stateKey === 'raid_combat' ? 0.95 : 1.65
+    const fadeSec = stateKey === 'raid_combat' ? 1.55 : 2.65
 
     // Smoothly fade out previous BGM track
     if (this._activeBgmSource && this._activeBgmGain) {
@@ -516,6 +568,10 @@ export class AudioEngine {
       ready: this.ready,
       muted: this._muted,
       bgmEnabled: this._bgmEnabled,
+      bgmLevel: this._bgmLevel,
+      bgmBusGain: this.bgmGain ? Number(this.bgmGain.gain.value.toFixed(4)) : 0,
+      bgmDuckGain: this.bgmDuckGain ? Number(this.bgmDuckGain.gain.value.toFixed(4)) : 1,
+      bgmLowpassHz: this.bgmLowpass ? this.bgmLowpass.frequency.value : 0,
       musicState: this.musicState,
       activeBgmKey: this._activeBgmKey,
       loadedBgmCount: this.bgmBuffers.size,
@@ -539,6 +595,17 @@ export class AudioEngine {
     }
 
     if (this._muted) return
+
+    // Gentle automatic BGM ducking during dialogues, menus, shops, or victory/defeat stingers
+    if (this.bgmDuckGain) {
+      const stingerDuck = now < this._stingerDuckUntil
+      const targetDuck = stingerDuck ? 0.22 : (opts && opts.duckBgm ? 0.56 : 1.0)
+      this.bgmDuckGain.gain.setTargetAtTime(targetDuck, now, stingerDuck ? 0.14 : 0.45)
+    }
+    if (this.bgmLowpass) {
+      const targetCut = (opts && opts.duckBgm) ? 1750 : (this.musicState === 'raid_combat' ? 2650 : 2350)
+      this.bgmLowpass.frequency.setTargetAtTime(targetCut, now, 0.42)
+    }
 
     // 1. Natural Breathing Winter Wind + Indoor Shelter Muffling
     this.windPhase += safeDt * (0.40 + snowIntensity * 0.42)
@@ -825,6 +892,7 @@ export class AudioEngine {
 
   playOutcomeStinger(kind = 'victory') {
     if (!this.ready || this._muted) return
+    if (this.ctx) this._stingerDuckUntil = Math.max(this._stingerDuckUntil, this.ctx.currentTime + 3.2)
     if (kind === 'victory') {
       this._playSample('stinger_victory', { vol: 0.72, rate: 1.0, jitter: 0, wet: 0.22, bus: this.uiGain })
     } else if (kind === 'defeat') {

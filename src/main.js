@@ -197,6 +197,8 @@ function boot() {
   let hero = null
   let arrowSys = null
   let skillMgr = null
+  let combatBgmEngageTimer = 0
+  let combatBgmHoldTimer = 0
   let enemies = []
   let allies = []
   let campResidents = []
@@ -1379,7 +1381,10 @@ function boot() {
     const pauseBgm = document.getElementById('btn-pause-bgm')
     if (titleMute) titleMute.textContent = audio.muted ? '声音：关' : '声音：开'
     if (pauseMute) pauseMute.textContent = audio.muted ? '全部声音：已静音' : '全部声音：开启'
-    if (pauseBgm) pauseBgm.textContent = audio.bgmEnabled ? '江湖配乐：开启' : '江湖配乐：已关闭'
+    if (pauseBgm) {
+      const lbl = audio.bgmLevel === 'soft' ? '江湖配乐：轻柔' : audio.bgmLevel === 'whisper' ? '江湖配乐：极轻' : '江湖配乐：已关闭'
+      pauseBgm.textContent = lbl
+    }
   }
   syncAudioButtons()
 
@@ -1392,9 +1397,14 @@ function boot() {
 
   function toggleBgmUI() {
     audio.unlock()
-    audio.bgmEnabled = !audio.bgmEnabled
+    const lv = audio.cycleBgmLevel ? audio.cycleBgmLevel() : (audio.bgmEnabled = !audio.bgmEnabled, audio.bgmEnabled ? 'soft' : 'off')
     syncAudioButtons()
-    showToast(audio.bgmEnabled ? '江湖配乐已开启' : '江湖配乐已关闭（保留环境与战斗音效）', 1.8)
+    const msg = lv === 'soft'
+      ? '江湖配乐：轻柔氛围'
+      : lv === 'whisper'
+        ? '江湖配乐：极轻远韵'
+        : '江湖配乐已关闭（保留环境与战斗音效）'
+    showToast(msg, 1.8)
   }
 
   // Tactile jade/wood micro-click on primary menu/tab/dialogue buttons
@@ -7700,15 +7710,25 @@ function boot() {
     }
     const lowVital = !titleOpen && sceneMode === 'raid' && hero && (hero.hp <= hero.maxHp * 0.42 || hero.warmth < 22 || hero.bleeding || Boolean(extracting))
     const criticalVital = !titleOpen && sceneMode === 'raid' && hero && (hero.hp <= hero.maxHp * 0.28 || hero.bleeding)
-    const activeBattle = !titleOpen && sceneMode === 'raid' && (
+    const rawBattle = !titleOpen && sceneMode === 'raid' && (
       Boolean(extracting && !extracting.isTunnel)
       || wantedStars > 0
-      || enemies.some((e) => !e.dead && e.alertState === 'combat' && hero && Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) < 24)
+      || enemies.some((e) => !e.dead && e.alertState === 'combat' && hero && Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) < 18)
     )
+    if (rawBattle) {
+      combatBgmEngageTimer = Math.min(2.0, (combatBgmEngageTimer || 0) + rawDt)
+      combatBgmHoldTimer = 5.0
+    } else {
+      combatBgmEngageTimer = 0
+      combatBgmHoldTimer = Math.max(0, (combatBgmHoldTimer || 0) - rawDt)
+    }
+    const activeBattle = sceneMode === 'raid' && !titleOpen && (combatBgmEngageTimer >= 1.1 || (combatBgmHoldTimer > 0 && audio.musicState === 'raid_combat'))
     const desiredMusic = titleOpen ? 'title' : (sceneMode === 'camp' || sceneMode === 'blackmarket') ? 'camp' : activeBattle ? 'raid_combat' : 'raid_explore'
+    const duckBgm = Boolean(cutsceneOpen || campDlgOpen || activeEncounter || pauseModalOpen || stashModalOpen || activeBmVendorId || departModalOpen || activePlotDrawer || invOpen)
     audio.updateSpatial(dt, hero.pos, world.hearths, liveMood.snowIntensity, Boolean(hero?.inShelter), Boolean(lowVital), Boolean(criticalVital), {
       musicState: desiredMusic,
       isUrban: Boolean(activeMapDef && activeMapDef.isUrban),
+      duckBgm,
     })
 
     // Screen-Edge Blood / Frost Danger Vignette & Channeled Healing Bar!
