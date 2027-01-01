@@ -134,15 +134,81 @@ export const SKILLS = {
     shortTag: '醉步 · 抽墨伏虎',
     desc: '武松景阳冈打虎绝杀：醉步仰饮瞬间抽空天地色彩入黑白水墨，三影扑杀唤出【墨虎啸魂图腾】撕裂双爪，跃空镇岳一掌回血回暖！',
   },
+  luzhishen_zen_smash: {
+    id: 'luzhishen_zen_smash',
+    name: '水磨禅杖震',
+    calligraphy: '禅杖镇岳',
+    seal: '禅',
+    ownerMercId: 'luzhishen',
+    ownerLabel: '花和尚 · 鲁智深绝学',
+    tier: 'hero',
+    learnCost: 220,
+    cooldown: 22.0,
+    staminaCost: 30,
+    range: 6.4,
+    damageMult: 3.05,
+    poiseDmg: 210,
+    audioStyle: 'tiger',
+    badgeColor: '#f6a84e',
+    accentHex: '#d46a22',
+    iconChar: '禅',
+    shortTag: '镇岳 · 范围破韧',
+    desc: '二龙山鲁智深六十二斤水磨禅杖绝艺：横扫蓄势后凌空重砸雪地，掀双层赤金震地波击飞群敌并致眩晕破韧！',
+  },
+  lujunyi_qilin_spear: {
+    id: 'lujunyi_qilin_spear',
+    name: '麒麟碎岳枪',
+    calligraphy: '麒麟碎岳',
+    seal: '麟',
+    ownerMercId: 'lujunyi',
+    ownerLabel: '玉麒麟 · 卢俊义绝学',
+    tier: 'hero',
+    learnCost: 320,
+    cooldown: 24.0,
+    staminaCost: 32,
+    range: 7.4,
+    damageMult: 3.55,
+    poiseDmg: 240,
+    audioStyle: 'blade',
+    badgeColor: '#6ef2c4',
+    accentHex: '#2eb88a',
+    iconChar: '麟',
+    shortTag: '三连 · 翠金贯阵',
+    desc: '河北三绝玉麒麟无双枪法：踏步连出两道翠金破风龙枪贯阵，终招【麒麟碎岳】裂地纵贯，重甲精英一枪破防！',
+  },
+  gongsunsheng_five_thunder: {
+    id: 'gongsunsheng_five_thunder',
+    name: '五雷天心诀',
+    calligraphy: '五雷天心',
+    seal: '雷',
+    ownerMercId: 'gongsunsheng',
+    ownerLabel: '入云龙 · 公孙胜绝学',
+    tier: 'hero',
+    learnCost: 360,
+    cooldown: 28.0,
+    staminaCost: 36,
+    range: 11.5,
+    damageMult: 2.95,
+    poiseDmg: 175,
+    audioStyle: 'star',
+    badgeColor: '#8ad8ff',
+    accentHex: '#48a4f0',
+    iconChar: '雷',
+    shortTag: '八卦 · 五雷轰顶',
+    desc: '蓟州二仙山天闲星正宗道法：踏罡展【金色八卦雷阵】，连降五道青金天雷轰击敌阵，感电灼烧兼大范围致盲！',
+  },
 }
 
 export const SKILL_ORDER = [
   'basic_snow_slash',
   'shixiu_triple_cleave',
   'shiqian_shadow_step',
+  'luzhishen_zen_smash',
+  'wusong_tiger_palm',
   'huarong_star_volley',
   'likui_whirlwind_axe',
-  'wusong_tiger_palm',
+  'lujunyi_qilin_spear',
+  'gongsunsheng_five_thunder',
 ]
 
 export function getSkillByMercId(mercId) {
@@ -1051,6 +1117,79 @@ export class SkillManager {
         createSkillVfxMaterial(this.globalUniforms, this.textures.afterimageSilh, { color: '#100e12', opacity: 0.0, brightness: 0.95 }),
         [(i - 1) * 0.48, 1.46, zOff], [0, Math.PI * 0.5 + (i - 1) * 0.12, 0],
       ))
+    } else if (def.id === 'luzhishen_zen_smash') {
+      windup = 0.46; burst = 0.72; hold = 0.22; dissipate = 1.85
+      beats.push(
+        { at: windup, kind: 'luzhishen_sweep', fired: false },
+        { at: windup + 0.34, kind: 'luzhishen_slam', fired: false },
+      )
+      parts.groundCrack = addMesh(
+        new THREE.PlaneGeometry(12.6, 12.6),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.groundCrack, { color: '#ffb84d', opacity: 0.0, brightness: 1.24 }),
+        [0, 0.09, 2.0], [-Math.PI * 0.5, 0, 0],
+      )
+      parts.shockWall = addMesh(
+        new THREE.CylinderGeometry(6.2, 3.6, 3.0, 36, 1, true),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.whirlwindWall, { color: '#ff9638', opacity: 0.0, brightness: 1.32 }),
+        [0, 1.5, 2.0],
+      )
+      parts.shockWall.material.uniforms.uUvScale.value.set(2.5, 1.0)
+      parts.slashMain = addMesh(
+        createCurvedSlashGeo(1.4, 6.2, Math.PI * 1.9, 0.20, 40),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.slashArc, { color: '#ffd27a', opacity: 0.0, brightness: 1.36 }),
+        [0, 1.2, 1.6], [0.08, 0, 0],
+      )
+    } else if (def.id === 'lujunyi_qilin_spear') {
+      windup = 0.42; burst = 0.84; hold = 0.20; dissipate = 1.75
+      beats.push(
+        { at: windup, kind: 'lujunyi_1', fired: false },
+        { at: windup + 0.26, kind: 'lujunyi_2', fired: false },
+        { at: windup + 0.54, kind: 'lujunyi_3', fired: false },
+      )
+      parts.lances = [-0.45, 0.45, 0].map((xOff, idx) => addMesh(
+        new THREE.PlaneGeometry(idx === 2 ? 2.6 : 1.7, idx === 2 ? 8.2 : 6.4),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.frostLance, {
+          color: idx === 2 ? '#78ffcf' : '#e6ff9e', opacity: 0.0, brightness: 1.44, additive: true,
+        }),
+        [xOff, 1.25 + (idx === 2 ? 0.15 : 0), idx === 2 ? 4.4 : 3.4], [-Math.PI * 0.5, 0, xOff * 0.14],
+      ))
+      parts.groundFan = addMesh(
+        new THREE.PlaneGeometry(9.6, 10.6),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.inkFan, { color: '#64e8bc', opacity: 0.0, brightness: 1.12 }),
+        [0, 0.08, 4.2], [-Math.PI * 0.5, 0, 0],
+      )
+      parts.groundCrack = addMesh(
+        new THREE.PlaneGeometry(7.8, 7.8),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.groundCrack, { color: '#7effd2', opacity: 0.0, brightness: 1.22 }),
+        [0, 0.09, 4.6], [-Math.PI * 0.5, 0, 0],
+      )
+    } else if (def.id === 'gongsunsheng_five_thunder') {
+      windup = 0.50; burst = 0.90; hold = 0.22; dissipate = 1.80
+      for (let k = 0; k < 5; k++) {
+        beats.push({ at: windup + k * 0.16, kind: `gongsun_bolt_${k}`, boltIdx: k, fired: false })
+      }
+      parts.baguaDisk = addMesh(
+        new THREE.PlaneGeometry(13.2, 13.2),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.starDisk, { color: '#ffe082', opacity: 0.0, brightness: 1.22 }),
+        [0, 0.08, 4.5], [-Math.PI * 0.5, 0, 0],
+      )
+      parts.ceilingSeal = addMesh(
+        new THREE.PlaneGeometry(12.4, 12.4),
+        createSkillVfxMaterial(this.globalUniforms, this.textures.starCeiling, { color: '#8ce6ff', opacity: 0.0, brightness: 1.48, additive: true }),
+        [0, 5.1, 4.5], [-Math.PI * 0.5, 0, 0],
+      )
+      const boltLayout = [[0, 4.6], [-2.6, 5.8], [2.6, 6.0], [-1.8, 8.6], [1.9, 8.8]]
+      parts.bolts = boltLayout.map(([lx, lz]) => {
+        const bG = new THREE.Group()
+        bG.position.set(lx, 0, lz)
+        const mat = createSkillVfxMaterial(this.globalUniforms, this.textures.starRainSpear, { color: '#a8f0ff', opacity: 0.0, brightness: 1.65, additive: true })
+        const g1 = new THREE.PlaneGeometry(1.35, 7.6)
+        const g2 = new THREE.PlaneGeometry(1.35, 7.6); g2.rotateY(Math.PI * 0.5)
+        disposables.push(g1, g2, mat)
+        bG.add(new THREE.Mesh(g1, mat), new THREE.Mesh(g2, mat))
+        group.add(bG)
+        return { mesh: bG, mat, lx, lz }
+      })
     }
 
     return {
@@ -1312,6 +1451,58 @@ export class SkillManager {
       if (hits > 0 && isHero && callbacks.onFloatingText) {
         callbacks.onFloatingText(caster.pos.clone().addScaledVector(fwd, 2.5), `伏虎镇岳 ×${hits}!`, '#ffede0')
       }
+    } else if (kind === 'luzhishen_sweep') {
+      this.audio.playWhoosh(0.75)
+      this.audio.playSkillBurst('blade')
+      this._moveCasterSafely(caster, world, fwd.x * 1.4, fwd.z * 1.4)
+      this.effects.spawnDust(caster.pos.x + fwd.x * 1.8, caster.pos.y + 0.7, caster.pos.z + fwd.z * 1.8, 16, '#f6c26e')
+      this._dealAreaDamage(inst, { dmgFrac: 0.36, poiseFrac: 0.45, circle: true, range: 5.4, knockback: 1.2, breakJars: true })
+    } else if (kind === 'luzhishen_slam') {
+      this.audio.playGongAlarm()
+      this.audio.playImpact(0.58)
+      const cx = caster.pos.x + fwd.x * 2.0, cz = caster.pos.z + fwd.z * 2.0
+      this.effects.spawnShockRing(cx, caster.pos.y + 0.3, cz, '#ffae42', 26, 7.6)
+      this.effects.spawnSparks(cx, caster.pos.y + 1.0, cz, 26, '#ffe284', '#d84824')
+      if (isHero && callbacks.onHitStop) callbacks.onHitStop(0.095, 0.42)
+      const hits = this._dealAreaDamage(inst, { centerX: cx, centerZ: cz, dmgFrac: 0.72, poiseFrac: 0.85, circle: true, range: 6.6, heavy: true, blindDur: 2.0, knockback: 3.2, breakJars: true })
+      if (hits > 0 && isHero && callbacks.onFloatingText) callbacks.onFloatingText(caster.pos, `禅杖震岳 ×${hits}!`, '#ffd27a')
+    } else if (kind === 'lujunyi_1' || kind === 'lujunyi_2' || kind === 'lujunyi_3') {
+      const isFinal = kind === 'lujunyi_3'
+      this.audio.playWhoosh(isFinal ? 0.86 : 1.28)
+      this.audio.playSkillBurst(isFinal ? 'tiger' : 'blade')
+      this._moveCasterSafely(caster, world, fwd.x * (isFinal ? 2.2 : 1.3), fwd.z * (isFinal ? 2.2 : 1.3))
+      this.effects.spawnSparks(caster.pos.x + fwd.x * 2.6, caster.pos.y + 1.2, caster.pos.z + fwd.z * 2.6, isFinal ? 28 : 14, '#7affcf', '#fff09e')
+      if (isHero && callbacks.onHitStop) callbacks.onHitStop(isFinal ? 0.088 : 0.032, isFinal ? 0.38 : 0.16)
+      const hits = this._dealAreaDamage(inst, {
+        dmgFrac: isFinal ? 0.56 : 0.30,
+        poiseFrac: isFinal ? 0.80 : 0.40,
+        minDot: isFinal ? 0.32 : 0.52,
+        range: isFinal ? 7.6 : 6.4,
+        heavy: isFinal,
+        knockback: isFinal ? 2.6 : 0.9,
+        breakJars: true,
+      })
+      if (isFinal && hits > 0 && isHero && callbacks.onFloatingText) {
+        callbacks.onFloatingText(caster.pos.clone().addScaledVector(fwd, 3.0), `麒麟碎甲 ×${hits}!`, '#7effd2')
+      }
+    } else if (kind.startsWith('gongsun_bolt_')) {
+      const b = parts.bolts?.[beat.boltIdx]
+      const cosY = Math.cos(opts.yaw), sinY = Math.sin(opts.yaw)
+      const bx = b ? (inst.group.position.x + b.lx * cosY + b.lz * sinY) : (caster.pos.x + fwd.x * 5.0)
+      const bz = b ? (inst.group.position.z - b.lx * sinY + b.lz * cosY) : (caster.pos.z + fwd.z * 5.0)
+      const by = world && world.getTerrainHeight ? world.getTerrainHeight(bx, bz) : caster.pos.y
+      this.audio.playSkillBurst('star')
+      if (beat.boltIdx === 0 || beat.boltIdx === 4) this.audio.playImpact(0.65)
+      this.effects.spawnShockRing(bx, by + 0.25, bz, '#88e4ff', 18, 4.8)
+      this.effects.spawnSparks(bx, by + 1.2, bz, 20, '#b8f4ff', '#ffe278')
+      if (isHero && beat.boltIdx === 4 && callbacks.onHitStop) callbacks.onHitStop(0.068, 0.34)
+      this._dealAreaDamage(inst, {
+        centerX: bx, centerZ: bz,
+        dmgFrac: 0.28, poiseFrac: 0.35,
+        circle: true, range: 4.4,
+        heavy: beat.boltIdx === 4,
+        burnDur: 2.8, blindDur: 1.8, knockback: 1.4, breakJars: true,
+      })
     }
   }
 
@@ -1552,6 +1743,55 @@ export class SkillManager {
         maxInkDesat = Math.max(maxInkDesat, inkEnv * gradeWeight)
         maxDarken = Math.max(maxDarken, 0.36 * inkEnv * gradeWeight)
         if (maxDarken === 0.36 * inkEnv * gradeWeight) bestTint = '#cccac4'
+      } else if (def.id === 'luzhishen_zen_smash') {
+        const sweepT = inst.t < windup ? 0 : Math.min(1, (inst.t - windup) / 0.32)
+        const slamT = inst.t < windup + 0.34 ? 0 : Math.min(1, (inst.t - (windup + 0.34)) / 0.28)
+        parts.slashMain.rotation.y = -0.8 + easeOutExpo(sweepT) * 2.4
+        parts.slashMain.material.uniforms.uReveal.value = sweepT <= 0 ? 0 : easeOutExpo(sweepT)
+        parts.slashMain.material.uniforms.uOpacity.value = sweepT <= 0 ? 0 : 0.94 * fadeAlpha
+        parts.shockWall.scale.set(0.45 + easeOutExpo(slamT) * 0.85, 0.5 + easeOutExpo(slamT) * 0.6, 0.45 + easeOutExpo(slamT) * 0.85)
+        parts.shockWall.rotation.y = inst.t * 5.2
+        parts.shockWall.material.uniforms.uOpacity.value = slamT <= 0 ? 0 : 0.78 * fadeAlpha
+        parts.groundCrack.scale.setScalar(0.35 + easeOutExpo(slamT) * 0.75)
+        parts.groundCrack.material.uniforms.uOpacity.value = slamT <= 0 ? 0 : 0.86 * slowDryAlpha
+        const gPulse = (inst.t >= windup ? fadeAlpha : tW * 0.4) * gradeWeight
+        maxDarken = Math.max(maxDarken, 0.46 * gPulse)
+        if (maxDarken === 0.46 * gPulse) bestTint = '#e89b4c'
+      } else if (def.id === 'lujunyi_qilin_spear') {
+        const starts = [windup, windup + 0.26, windup + 0.54]
+        parts.lances.forEach((m, idx) => {
+          const p = inst.t < starts[idx] ? 0 : Math.min(1, (inst.t - starts[idx]) / 0.24)
+          m.visible = p > 0
+          if (p > 0) {
+            m.scale.set(0.55 + easeOutExpo(p) * 0.65, 1, 0.2 + easeOutExpo(p) * 0.95)
+            m.material.uniforms.uOpacity.value = 0.96 * fadeAlpha
+          }
+        })
+        parts.groundFan.material.uniforms.uOpacity.value = inst.t < windup ? 0 : 0.66 * slowDryAlpha
+        parts.groundCrack.material.uniforms.uOpacity.value = inst.t < windup + 0.54 ? 0 : 0.82 * slowDryAlpha
+        const gPulse = (inst.t >= windup ? fadeAlpha : tW * 0.45) * gradeWeight
+        maxDarken = Math.max(maxDarken, 0.50 * gPulse)
+        if (maxDarken === 0.50 * gPulse) bestTint = '#58c8a2'
+      } else if (def.id === 'gongsunsheng_five_thunder') {
+        const openP = easeOutQuart(Math.min(1, inst.t / windup))
+        parts.baguaDisk.scale.setScalar(0.3 + 0.7 * openP)
+        parts.baguaDisk.rotation.z = inst.t * 0.65
+        parts.baguaDisk.material.uniforms.uOpacity.value = 0.54 * openP * slowDryAlpha
+        parts.ceilingSeal.scale.setScalar(0.4 + 0.6 * openP)
+        parts.ceilingSeal.rotation.z = -inst.t * 0.42
+        parts.ceilingSeal.material.uniforms.uOpacity.value = 0.90 * openP * fadeAlpha
+        parts.bolts.forEach((b, k) => {
+          const st = windup + k * 0.16
+          if (inst.t < st) { b.mat.uniforms.uOpacity.value = 0; return }
+          const dtB = inst.t - st
+          const flash = Math.max(0, 1 - dtB / 0.42)
+          b.mesh.position.y = 3.6
+          b.mesh.scale.set(0.8 + flash * 0.65, 1.0, 0.8 + flash * 0.65)
+          b.mat.uniforms.uOpacity.value = Math.min(1, flash * 1.4)
+        })
+        const gPulse = (inst.t >= windup ? fadeAlpha : easeInCubic(tW) * 0.8) * gradeWeight
+        maxDarken = Math.max(maxDarken, 0.72 * gPulse)
+        if (maxDarken === 0.72 * gPulse) bestTint = '#5898d8'
       }
 
       if (camera && inst.opts.isHero) {

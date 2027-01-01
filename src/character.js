@@ -2110,6 +2110,48 @@ export class HeroController {
           placeFootIK(rig, rig.legL, -0.30, 0, 0.46, 0.38, 0)
           placeFootIK(rig, rig.legR, 0.30, 0, -0.44, 0.30, 0)
         }
+      } else if (sid === 'luzhishen_zen_smash') {
+        if (sp.t < sp.windup) {
+          rig.pelvis.position.y = THREE.MathUtils.lerp(1.08, 0.86, wP)
+          rig.spine.rotation.set(-0.24 * wP, -0.35 * wP, 0)
+          rig.armR.shoulder.rotation.set(-2.45 * wP, 0.2, -0.25); rig.armL.shoulder.rotation.set(-2.2 * wP, -0.2, 0.25)
+        } else if (sp.t < sp.windup + sp.active) {
+          const leap = Math.sin(Math.min(1, aP * 1.1) * Math.PI)
+          rig.pelvis.position.y = 0.86 + leap * 0.72
+          rig.spine.rotation.set(THREE.MathUtils.lerp(-0.28, 0.52, aP), 0, 0)
+          const swingP = THREE.MathUtils.lerp(-2.55, -0.35, Math.pow(aP, 1.8))
+          rig.armR.shoulder.rotation.set(swingP, 0.12, -0.18); rig.armL.shoulder.rotation.set(swingP, -0.12, 0.18)
+        } else {
+          rig.pelvis.position.y = THREE.MathUtils.lerp(0.86, 1.08, rP)
+          rig.spine.rotation.x = 0.42 * (1 - rP)
+        }
+        placeFootIK(rig, rig.legL, -0.30, 0, 0.44, 0.38, 0)
+        placeFootIK(rig, rig.legR, 0.30, 0, -0.42, 0.32, 0)
+      } else if (sid === 'lujunyi_qilin_spear') {
+        if (sp.t < sp.windup) {
+          rig.pelvis.position.y = THREE.MathUtils.lerp(1.08, 0.88, wP)
+          rig.torso.rotation.set(0.18 * wP, -0.65 * wP, 0)
+          rig.armR.shoulder.rotation.set(-0.55, -0.35, -0.25); rig.armR.elbow.rotation.x = -1.25
+        } else if (sp.t < sp.windup + sp.active) {
+          const thrust = Math.sin((aP * 3) * Math.PI)
+          rig.pelvis.position.y = 0.88
+          rig.torso.rotation.set(0.24, 0.48 + thrust * 0.25, 0)
+          rig.armR.shoulder.rotation.set(-1.42, 0.15, -0.18); rig.armR.elbow.rotation.x = -0.12
+          rig.armL.shoulder.rotation.set(-1.25, 0.28, 0.24); rig.armL.elbow.rotation.x = -0.45
+        } else {
+          rig.pelvis.position.y = THREE.MathUtils.lerp(0.88, 1.08, rP)
+          rig.torso.rotation.y = 0.48 * (1 - rP)
+        }
+        placeFootIK(rig, rig.legL, -0.28, 0, 0.50, 0.38, 0)
+        placeFootIK(rig, rig.legR, 0.28, 0, -0.52, 0.30, 0)
+      } else if (sid === 'gongsunsheng_five_thunder') {
+        const lift = sp.t < sp.windup ? wP : sp.t < sp.windup + sp.active ? 1.0 : (1 - rP)
+        rig.pelvis.position.y = 1.06 + Math.sin(sp.t * 4.5) * 0.04 * lift
+        rig.spine.rotation.set(-0.16 * lift, 0, 0)
+        rig.armR.shoulder.rotation.set(-2.55 * lift, -0.15, -0.22); rig.armR.elbow.rotation.x = -0.18
+        rig.armL.shoulder.rotation.set(-1.25 * lift, 0.45, 0.32); rig.armL.elbow.rotation.x = -1.1
+        placeFootIK(rig, rig.legL, -0.24, 0, 0.28, 0.34, 0)
+        placeFootIK(rig, rig.legR, 0.24, 0, -0.28, 0.34, 0)
       }
       this.effects.fadeSlashTrail()
     } else if (this.state === 'attack') {

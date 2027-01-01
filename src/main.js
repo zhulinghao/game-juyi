@@ -8,6 +8,17 @@ import {
   getCampaignNodeById,
   computeGrandVision,
 } from './campaignMap.js'
+import {
+  STORY_CHAPTERS,
+  registerStoryChapter,
+  isStoryChapterUnlocked,
+  getCurrentActiveStoryChapter,
+  getNextLockedStoryChapter,
+  getMercRecruitmentState,
+  recordMapCleared,
+  collectPendingStoryBeats,
+  getStoryChapterById,
+} from './storyCampaign.js'
 import { buildMapWorld } from './worldMaps.js'
 import {
   OPENING_CUTSCENES, CAMP_OPENING_SCRIPT, getOpeningCgSrc, drawOpeningAtmosphere,
@@ -753,20 +764,37 @@ function boot() {
     }
     const dockMercsEl = document.getElementById('camp-dock-mercs')
     if (dockMercsEl) {
-      dockMercsEl.innerHTML = MERCENARIES.map((m) => {
+      const unlockedMercs = MERCENARIES.filter((m) => getMercRecruitmentState(m.id, save).unlocked)
+      const lockedMercCount = MERCENARIES.length - unlockedMercs.length
+      // Prioritize deployed -> hired -> unlocked available, keep compact (max 5 portraits + "+N 推进解锁" pill)
+      const ordered = [...unlockedMercs].sort((a, b) => {
+        const sA = (save.deployedMercs.includes(a.id) ? 4 : 0) + (save.hiredMercs.includes(a.id) ? 2 : 0)
+        const sB = (save.deployedMercs.includes(b.id) ? 4 : 0) + (save.hiredMercs.includes(b.id) ? 2 : 0)
+        return sB - sA
+      })
+      const shown = ordered.slice(0, 5)
+      const extraUnlocked = Math.max(0, ordered.length - shown.length)
+      const cardsHtml = shown.map((m) => {
         const hired = save.hiredMercs.includes(m.id)
         const dep = save.deployedMercs.includes(m.id)
         const hireCost = Math.max(40, Math.round(m.hireCost * BALANCE.economy.mercHireCostMult))
         const statusNm = dep ? `${m.name}·随行` : hired ? m.name : `${m.name}(${hireCost}银)`
         return `
           <div class="dx-partner-slot" data-dock-merc="${m.id}" title="${m.title} ${m.name} · ${m.role} · ${m.desc}">
-            <div class="dx-partner-box${dep ? ' deployed' : ''}" style="opacity:${hired ? 1 : 0.62}">
+            <div class="dx-partner-box${dep ? ' deployed' : ''}" style="opacity:${hired ? 1 : 0.72}">
               <img src="${getCharacterPixelPortrait(m.id)}" alt="${m.name}" />
             </div>
             <span class="dx-partner-nm${dep ? ' on' : ''}">${statusNm}</span>
           </div>
         `
       }).join('')
+      const moreSlot = (lockedMercCount > 0 || extraUnlocked > 0)
+        ? `<div class="dx-partner-slot" data-dock-open-hall="1" title="前往聚义忠义堂查看各卷势力名录（随地图推进解锁二龙山、卢俊义、公孙胜等）">
+            <div class="dx-partner-more"><span>名录</span><span style="color:#f5d078">${unlockedMercs.length}/${MERCENARIES.length}</span></div>
+            <span class="dx-partner-nm">${lockedMercCount > 0 ? '推图解锁' : '全部名册'}</span>
+          </div>`
+        : ''
+      dockMercsEl.innerHTML = cardsHtml + moreSlot
     }
   }
 
@@ -817,20 +845,18 @@ function boot() {
     const tag = document.getElementById('camp-vision-tag')
     const txt = document.getElementById('camp-vision-txt')
     if (!pill || !tag || !txt) return
-    const hLv = save.camp?.hall || 0
+    const curCh = getCurrentActiveStoryChapter(save)
+    const nextCh = getNextLockedStoryChapter(save)
     pill.classList.toggle('fulfilled', Boolean(save.visionFulfilled))
     if (save.visionFulfilled) {
       tag.textContent = '长明'
-      txt.textContent = '生辰纲归民 · 万户安冬'
-    } else if (hLv === 0) {
-      tag.textContent = '护民 · 壹'
-      txt.textContent = '兴建「忠义堂 Lv.1」'
-    } else if (hLv === 1) {
-      tag.textContent = '护民 · 贰'
-      txt.textContent = '夜闯大名 · 升忠义堂 Lv.2'
+      txt.textContent = '生辰纲归民 · 天罡聚首待抵汴梁'
+    } else if (nextCh && !nextCh.isFutureExtension) {
+      tag.textContent = `第${curCh.numeral}卷`
+      txt.textContent = `${curCh.shortTitle} · 下一章：${nextCh.shortTitle}`
     } else {
-      tag.textContent = '护民 · 终'
-      txt.textContent = '智取黄泥冈生辰纲'
+      tag.textContent = `第${curCh.numeral}卷`
+      txt.textContent = `${curCh.title} · 共图汴梁`
     }
   }
 
@@ -1731,10 +1757,13 @@ function boot() {
     frameEl.classList.add('ws-portrait-swap')
   }
 
-  // --- Phase 2: 3D 梁山雪夜实景宣纸对话 + 居中尖头宣纸抉择 ---
+  // --- Phase 2: 3D 梁山雪夜实景宣纸对话 + 可扩展剧情章节报信演出 ---
   let lastCampDlgPortrait = null
+  let activeCampDlgScript = CAMP_OPENING_SCRIPT
+  let activeCampDlgOnFinish = null
+
   function renderCampOpeningDialogue() {
-    const step = CAMP_OPENING_SCRIPT[campDlgStep]
+    const step = activeCampDlgScript[campDlgStep]
     if (!step) { closeCampOpeningDialogue(); return }
     const frameEl = document.getElementById('camp-dlg-portrait-frame')
     applyWanderingSwordPortrait(frameEl, document.getElementById('camp-dlg-portrait'), step.portrait)
@@ -1760,13 +1789,15 @@ function boot() {
       nextHint.style.display = 'none'
       startRichTypewriter(txtEl, richHtml, {
         speedMs: 18,
-        onDone: () => { if (campDlgOpen && !CAMP_OPENING_SCRIPT[campDlgStep]?.choices) nextHint.style.display = 'block' },
+        onDone: () => { if (campDlgOpen && !activeCampDlgScript[campDlgStep]?.choices) nextHint.style.display = 'block' },
       })
     }
   }
 
   function openCampOpeningDialogue() {
     if (sceneMode !== 'camp') return
+    activeCampDlgScript = CAMP_OPENING_SCRIPT
+    activeCampDlgOnFinish = null
     campDlgOpen = true
     campDlgStep = 0
     lastCampDlgPortrait = null
@@ -1788,19 +1819,68 @@ function boot() {
     syncHudForSceneMode()
   }
 
+  function playStoryChapterBeat(chapterOrId, { markSeen = true, onAfter = null } = {}) {
+    if (sceneMode !== 'camp') return false
+    const ch = typeof chapterOrId === 'string' ? getStoryChapterById(chapterOrId) : chapterOrId
+    if (!ch || !ch.storyBeat || !Array.isArray(ch.storyBeat.steps) || !ch.storyBeat.steps.length) return false
+    closePlotDrawer(); closeStashModal(); closeDepartModal(); closeInventory()
+    if (markSeen) {
+      if (!save.storySeen || typeof save.storySeen !== 'object') save.storySeen = {}
+      save.storySeen[ch.id] = true
+      persistSave(save, false)
+    }
+    activeCampDlgScript = ch.storyBeat.steps
+    activeCampDlgOnFinish = () => {
+      showCeremonyBanner({
+        seal: ch.storyBeat.seal || ch.numeral,
+        title: ch.storyBeat.ceremonyTitle || ch.title,
+        sub: ch.storyBeat.ceremonySub || ch.summary,
+        tone: ch.storyBeat.tone || 'gold',
+      })
+      if (audio.playChime) audio.playChime(783.99)
+      if (onAfter) onAfter()
+    }
+    campDlgOpen = true
+    campDlgStep = 0
+    lastCampDlgPortrait = null
+    if (audio.playScrollOpen) audio.playScrollOpen()
+    renderCampOpeningDialogue()
+    campDlgEl?.classList.add('open')
+    syncHudForSceneMode()
+    return true
+  }
+
+  function flushPendingStoryBeats() {
+    if (sceneMode !== 'camp' || titleOpen || campDlgOpen || raidResultOpen) return false
+    const pending = collectPendingStoryBeats(save)
+    if (!pending.length) return false
+    const nextCh = pending[0]
+    return playStoryChapterBeat(nextCh, {
+      markSeen: true,
+      onAfter: () => {
+        syncHudForSceneMode()
+        setTimeout(() => flushPendingStoryBeats(), 500)
+      },
+    })
+  }
+
   function closeCampOpeningDialogue() {
     finishTypewriter(document.getElementById('camp-dlg-text'))
     campDlgOpen = false
     lastCampDlgPortrait = null
     campDlgEl?.classList.remove('open')
+    const cb = activeCampDlgOnFinish
+    activeCampDlgOnFinish = null
+    activeCampDlgScript = CAMP_OPENING_SCRIPT
     syncHudForSceneMode()
+    if (cb) cb()
   }
 
   document.getElementById('camp-dlg-box')?.addEventListener('click', () => {
     if (!campDlgOpen) return
     const txtEl = document.getElementById('camp-dlg-text')
     if (finishTypewriter(txtEl)) return
-    const step = CAMP_OPENING_SCRIPT[campDlgStep]
+    const step = activeCampDlgScript[campDlgStep]
     if (step && step.choices) return
     campDlgStep++
     if (audio.playScrollOpen) audio.playScrollOpen()
@@ -3652,9 +3732,9 @@ function boot() {
     const detailEl = document.getElementById('tome-skill-detail')
     if (learnedCntEl) learnedCntEl.textContent = `已习得 ${save.learnedSkills.length}/${SKILL_ORDER.length}`
 
-    // 6-slot radial skill wheel — puts basic_snow_slash at iconic 6 o'clock bottom throne!
-    const WHEEL_ANGLES_DEG = [90, 30, -30, -90, -150, 150]
-    const WHEEL_RADIUS = 148
+    // 9-slot radial skill wheel — exact 1:1 symmetry matching reference (6 o'clock throne + open 12 o'clock golden star tip!)
+    const WHEEL_ANGLES_DEG = [90, 50, 10, -30, -70, -110, -150, 170, 130]
+    const WHEEL_RADIUS = 156
     if (wheelEl) {
       const nodesHtml = SKILL_ORDER.map((sid, idx) => {
         const s = SKILLS[sid]
@@ -3664,7 +3744,8 @@ function boot() {
         const inR = save.equippedSkills[1] === sid
         const equipped = inQ || inR
         const isSel = selectedTomeSkillId === sid
-        const rad = (WHEEL_ANGLES_DEG[idx] * Math.PI) / 180
+        const deg = WHEEL_ANGLES_DEG[idx] !== undefined ? WHEEL_ANGLES_DEG[idx] : (90 + idx * (360 / SKILL_ORDER.length))
+        const rad = (deg * Math.PI) / 180
         const dx = Math.round(Math.cos(rad) * WHEEL_RADIUS)
         const dy = Math.round(Math.sin(rad) * WHEEL_RADIUS)
         const imgSrc = TOME_UI_ASSETS?.skillMedallions?.[sid] || ''
@@ -3696,6 +3777,7 @@ function boot() {
     const inQ = save.equippedSkills[0] === s.id
     const inR = save.equippedSkills[1] === s.id
     const ownerMerc = s.ownerMercId ? MERCENARIES.find((m) => m.id === s.ownerMercId) : null
+    const ownerRecState = ownerMerc ? getMercRecruitmentState(ownerMerc.id, save) : null
     const ownerHired = !ownerMerc || save.hiredMercs.includes(ownerMerc.id)
     const medImg = TOME_UI_ASSETS?.skillMedallions?.[s.id] || ''
     const canDemoCast = learned && (sceneMode === 'camp' || sceneMode === 'raid')
@@ -3746,6 +3828,13 @@ function boot() {
           <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto">
             <button type="button" class="ds-btn parch" data-tome-learn-merc="${ownerMerc.id}" style="width:100%;padding:8px 12px">向【${ownerMerc.name}】请教习得（${cost} 纹银）</button>
             <div style="font-size:11px;color:#b8a88e;text-align:center">或携${ownerMerc.name}出征平安撤离 1 次免费顿悟</div>
+          </div>
+        `
+      } else if (ownerMerc && ownerRecState && !ownerRecState.unlocked) {
+        actHtml = `
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
+            <div style="font-size:11.5px;color:${ownerRecState.factionColor};text-align:center;font-weight:900">势力未启 · ${ownerRecState.chapter.title}（${ownerRecState.factionName}）</div>
+            <div style="font-size:11px;color:#cbb896;text-align:center">${ownerRecState.lockReason}，即可招募【${ownerMerc.title} · ${ownerMerc.name}】请教习得</div>
           </div>
         `
       } else if (ownerMerc) {
@@ -3840,7 +3929,7 @@ function boot() {
       `
     }
 
-    // Right Outer Hanging Hero Roster Cards (Protagonist 归舟 + 5 Liangshan Heroes!)
+    // Right Outer Hanging Hero Roster Cards (Protagonist 归舟 + top 5 Liangshan Roster slots, keeping crisp 6-card frame!)
     const rosterEl = document.getElementById('inv-roster-col')
     if (rosterEl) {
       const heroBadges = [`
@@ -3849,13 +3938,23 @@ function boot() {
           <span class="tome-deploy-tag">出战</span>
         </div>
       `]
-      for (const m of MERCENARIES) {
+      const prioritizedMercs = [...MERCENARIES].sort((a, b) => {
+        const ra = getMercRecruitmentState(a.id, save).unlocked ? 1 : 0
+        const rb = getMercRecruitmentState(b.id, save).unlocked ? 1 : 0
+        const sa = (save.deployedMercs.includes(a.id) ? 8 : 0) + (save.hiredMercs.includes(a.id) ? 4 : 0) + ra * 2 + (a.skillId ? 1 : 0)
+        const sb = (save.deployedMercs.includes(b.id) ? 8 : 0) + (save.hiredMercs.includes(b.id) ? 4 : 0) + rb * 2 + (b.skillId ? 1 : 0)
+        return sb - sa
+      }).slice(0, 5)
+      for (const m of prioritizedMercs) {
+        const rec = getMercRecruitmentState(m.id, save)
         const hired = save.hiredMercs.includes(m.id)
         const dep = save.deployedMercs.includes(m.id)
         const cls = ['tome-hero-badge', dep ? 'is-deployed' : '', !hired ? 'is-locked' : ''].filter(Boolean).join(' ')
         const tip = hired
           ? `${m.title} · ${m.name}（${dep ? '已随行出战' : '寨中待命'} · ${sceneMode === 'camp' ? '点击切换随行' : '出征前在梁山寨调整'}）`
-          : `${m.title} · ${m.name}（尚未招募 · 兴建忠义堂招募）`
+          : rec.unlocked
+            ? `${m.title} · ${m.name}（${rec.factionName} · 已开放招揽，赴忠义堂招募）`
+            : `${m.title} · ${m.name}（${rec.factionName} · ${rec.lockReason}）`
         heroBadges.push(`
           <div class="${cls}" data-tome-merc="${m.id}" title="${tip}">
             <div class="tome-hero-badge-clip">
@@ -4751,6 +4850,11 @@ function boot() {
 
   function hireMercenaryById(mId, cost) {
     if ((save.camp.hall || 0) < 1) { showToast('需先兴建【聚义忠义堂 Lv.1】'); return false }
+    const rec = getMercRecruitmentState(mId, save)
+    if (!rec.unlocked) {
+      showToast(`尚未解锁【${rec.factionName}】：${rec.lockReason}`, 3.2)
+      return false
+    }
     if (save.totalSilver < cost) { showToast('纹银不足'); return false }
     save.totalSilver -= cost
     if (!save.hiredMercs.includes(mId)) save.hiredMercs.push(mId)
@@ -4870,45 +4974,82 @@ function boot() {
       if (bDef.id === 'hall') {
         ensureHeroSkills()
         const maxM = getMaxDeployableMercs(save.camp)
+        const recruitChapters = STORY_CHAPTERS.filter((c) => Array.isArray(c.unlockedMercIds) && c.unlockedMercIds.length > 0)
         extraHtml = `
           <div>
-            <div class="pd-section-t">招募好汉与请教绝学 (${save.deployedMercs.length}/${maxM})</div>
-            <div class="pd-list">
-              ${MERCENARIES.map((m) => {
-                const hired = save.hiredMercs.includes(m.id), dep = save.deployedMercs.includes(m.id)
-                const cost = Math.max(40, Math.round(m.hireCost * BALANCE.economy.mercHireCostMult))
-                const canHire = !hired && lv >= 1 && save.totalSilver >= cost
-                const sk = getSkillByMercId(m.id)
-                const learned = sk && save.learnedSkills.includes(sk.id)
-                const inQ = sk && save.equippedSkills[0] === sk.id
-                const inR = sk && save.equippedSkills[1] === sk.id
-                const canLearn = hired && sk && !learned && save.totalSilver >= (sk.learnCost || 60)
-                return `
-                  <div class="pd-row${dep ? ' active' : ''}" style="flex-direction:column;align-items:stretch;gap:6px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                      <div style="min-width:0">
-                        <div style="font-size:13px;font-weight:800;color:var(--ivory)">${m.title} · ${m.name}</div>
-                        <div style="font-size:11px;color:var(--ivory-dim)">${m.role} · 血 ${m.hp} 攻 ${m.damage}</div>
+            <div class="pd-section-t">分卷势力招揽与绝学请教（随行 ${save.deployedMercs.length}/${maxM}）</div>
+            <div class="pd-list" style="gap:10px">
+              ${recruitChapters.map((ch) => {
+                const chOpen = isStoryChapterUnlocked(ch, save)
+                const chMercs = ch.unlockedMercIds.map((id) => MERCENARIES.find((m) => m.id === id)).filter(Boolean)
+                const replayBtn = chOpen && ch.storyBeat
+                  ? `<button class="ghost-btn" data-pd-story-replay="${ch.id}" style="padding:1px 7px;font-size:10px">重温剧情</button>`
+                  : ''
+                if (!chOpen) {
+                  const previewNames = chMercs.map((m) => `${m.title}·${m.name}`).join('、')
+                  return `
+                    <div class="pd-ch-block">
+                      <div class="pd-ch-hdr locked">
+                        <span class="pd-ch-title">${ch.title}</span>
+                        <span class="pd-ch-badge" style="color:${ch.factionColor}">未解锁 · ${ch.factionBadge}</span>
                       </div>
-                      ${hired
-                        ? `<button class="ds-btn ${dep ? 'moss' : ''}" data-pd-merc-toggle="${m.id}" style="padding:4px 9px;font-size:11px;white-space:nowrap">${dep ? '已随行' : '派遣'}</button>`
-                        : `<button class="ds-btn ${canHire ? 'gold' : ''}" data-pd-merc-hire="${m.id}" data-pd-merc-cost="${cost}" ${canHire ? '' : 'disabled'} style="padding:4px 9px;font-size:11px;white-space:nowrap">${lv < 1 ? '需Lv.1' : `${cost}银`}</button>`
-                      }
+                      <div class="pd-ch-lock-box">
+                        <div class="pd-ch-lock-hint">🔒 ${ch.unlockHint}</div>
+                        <div class="pd-ch-lock-preview">可招揽名录：${previewNames}</div>
+                      </div>
                     </div>
-                    ${sk ? `
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:4px;border-top:1px solid rgba(190,158,104,0.22)">
-                        <span style="font-size:11px;color:${sk.badgeColor};font-weight:800">绝学 · ${sk.name}</span>
-                        <div style="display:flex;gap:4px">
-                          ${learned
-                            ? `<button class="ds-btn ${inQ ? 'parch' : ''}" data-equip-skill="${sk.id}" data-equip-slot="0" style="padding:2px 7px;font-size:10.5px">${inQ ? 'Q✓' : '配Q'}</button>
-                               <button class="ds-btn ${inR ? 'moss' : ''}" data-equip-skill="${sk.id}" data-equip-slot="1" style="padding:2px 7px;font-size:10.5px">${inR ? 'R✓' : '配R'}</button>`
-                            : hired
-                              ? `<button class="ds-btn ${canLearn ? 'parch' : ''}" data-learn-skill="${m.id}" ${canLearn ? '' : 'disabled'} style="padding:2px 8px;font-size:10.5px">请教(${sk.learnCost}银)</button>`
-                              : `<span style="font-size:10px;color:var(--ivory-muted)">入伙可习</span>`
-                          }
-                        </div>
+                  `
+                }
+                return `
+                  <div class="pd-ch-block">
+                    <div class="pd-ch-hdr" style="border-left-color:${ch.factionColor}">
+                      <span class="pd-ch-title">${ch.title}</span>
+                      <div style="display:flex;align-items:center;gap:5px">
+                        ${replayBtn}
+                        <span class="pd-ch-badge" style="color:${ch.factionColor}">${ch.factionName}</span>
                       </div>
-                    ` : ''}
+                    </div>
+                    ${chMercs.map((m) => {
+                      const hired = save.hiredMercs.includes(m.id), dep = save.deployedMercs.includes(m.id)
+                      const cost = Math.max(40, Math.round(m.hireCost * BALANCE.economy.mercHireCostMult))
+                      const canHire = !hired && lv >= 1 && save.totalSilver >= cost
+                      const sk = getSkillByMercId(m.id)
+                      const learned = sk && save.learnedSkills.includes(sk.id)
+                      const inQ = sk && save.equippedSkills[0] === sk.id
+                      const inR = sk && save.equippedSkills[1] === sk.id
+                      const canLearn = hired && sk && !learned && save.totalSilver >= (sk.learnCost || 60)
+                      return `
+                        <div class="pd-row${dep ? ' active' : ''}" style="flex-direction:column;align-items:stretch;gap:6px">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                              <div class="pd-merc-ava"><img src="${getCharacterPixelPortrait(m.id)}" alt="${m.name}" /></div>
+                              <div style="min-width:0">
+                                <div style="font-size:13px;font-weight:800;color:var(--ivory)">${m.title} · ${m.name}</div>
+                                <div style="font-size:11px;color:var(--ivory-dim)">${m.role} · 血 ${m.hp} 攻 ${m.damage}</div>
+                              </div>
+                            </div>
+                            ${hired
+                              ? `<button class="ds-btn ${dep ? 'moss' : ''}" data-pd-merc-toggle="${m.id}" style="padding:4px 9px;font-size:11px;white-space:nowrap">${dep ? '已随行' : '派遣'}</button>`
+                              : `<button class="ds-btn ${canHire ? 'gold' : ''}" data-pd-merc-hire="${m.id}" data-pd-merc-cost="${cost}" ${canHire ? '' : 'disabled'} style="padding:4px 9px;font-size:11px;white-space:nowrap">${lv < 1 ? '需Lv.1' : `${cost}银`}</button>`
+                            }
+                          </div>
+                          ${sk ? `
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:4px;border-top:1px solid rgba(190,158,104,0.22)">
+                              <span style="font-size:11px;color:${sk.badgeColor};font-weight:800">绝学 · ${sk.name}</span>
+                              <div style="display:flex;gap:4px">
+                                ${learned
+                                  ? `<button class="ds-btn ${inQ ? 'parch' : ''}" data-equip-skill="${sk.id}" data-equip-slot="0" style="padding:2px 7px;font-size:10.5px">${inQ ? 'Q✓' : '配Q'}</button>
+                                     <button class="ds-btn ${inR ? 'moss' : ''}" data-equip-skill="${sk.id}" data-equip-slot="1" style="padding:2px 7px;font-size:10.5px">${inR ? 'R✓' : '配R'}</button>`
+                                  : hired
+                                    ? `<button class="ds-btn ${canLearn ? 'parch' : ''}" data-learn-skill="${m.id}" ${canLearn ? '' : 'disabled'} style="padding:2px 8px;font-size:10.5px">请教(${sk.learnCost}银)</button>`
+                                    : `<span style="font-size:10px;color:var(--ivory-muted)">入伙可习</span>`
+                                }
+                              </div>
+                            </div>
+                          ` : `<div style="font-size:10.5px;color:#a89a84">普通草莽义士 · 无宗师绝学，物美价廉前期护卫</div>`}
+                        </div>
+                      `
+                    }).join('')}
                   </div>
                 `
               }).join('')}
@@ -5063,6 +5204,8 @@ function boot() {
     if (eqBtn) { equipHeroSkill(Number(eqBtn.dataset.equipSlot), eqBtn.dataset.equipSkill); return }
     const rgBtn = e.target.closest('[data-pd-refugee-gift]')
     if (rgBtn) { claimRefugeeGift(); return }
+    const repStory = e.target.closest('[data-pd-story-replay]')
+    if (repStory) { playStoryChapterBeat(repStory.dataset.pdStoryReplay, { markSeen: false }); return }
   })
 
   // Clean Single-Purpose Event Listeners for Camp HUD, Black Market HUD, Stash, Vendors & Settlement
@@ -5083,6 +5226,7 @@ function boot() {
     const act = btn.dataset.rrAct
     closeRaidResultModal()
     if (act === 'blackmarket') enterBlackMarket(false)
+    else setTimeout(() => flushPendingStoryBeats(), 220)
   })
 
   // 3D Facility & Black-Market Vendor Floating Pins Click Handler!
@@ -5126,6 +5270,11 @@ function boot() {
     if (drBtn) { openPlotDrawer(drBtn.dataset.dockDrawer); return }
   })
   document.getElementById('camp-dock-mercs')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-dock-open-hall]')) {
+      selectedCampPlotId = 'hall'; campFocusPlotId = 'hall'
+      openPlotDrawer('hall')
+      return
+    }
     const slot = e.target.closest('[data-dock-merc]')
     if (!slot) return
     const mId = slot.dataset.dockMerc
@@ -5510,6 +5659,31 @@ function boot() {
       return
     }
 
+    if (node.kind === 'faction') {
+      const ch = node.chapterId ? getStoryChapterById(node.chapterId) : null
+      const allied = ch ? isStoryChapterUnlocked(ch, save) : false
+      const mercNames = (ch?.unlockedMercIds || []).map((id) => {
+        const m = MERCENARIES.find((x) => x.id === id)
+        return m ? `${m.title}·${m.name}` : id
+      }).join('、')
+      cardEl.innerHTML = `
+        <div class="cm-fc-kicker">
+          <span>${node.tag}</span>
+          <span class="cm-fc-tag${allied ? '' : ' locked'}" style="${allied ? 'color:#ffdf88' : ''}">${allied ? '已会盟 · 可招揽' : '尚未会盟'}</span>
+        </div>
+        <div class="cm-fc-title">${node.name}</div>
+        <div class="cm-fc-brief">${highlightText(node.brief, 'dark')}</div>
+        <div class="cm-story-pill"><span>势力名录：${mercNames}</span></div>
+        <div class="cm-fc-foot">
+          <span style="font-size:11px;color:var(--ivory-dim)">${allied ? '已入聚义厅名册' : (ch?.unlockHint || '推进战局解锁')}</span>
+          ${allied
+            ? '<button class="ds-btn parch cm-fc-cta" data-cm-action="openHall">赴聚义厅礼请 ▸</button>'
+            : `<button class="ds-btn parch cm-fc-cta" data-cm-action="departCangzhou">先破沧州 ▸</button>`}
+        </div>
+      `
+      return
+    }
+
     if (node.kind === 'frontier') {
       cardEl.innerHTML = `
         <div class="cm-fc-kicker"><span>${node.tag}</span><span class="cm-fc-tag fog">黑雾封锁</span></div>
@@ -5549,6 +5723,17 @@ function boot() {
         </div>
       </div>
     ` : ''
+    const nextFactionPreview = m.id === 'cangzhou'
+      ? '攻克推进：解锁【二龙山义军】鲁智深 · 武松 · 花荣'
+      : m.id === 'daming'
+        ? '攻克推进：解锁【河北名宿】玉麒麟 卢俊义 · 黑旋风 李逵'
+        : m.id === 'huangnigang'
+          ? '攻克推进：解锁【天罡星宿】入云龙 公孙胜'
+          : ''
+    const isMapDone = Array.isArray(save.clearedMaps) && save.clearedMaps.includes(m.id)
+    const storyPreviewHtml = nextFactionPreview
+      ? `<div class="cm-story-pill" style="${isMapDone ? 'border-color:rgba(114,232,190,0.55);color:#9bf5d8' : ''}">${isMapDone ? '✓ 已攻克 · ' : '✦ '}${nextFactionPreview}</div>`
+      : ''
     cardEl.innerHTML = `
       <div class="cm-fc-kicker">
         <span>${node.tag} · ${m.threatLabel}</span>
@@ -5556,6 +5741,7 @@ function boot() {
       </div>
       <div class="cm-fc-title">${m.name}</div>
       <div class="cm-fc-brief">${highlightText(node.brief, 'dark')}</div>
+      ${storyPreviewHtml}
       ${silverRowHtml}
       <div class="cm-fc-foot">
         <span style="font-size:11.5px;color:var(--ivory-dim)">${m.isTutorial ? '紧凑小图 · 零风险演武' : allyNote}</span>
@@ -5633,6 +5819,12 @@ function boot() {
       closeDepartModal()
     } else if (type === 'enterBlackMarket') {
       closeDepartModal(); enterBlackMarket(false)
+    } else if (type === 'openHall') {
+      closeDepartModal(); openPlotDrawer('hall')
+    } else if (type === 'departCangzhou') {
+      save.selectedMapId = 'cangzhou'
+      closeDepartModal()
+      startRaid(false, 'cangzhou')
     } else if (type === 'openVision') {
       selectCampaignNode('bianliang')
     } else if (type === 'depart') {
@@ -6016,6 +6208,15 @@ function boot() {
       }
 
       const notes = []
+      if (!activeMapDef.isTutorial) {
+        const justClearedMap = recordMapCleared(save, activeMapDef.id)
+        if (justClearedMap) {
+          const pendingBeats = collectPendingStoryBeats(save)
+          for (const ch of pendingBeats) {
+            notes.push({ color: ch.factionColor || '#ffe28a', html: `✦ 剧情推进【${ch.title}】：聚义厅已开放招揽【${ch.factionName}】！归寨将触发报信演出` })
+          }
+        }
+      }
       if (returnedPocketSilver > 0) {
         notes.push({ color: '#fae69e', html: `随身盘缠安全归库 +${returnedPocketSilver} 银（寨库现存 ${save.totalSilver} 银）` })
       }
@@ -6690,7 +6891,7 @@ function boot() {
       if (code === 'Enter' || code === 'Space') {
         e.preventDefault()
         if (finishTypewriter(document.getElementById('camp-dlg-text'))) return
-        const step = CAMP_OPENING_SCRIPT[campDlgStep]
+        const step = activeCampDlgScript[campDlgStep]
         if (step && !step.choices) { campDlgStep++; if (audio.playScrollOpen) audio.playScrollOpen(); renderCampOpeningDialogue() }
       }
       return
@@ -7121,6 +7322,22 @@ function boot() {
     openDepartModal,
     closeDepartModal,
     selectCampaignNode,
+    story: {
+      chapters: STORY_CHAPTERS,
+      registerStoryChapter,
+      getMercRecruitmentState: (mId) => getMercRecruitmentState(mId, save),
+      clearMapDemo(mapId) {
+        const did = recordMapCleared(save, mapId)
+        persistSave(save, false)
+        syncHudForSceneMode()
+        if (activePlotDrawer) renderPlotDrawer()
+        if (departModalOpen) renderDepartModal(false)
+        if (invOpen) renderInventoryModal()
+        return did
+      },
+      playStoryBeatDemo: (chId) => playStoryChapterBeat(chId, { markSeen: false }),
+      flushPendingStoryBeats,
+    },
     getWuxiaCursors: () => WUXIA_CURSORS,
     openIntroPrologue,
     openCampOpeningDialogue,

@@ -5,8 +5,9 @@
  */
 import { PORTRAIT_ASSETS, HD_PORTRAIT_ASSETS } from './portraitAssets.js'
 import { TOME_UI_ASSETS } from './tomeUiAssets.js'
+import { WORLD_MAP_ART, EXTRA_PORTRAITS } from './worldMapArt.js'
 
-export { TOME_UI_ASSETS }
+export { TOME_UI_ASSETS, WORLD_MAP_ART, EXTRA_PORTRAITS }
 
 function svgToDataUrl(svg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`
@@ -248,6 +249,8 @@ function getCachedImage(src) {
 
 export function getCharacterPixelPortrait(key) {
   if (key === 'linchongFull' && HD_PORTRAIT_ASSETS.linchong) return HD_PORTRAIT_ASSETS.linchong
+  if (key === 'luzhishen') return PORTRAIT_ASSETS.monk || HD_PORTRAIT_ASSETS.monk
+  if (EXTRA_PORTRAITS[key]) return EXTRA_PORTRAITS[key]
   if (PORTRAIT_ASSETS[key]) return PORTRAIT_ASSETS[key]
   if (key === 'wusong') return buildWusongPixelPortrait()
   return PORTRAIT_ASSETS.merchant
@@ -259,8 +262,10 @@ export function getCharacterPixelPortrait(key) {
  * - While using legacy opaque pixel portraits, applies feathered upper dissolution + crisp bottom diamond V-crop.
  */
 export function getDialoguePortraitMeta(key) {
+  if (key === 'luzhishen' && HD_PORTRAIT_ASSETS.monk) return { src: HD_PORTRAIT_ASSETS.monk, isHd: true }
   const hd = HD_PORTRAIT_ASSETS[key] || (key === 'linchong' ? HD_PORTRAIT_ASSETS.linchongFull : null)
   if (hd) return { src: hd, isHd: true }
+  if (EXTRA_PORTRAITS[key]) return { src: EXTRA_PORTRAITS[key], isHd: false }
   const fullKey = key === 'linchong' && PORTRAIT_ASSETS.linchongFull ? 'linchongFull' : key
   return { src: getCharacterPixelPortrait(fullKey), isHd: false }
 }
@@ -337,9 +342,11 @@ export function installOctopathUIArt() {
   root.setProperty('--tome-paper', `url("${TOME_UI_ASSETS.grimoirePaper}")`)
   root.setProperty('--tome-wheel', `url("${TOME_UI_ASSETS.skillWheelBg}")`)
   root.setProperty('--tome-hero-medallion', `url("${TOME_UI_ASSETS.heroMedallion}")`)
-  // Pre-warm portraits & circular martial medallions so opening Tome renders instantaneously!
+  // Pre-warm portraits, panoramic world map & circular martial medallions so UI opens instantaneously!
   getCachedImage(PORTRAIT_ASSETS.linchongFull || PORTRAIT_ASSETS.linchong)
+  getCachedImage(WORLD_MAP_ART)
   getCachedImage(TOME_UI_ASSETS.heroMedallion)
   getCachedImage(TOME_UI_ASSETS.skillWheelBg)
+  for (const u of Object.values(EXTRA_PORTRAITS)) getCachedImage(u)
   for (const u of Object.values(TOME_UI_ASSETS.skillMedallions)) getCachedImage(u)
 }

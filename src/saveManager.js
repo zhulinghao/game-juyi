@@ -78,6 +78,8 @@ export function createFreshSaveData(slotId = 1, name = null) {
     ],
     selectedMapId: 'tutorial',
     tutorialDone: false,
+    clearedMaps: [],
+    storySeen: {},
     devUnlockAllMaps: false,
     introSeen: false,
     openingGiftDone: false,
@@ -130,6 +132,16 @@ export function normalizeSaveData(raw, slotId = 1) {
       ? raw.selectedMapId
       : ((raw.extractCount || 0) > 0 || raw.tutorialDone ? 'cangzhou' : 'tutorial'),
     tutorialDone: Boolean(raw.tutorialDone),
+    clearedMaps: (() => {
+      const set = new Set(Array.isArray(raw.clearedMaps) ? raw.clearedMaps.filter((x) => typeof x === 'string') : [])
+      // Backward-compatible migration for existing saves created before clearedMaps tracking
+      const hired = Array.isArray(raw.hiredMercs) ? raw.hiredMercs : []
+      if (raw.visionFulfilled) { set.add('cangzhou'); set.add('daming'); set.add('huangnigang') }
+      else if (hired.includes('likui') || hired.includes('lujunyi')) { set.add('cangzhou'); set.add('daming') }
+      else if (hired.includes('wusong') || hired.includes('huarong') || hired.includes('luzhishen')) { set.add('cangzhou') }
+      return Array.from(set)
+    })(),
+    storySeen: raw.storySeen && typeof raw.storySeen === 'object' ? { ...raw.storySeen } : {},
     devUnlockAllMaps: Boolean(raw.devUnlockAllMaps),
     introSeen: Boolean(raw.introSeen),
     openingGiftDone: Boolean(raw.openingGiftDone),
