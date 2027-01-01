@@ -700,12 +700,24 @@ function boot() {
     const lv = save.camp[bDef.id] || 0
     const isMax = lv >= bDef.maxLv
     const cost = isMax ? null : getScaledBuildCost(bDef, lv)
-    const canAfford = cost && save.totalSilver >= cost.silver && save.mats.timber >= cost.timber && save.mats.iron >= cost.iron && save.mats.herb >= cost.herb
+    const plan = cost ? computeMaterialAutoFill(cost) : null
+    const canAfford = Boolean(plan && plan.canAfford)
     const effTxt = isMax ? bDef.levels[lv - 1].effect : `Lv.${lv + 1}：${cost.effect}`
     const costStr = isMax
       ? '已落成顶阶 ★★★★★'
-      : [`银 ${save.totalSilver}/${cost.silver}`, cost.timber ? `木 ${save.mats.timber}/${cost.timber}` : '', cost.iron ? `铁 ${save.mats.iron}/${cost.iron}` : '', cost.herb ? `药 ${save.mats.herb}/${cost.herb}` : ''].filter(Boolean).join(' · ')
+      : [
+          `银 ${save.totalSilver}/${cost.silver}`,
+          cost.timber ? `木 ${save.mats.timber}/${cost.timber}` : '',
+          cost.iron ? `铁 ${save.mats.iron}/${cost.iron}` : '',
+          cost.herb ? `药 ${save.mats.herb}/${cost.herb}` : '',
+          plan && !plan.hasAllMats ? `补料+${plan.autoBuySilver}银` : '',
+        ].filter(Boolean).join(' · ')
     const subActionLbl = bDef.id === 'smith' ? '锻造修缮' : bDef.id === 'hall' ? '招贤调遣' : bDef.id === 'tavern' ? '酒肆详情' : bDef.id === 'refugee' ? '庇护与赠礼' : '建筑详情'
+    const upgradeBtnLbl = isMax
+      ? '满阶'
+      : plan && plan.canAutoFill
+        ? (lv === 0 ? `补料兴建 (${plan.totalSilver}银)` : `补料升级 (${plan.totalSilver}银)`)
+        : (lv === 0 ? '兴建 Lv.1' : `升级 Lv.${lv + 1}`)
 
     const dockBldEl = document.getElementById('camp-dock-bld')
     if (dockBldEl) {
@@ -718,7 +730,7 @@ function boot() {
         <div class="dx-dock-bot">
           <span class="dx-dock-cost">${costStr}</span>
           <div class="dx-dock-btns">
-            <button class="ds-btn ${!isMax && canAfford ? 'parch' : ''}" data-dock-upgrade="${bDef.id}" ${isMax || !canAfford ? 'disabled' : ''} style="padding:4px 12px;font-size:11.5px">${isMax ? '满阶' : lv === 0 ? '兴建 Lv.1' : `升级 Lv.${lv + 1}`}</button>
+            <button class="ds-btn ${!isMax && canAfford ? 'parch' : ''}" data-dock-upgrade="${bDef.id}" ${isMax || !canAfford ? 'disabled' : ''} style="padding:4px 12px;font-size:11.5px">${upgradeBtnLbl}</button>
             <button class="ghost-btn" data-dock-drawer="${bDef.id}" style="padding:4px 10px;font-size:11.5px">${subActionLbl}</button>
           </div>
         </div>
@@ -4308,6 +4320,61 @@ function boot() {
   }
 
   // =========================================================================
+  // 缺料自动以银补齐引擎（按东坡鬼市实时进价无缝代购缺少的杉木 / 精铁 / 草药）
+  // =========================================================================
+  function getMatAutoUnitPrice(matKey) {
+    const itemId = matKey === 'timber' ? 'timber' : matKey === 'iron' ? 'ironIngot' : 'herbBundle'
+    const basePrice = MARKET_STOCK.find((x) => x.id === itemId)?.price
+      || (matKey === 'timber' ? 110 : matKey === 'iron' ? 160 : 135)
+    const tavernBuyDisc = (save.camp?.tavern || 0) >= 4 ? 0.88 : (save.camp?.tavern || 0) >= 2 ? 0.95 : 1.0
+    return Math.max(10, Math.round(basePrice * BALANCE.economy.buyPriceMult * tavernBuyDisc))
+  }
+
+  function computeMaterialAutoFill(req = {}) {
+    const baseSilver = req.silver || 0
+    const reqT = req.timber || 0
+    const reqI = req.iron || 0
+    const reqH = req.herb || 0
+    const haveT = save.mats?.timber || 0
+    const haveI = save.mats?.iron || 0
+    const haveH = save.mats?.herb || 0
+    const missT = Math.max(0, reqT - haveT)
+    const missI = Math.max(0, reqI - haveI)
+    const missH = Math.max(0, reqH - haveH)
+    const autoBuySilver =
+      missT * getMatAutoUnitPrice('timber')
+      + missI * getMatAutoUnitPrice('iron')
+      + missH * getMatAutoUnitPrice('herb')
+    const totalSilver = baseSilver + autoBuySilver
+    const hasAllMats = missT === 0 && missI === 0 && missH === 0
+    const canDirect = hasAllMats && save.totalSilver >= baseSilver
+    const canAutoFill = !hasAllMats && save.totalSilver >= totalSilver
+    const missingParts = []
+    if (missT > 0) missingParts.push(`杉木×${missT}`)
+    if (missI > 0) missingParts.push(`精铁×${missI}`)
+    if (missH > 0) missingParts.push(`草药×${missH}`)
+    return {
+      baseSilver,
+      autoBuySilver,
+      totalSilver,
+      reqT, reqI, reqH,
+      missT, missI, missH,
+      hasAllMats,
+      canDirect,
+      canAutoFill,
+      canAfford: canDirect || canAutoFill,
+      missingParts,
+    }
+  }
+
+  function consumeMaterialPlan(plan) {
+    save.totalSilver -= plan.totalSilver
+    save.mats.timber = Math.max(0, (save.mats.timber || 0) - Math.min(save.mats.timber || 0, plan.reqT))
+    save.mats.iron = Math.max(0, (save.mats.iron || 0) - Math.min(save.mats.iron || 0, plan.reqI))
+    save.mats.herb = Math.max(0, (save.mats.herb || 0) - Math.min(save.mats.herb || 0, plan.reqH))
+  }
+
+  // =========================================================================
   // RIGHT-SIDE SINGLE-PURPOSE 3D BUILDING CONTEXTUAL DRAWER!
   // (Left 72% stays bright & live so you watch the 3D building physically grow!)
   // =========================================================================
@@ -4317,14 +4384,17 @@ function boot() {
     const curLv = save.camp[id] || 0
     if (curLv >= bDef.maxLv) return false
     const cost = getScaledBuildCost(bDef, curLv)
-    if (save.totalSilver < cost.silver || save.mats.timber < cost.timber || save.mats.iron < cost.iron || save.mats.herb < cost.herb) {
-      showToast('银两或建材不足！')
+    const plan = computeMaterialAutoFill(cost)
+    if (!plan.canAfford) {
+      showToast(
+        plan.hasAllMats
+          ? `纹银不足：需 ${plan.baseSilver} 银（当前 ${save.totalSilver} 银）`
+          : `纹银不足：含自动补齐 ${plan.missingParts.join('、')} 共需 ${plan.totalSilver} 银（当前 ${save.totalSilver} 银）`,
+        3.2,
+      )
       return false
     }
-    save.totalSilver -= cost.silver
-    save.mats.timber -= cost.timber
-    save.mats.iron -= cost.iron
-    save.mats.herb -= cost.herb
+    consumeMaterialPlan(plan)
     save.camp[id] = curLv + 1
     persistSave(save)
     audio.playChime(587.33)
@@ -4346,7 +4416,8 @@ function boot() {
       sub: cost.effect || '梁山寨防大兴',
       tone: 'gold',
     })
-    showToast(`3D 梁山【${bDef.name}】落成 Lv.${save.camp[id]}！${cost.effect}`, 3.6)
+    const autoNote = plan.canAutoFill ? `（已以银自动补齐 ${plan.missingParts.join('、')} · +${plan.autoBuySilver} 银）` : ''
+    showToast(`3D 梁山【${bDef.name}】落成 Lv.${save.camp[id]}！${autoNote}${cost.effect}`, 3.8)
     if (activePlotDrawer) renderPlotDrawer()
     syncHudForSceneMode()
     return true
@@ -4390,12 +4461,17 @@ function boot() {
     if (curLv >= smithLv || curLv >= 5) return false
     const rawCost = getForgeCost(curLv)
     const ironCost = smithLv >= 2 ? Math.max(1, rawCost.iron - 1) : rawCost.iron
-    if (save.totalSilver < rawCost.silver || save.mats.iron < ironCost) {
-      showToast('纹银或精铁不足')
+    const plan = computeMaterialAutoFill({ silver: rawCost.silver, iron: ironCost })
+    if (!plan.canAfford) {
+      showToast(
+        plan.hasAllMats
+          ? `纹银不足：锻造需 ${plan.baseSilver} 银`
+          : `纹银不足：含自动补齐 ${plan.missingParts.join('、')} 共需 ${plan.totalSilver} 银`,
+        3.0,
+      )
       return false
     }
-    save.totalSilver -= rawCost.silver
-    save.mats.iron -= ironCost
+    consumeMaterialPlan(plan)
     inst.forgeLevel = curLv + 1
     persistSave(save)
     audio.playParry()
@@ -4405,7 +4481,8 @@ function boot() {
       sub: '汤隆铁匠炉千锤百炼 · 威能大增',
       tone: 'gold',
     })
-    showToast(`铁匠炉锤炼成功！【${getItemDef(inst).name}】威能大增！`, 3.0)
+    const autoNote = plan.canAutoFill ? `（已以银自动补齐 ${plan.missingParts.join('、')} · +${plan.autoBuySilver} 银）` : ''
+    showToast(`铁匠炉锤炼成功！${autoNote}【${getItemDef(inst).name}】威能大增！`, 3.2)
     if (stashModalOpen) renderStashModal()
     if (activePlotDrawer) renderPlotDrawer()
     syncHudForSceneMode()
@@ -4474,16 +4551,15 @@ function boot() {
     const lv = save.camp[bDef.id] || 0
     const isMax = lv >= bDef.maxLv
     const cost = isMax ? null : getScaledBuildCost(bDef, lv)
-    const canAfford = cost && save.totalSilver >= cost.silver && save.mats.timber >= cost.timber && save.mats.iron >= cost.iron && save.mats.herb >= cost.herb
+    const plan = cost ? computeMaterialAutoFill(cost) : null
+    const canAfford = Boolean(plan && plan.canAfford)
     const curEff = lv > 0 ? bDef.levels[lv - 1].effect : '尚未落成（左侧为木桩地基）'
-    const costItems = cost
-      ? [
-          `<span style="color:${save.totalSilver >= cost.silver ? '#6b4210' : '#a82218'}">纹银 ${save.totalSilver}/${cost.silver}</span>`,
-          cost.timber ? `<span style="color:${save.mats.timber >= cost.timber ? '#271c12' : '#a82218'}">杉木 ${save.mats.timber}/${cost.timber}</span>` : '',
-          cost.iron ? `<span style="color:${save.mats.iron >= cost.iron ? '#271c12' : '#a82218'}">精铁 ${save.mats.iron}/${cost.iron}</span>` : '',
-          cost.herb ? `<span style="color:${save.mats.herb >= cost.herb ? '#271c12' : '#a82218'}">草药 ${save.mats.herb}/${cost.herb}</span>` : '',
-        ].filter(Boolean).join('')
-      : '<span>已臻最高三阶</span>'
+    const matCls = (have, req) => (have >= req ? '' : plan.canAutoFill ? ' autofill' : ' short')
+    const btnLabel = isMax
+      ? '已落成顶阶 ★★★★★'
+      : plan.canAutoFill
+        ? (lv === 0 ? `以银补料 · 兴建 Lv.1（共 ${plan.totalSilver} 银）` : `以银补料 · 升至 Lv.${lv + 1}（共 ${plan.totalSilver} 银）`)
+        : (lv === 0 ? `兴建 ${bDef.name} Lv.1` : `扩建升至 Lv.${lv + 1}`)
     return `
       <div class="pd-card">
         <div class="pd-card-title">当前功效 · ${'★'.repeat(lv)}${'☆'.repeat(bDef.maxLv - lv)}</div>
@@ -4492,15 +4568,23 @@ function boot() {
           <div class="pd-card-title" style="margin-top:8px;color:var(--jade-hi)">升至 Lv.${lv + 1} 解锁</div>
           <div class="pd-card-txt">${highlightText(cost.effect, 'dark')}</div>
           <div class="pd-cost-row">
-            <span class="pd-cost-pill${save.totalSilver < cost.silver ? ' short' : ''}">银 ${save.totalSilver}/${cost.silver}</span>
-            ${cost.timber ? `<span class="pd-cost-pill${save.mats.timber < cost.timber ? ' short' : ''}">杉木 ${save.mats.timber}/${cost.timber}</span>` : ''}
-            ${cost.iron ? `<span class="pd-cost-pill${save.mats.iron < cost.iron ? ' short' : ''}">精铁 ${save.mats.iron}/${cost.iron}</span>` : ''}
-            ${cost.herb ? `<span class="pd-cost-pill${save.mats.herb < cost.herb ? ' short' : ''}">草药 ${save.mats.herb}/${cost.herb}</span>` : ''}
+            <span class="pd-cost-pill${save.totalSilver < plan.totalSilver ? ' short' : ''}">银 ${save.totalSilver}/${cost.silver}</span>
+            ${cost.timber ? `<span class="pd-cost-pill${matCls(save.mats.timber, cost.timber)}">杉木 ${save.mats.timber}/${cost.timber}</span>` : ''}
+            ${cost.iron ? `<span class="pd-cost-pill${matCls(save.mats.iron, cost.iron)}">精铁 ${save.mats.iron}/${cost.iron}</span>` : ''}
+            ${cost.herb ? `<span class="pd-cost-pill${matCls(save.mats.herb, cost.herb)}">草药 ${save.mats.herb}/${cost.herb}</span>` : ''}
           </div>
+          ${!plan.hasAllMats ? `
+            <div class="pd-autofill-note${plan.canAutoFill ? '' : ' short'}">
+              ${plan.canAutoFill
+                ? `✦ 缺 ${plan.missingParts.join('、')} · 已开启以银自动补料（+${plan.autoBuySilver} 银，合计 ${plan.totalSilver} 银）`
+                : `缺 ${plan.missingParts.join('、')} · 若以银自动补料共需 ${plan.totalSilver} 银`
+              }
+            </div>
+          ` : ''}
         ` : ''}
       </div>
-      <button class="ds-btn ${isMax ? '' : canAfford ? 'crimson' : ''} pd-hero-btn" data-pd-build="${bDef.id}" ${isMax || !canAfford ? 'disabled' : ''}>
-        ${isMax ? '已落成顶阶 ★★★★★' : lv === 0 ? `兴建 ${bDef.name} Lv.1` : `扩建升至 Lv.${lv + 1}`}
+      <button class="ds-btn ${isMax ? '' : plan.canAutoFill ? 'parch' : canAfford ? 'crimson' : ''} pd-hero-btn" data-pd-build="${bDef.id}" ${isMax || !canAfford ? 'disabled' : ''}>
+        ${btnLabel}
       </button>
     `
   }
@@ -4581,22 +4665,37 @@ function boot() {
                 : forgeables.map(({ it, idx, def }) => {
                     const fl = it.forgeLevel || 0, rawCost = getForgeCost(fl)
                     const ironCost = lv >= 2 ? Math.max(1, rawCost.iron - 1) : rawCost.iron
-                    const maxed = fl >= 3, locked = fl >= lv
+                    const maxed = fl >= 5, locked = fl >= lv
                     const repCost = it.damaged ? getItemRepairCost(it) : 0
                     const canRep = it.damaged && save.totalSilver >= repCost
-                    const canF = !it.damaged && !maxed && !locked && save.totalSilver >= rawCost.silver && save.mats.iron >= ironCost
+                    const fPlan = (!it.damaged && !maxed && !locked) ? computeMaterialAutoFill({ silver: rawCost.silver, iron: ironCost }) : null
+                    const canF = Boolean(fPlan && fPlan.canAfford)
+                    const subLine = it.damaged
+                      ? `撤离破损 · 修缮耗 ${repCost} 银`
+                      : maxed
+                        ? '已满阶 +5'
+                        : fPlan && !fPlan.hasAllMats
+                          ? `${rawCost.silver}银 · 精铁×${ironCost}（补铁共 ${fPlan.totalSilver}银）`
+                          : `${rawCost.silver}银 · 精铁×${ironCost}`
+                    const fBtnTxt = maxed
+                      ? '+5'
+                      : locked
+                        ? `需Lv.${fl + 1}`
+                        : fPlan && fPlan.canAutoFill
+                          ? `补铁锻+${fl + 1}`
+                          : `锻+${fl + 1}`
                     return `
                       <div class="pd-row">
                         <div style="display:flex;align-items:center;gap:8px;min-width:0">
                           <img class="px-icon" src="${getPixelIcon(def.id)}" style="width:24px;height:24px;${it.damaged ? 'opacity:0.65' : ''}" alt="" />
                           <div>
                             <div style="font-size:12px;font-weight:800;color:${it.damaged ? '#e87868' : RARITY[def.rarity].color}">${def.name}</div>
-                            <div style="font-size:11px;color:var(--ivory-dim)">${it.damaged ? `撤离破损 · 修缮耗 ${repCost} 银` : maxed ? '已满阶' : `${rawCost.silver}银 · 精铁×${ironCost}`}</div>
+                            <div style="font-size:11px;color:var(--ivory-dim)">${subLine}</div>
                           </div>
                         </div>
                         ${it.damaged
                           ? `<button class="ds-btn ${canRep ? 'crimson' : ''}" data-pd-repair="${idx}" ${canRep ? '' : 'disabled'} style="padding:4px 9px;font-size:11px;white-space:nowrap">修缮 ${repCost}银</button>`
-                          : `<button class="ds-btn ${canF ? 'gold' : ''}" data-pd-forge="${idx}" ${canF ? '' : 'disabled'} style="padding:4px 9px;font-size:11px;white-space:nowrap">${maxed ? '+3' : locked ? `需Lv.${fl + 1}` : `锻+${fl + 1}`}</button>`
+                          : `<button class="ds-btn ${canF ? (fPlan.canAutoFill ? 'parch' : 'gold') : ''}" data-pd-forge="${idx}" ${canF ? '' : 'disabled'} style="padding:4px 9px;font-size:11px;white-space:nowrap">${fBtnTxt}</button>`
                         }
                       </div>
                     `
@@ -4606,14 +4705,16 @@ function boot() {
           </div>
         `
       } else if (bDef.id === 'tavern') {
-        const bonusPct = lv >= 3 ? 42 : lv === 2 ? 28 : lv === 1 ? 15 : 0
+        const bonusPct = [0, 6, 12, 18, 25, 32][Math.min(5, lv)] || 0
+        const revealCnt = [0, 1, 1, 2, 2, 3][Math.min(5, lv)] || 0
+        const discTxt = lv >= 4 ? '、进货与自动补料享 88 折' : lv >= 2 ? '、进货与自动补料享 95 折' : ''
         extraHtml = `
           <div class="pd-card">
             <div class="pd-card-title" style="color:#8bf2d4">东坡鬼市暗坊联动</div>
-            <div class="pd-card-txt">${highlightText(`当前酒肆使东坡【梁山鬼市】奇珍销赃卖价额外 +${bonusPct}%，且每局自动探明 ${lv} 处官库四位密押。销赃与置办奇物请由东坡石门直赴黑市！`, 'dark')}</div>
+            <div class="pd-card-txt">${highlightText(`当前酒肆使东坡【梁山鬼市】奇珍销赃卖价额外 +${bonusPct}%${discTxt}，且每局自动探明 ${revealCnt} 处官库四位密押。`, 'dark')}</div>
           </div>
           <div>
-            <div class="pd-section-t">酒肆三阶演化</div>
+            <div class="pd-section-t">酒肆五阶演化</div>
             <div class="pd-list">
               ${bDef.levels.map((lvSpec, idx) => `
                 <div class="pd-row${lv > idx ? ' active' : ''}">
@@ -4648,7 +4749,7 @@ function boot() {
             }
           </div>
           <div>
-            <div class="pd-section-t">难民营三阶演化</div>
+            <div class="pd-section-t">难民营五阶演化</div>
             <div class="pd-list">
               ${bDef.levels.map((lvSpec, idx) => `
                 <div class="pd-row${lv > idx ? ' active' : ''}">
@@ -4664,7 +4765,7 @@ function boot() {
       } else {
         extraHtml = `
           <div>
-            <div class="pd-section-t">三阶落成路线</div>
+            <div class="pd-section-t">五阶落成路线</div>
             <div class="pd-list">
               ${bDef.levels.map((lvSpec, idx) => `
                 <div class="pd-row${lv > idx ? ' active' : ''}">
