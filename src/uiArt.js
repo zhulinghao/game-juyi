@@ -4,6 +4,9 @@
  * - 炭墨书卷背景配淡墨山水古塔剪影、手绘红墨叉关闭钮
  */
 import { PORTRAIT_ASSETS, HD_PORTRAIT_ASSETS } from './portraitAssets.js'
+import { TOME_UI_ASSETS } from './tomeUiAssets.js'
+
+export { TOME_UI_ASSETS }
 
 function svgToDataUrl(svg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`
@@ -44,13 +47,22 @@ function buildInkMountainWatermarkUrl() {
 }
 
 /**
- * 2. Painted Crimson Brushstroke Close Mark (大侠立志传标志性手绘红墨叉!)
+ * 2. Hand-Inked Carved Bronze-Wood Close Plaque (暗黑手绘厚描边木铜关闭钮!)
  */
 export function getBrushCloseSvg() {
-  return `<svg viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-    <path d="M6,7 C13,13 22,22 30,29" stroke="#c93a2e" stroke-width="4.4" stroke-linecap="round"/>
-    <path d="M30,6 C22,14 14,22 6,30" stroke="#9e251b" stroke-width="4.4" stroke-linecap="round"/>
-    <path d="M8,8 L28,28" stroke="#f07868" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+  return `<svg viewBox="0 0 42 36" width="38" height="32" aria-hidden="true">
+    <defs>
+      <linearGradient id="tomeCloseBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b3b29"/>
+        <stop offset="52%" stop-color="#4e291d"/>
+        <stop offset="100%" stop-color="#301811"/>
+      </linearGradient>
+    </defs>
+    <path d="M4,4 L38,3 L40,32 L3,33 Z" fill="url(#tomeCloseBg)" stroke="#090605" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M6,6 L36,5.5 L37.5,29.5 L5.5,30.5 Z" fill="none" stroke="#a66c49" stroke-width="1.2" opacity="0.65"/>
+    <path d="M13,10 L29,26 M29,10 L13,26" stroke="#0c0705" stroke-width="6.2" stroke-linecap="round"/>
+    <path d="M13,10 L29,26 M29,10 L13,26" stroke="#c89367" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M13.5,10.5 L28.5,25.5" stroke="#edd0a8" stroke-width="1.1" stroke-linecap="round" opacity="0.6"/>
   </svg>`
 }
 
@@ -322,6 +334,12 @@ export function getBuildingPixelArt(id, lv = 0) {
 export function installOctopathUIArt() {
   const root = document.documentElement.style
   root.setProperty('--dx-ink-mountain', buildInkMountainWatermarkUrl())
-  // Pre-warm Lin Chong full portrait in memory so opening Gear tab renders instantaneously!
+  root.setProperty('--tome-paper', `url("${TOME_UI_ASSETS.grimoirePaper}")`)
+  root.setProperty('--tome-wheel', `url("${TOME_UI_ASSETS.skillWheelBg}")`)
+  root.setProperty('--tome-hero-medallion', `url("${TOME_UI_ASSETS.heroMedallion}")`)
+  // Pre-warm portraits & circular martial medallions so opening Tome renders instantaneously!
   getCachedImage(PORTRAIT_ASSETS.linchongFull || PORTRAIT_ASSETS.linchong)
+  getCachedImage(TOME_UI_ASSETS.heroMedallion)
+  getCachedImage(TOME_UI_ASSETS.skillWheelBg)
+  for (const u of Object.values(TOME_UI_ASSETS.skillMedallions)) getCachedImage(u)
 }

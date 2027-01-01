@@ -24,6 +24,7 @@ import {
   drawHeroPaperDoll,
   getCharacterPixelPortrait,
   applyWanderingSwordPortrait,
+  TOME_UI_ASSETS,
 } from './uiArt.js'
 import { installWuxiaCursorSystem, WUXIA_CURSORS } from './cursorSystem.js'
 import { createProceduralTextures } from './textures.js'
@@ -256,6 +257,7 @@ function boot() {
   let campFocusPlotId = null
   let invTab = 'bag'
   let invCat = 'all'
+  let selectedTomeSkillId = 'basic_snow_slash'
   let eventLogLines = []
 
   // In-Store Security First-Responder + GTA 1–5★ Wanted Police State
@@ -510,17 +512,21 @@ function boot() {
     const def = sid ? SKILLS[sid] : null
     if (!def) {
       return `
-        <div class="dx-skill-slot locked" data-skill-slot="${slotIdx}" title="[${keyLbl}] 好汉绝学槽（招募梁山好汉请教绝学后解锁）">
+        <div class="dx-skill-slot locked" data-skill-slot="${slotIdx}" title="[${keyLbl}] 好汉绝学槽（打开武学星盘 [I] 或招募好汉请教解锁）">
           <span class="dx-skill-key">${keyLbl}</span>
-          <span class="dx-skill-kanji" style="font-size:14px;color:#8e7e64">空</span>
+          <span class="dx-skill-kanji" style="font-size:15px;color:#8e7e64">空</span>
           <span class="dx-skill-nm">待传艺</span>
         </div>
       `
     }
+    const orbImg = TOME_UI_ASSETS?.skillMedallions?.[def.id]
+    const visualHtml = orbImg
+      ? `<img class="dx-skill-orb-img" src="${orbImg}" alt="${def.name}" />`
+      : `<span class="dx-skill-kanji" style="color:${def.badgeColor}">${def.iconChar}</span>`
     return `
-      <div class="dx-skill-slot" data-skill-slot="${slotIdx}" data-skill-id="${def.id}" style="border-color:${def.badgeColor}" title="[${keyLbl}] ${def.name}（${def.ownerLabel}）· 调息 ${def.cooldown}s · 体力 ${def.staminaCost} · ${def.desc}">
+      <div class="dx-skill-slot" data-skill-slot="${slotIdx}" data-skill-id="${def.id}" style="box-shadow:inset 0 0 0 2px ${def.badgeColor}aa, 0 5px 14px rgba(0,0,0,0.85)" title="[${keyLbl}] ${def.name}（${def.ownerLabel}）· 调息 ${def.cooldown}s · 体力 ${def.staminaCost} · ${def.desc}">
         <span class="dx-skill-key">${keyLbl}</span>
-        <span class="dx-skill-kanji" style="color:${def.badgeColor}">${def.iconChar}</span>
+        ${visualHtml}
         <span class="dx-skill-nm">${def.name.slice(0, 4)}</span>
         <div class="dx-skill-cd" data-skill-cd="${slotIdx}"></div>
       </div>
@@ -775,7 +781,7 @@ function boot() {
     const inRaid = sceneMode === 'raid'
     const inMarket = sceneMode === 'blackmarket'
     const inCamp = sceneMode === 'camp'
-    const modalBlocking = stashModalOpen || Boolean(activePlotDrawer) || Boolean(activeBmVendorId) || raidResultOpen || campDlgOpen || cutsceneOpen || departModalOpen
+    const modalBlocking = stashModalOpen || Boolean(activePlotDrawer) || Boolean(activeBmVendorId) || raidResultOpen || campDlgOpen || cutsceneOpen || departModalOpen || invOpen
 
     hudEl.style.display = inRaid ? 'block' : 'none'
     const showHomestead = inCamp && !modalBlocking
@@ -1241,6 +1247,11 @@ function boot() {
     if (thBtn) thBtn.title = `江湖手札 (${kH})`
     const cmBtn = document.getElementById('btn-chud-manage')
     if (cmBtn) cmBtn.textContent = `私库 [${kB}]`
+    const csBtn = document.getElementById('btn-chud-skills')
+    if (csBtn) {
+      csBtn.textContent = `武学 [${kI}]`
+      csBtn.title = `打开暗黑武经星盘与披挂行囊 (${kI})`
+    }
     const bmStBtn = document.getElementById('btn-bm-stash')
     if (bmStBtn) {
       bmStBtn.textContent = `私库 [${kB}]`
@@ -3587,10 +3598,14 @@ function boot() {
     })
   }
 
+  const TOME_PADLOCK_SVG = `<svg viewBox="0 0 28 32" width="22" height="25" fill="none" aria-hidden="true"><path d="M8.5 14V10.5C8.5 6.8 11 4.5 14 4.5C17 4.5 19.5 6.8 19.5 10.5V14" stroke="#090705" stroke-width="5.6" stroke-linecap="round"/><path d="M8.5 14V10.5C8.5 6.8 11 4.5 14 4.5C17 4.5 19.5 6.8 19.5 10.5V14" stroke="#e4d6be" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="13" width="20" height="15" rx="3" fill="#d8cab2" stroke="#090705" stroke-width="2.6"/><circle cx="14" cy="19.5" r="2.2" fill="#17120e"/><path d="M14 21L13 24.5H15L14 21Z" fill="#17120e"/></svg>`
+  const TOME_PLAY_SVG = `<svg viewBox="0 0 40 40" width="26" height="26" fill="none" aria-hidden="true"><path d="M14 10.5L30.5 20L14 29.5V10.5Z" fill="#f5e6c8" stroke="#090705" stroke-width="2.8" stroke-linejoin="round"/></svg>`
+
   function openInventory(tab = 'bag') {
     clearInvDragState(); setHeldCursor(null); closeLiveLoot(); closeEncounterDock(); closeVaultModal(); closeShopModal()
+    closePlotDrawer(); closeStashModal(); closeDepartModal(); closeBmVendorModal(); closeRaidResultModal()
     mapUI.toggleFullMap(false)
-    invTab = tab === 'gear' ? 'gear' : 'bag'
+    invTab = ['gear', 'bag', 'skills'].includes(tab) ? tab : 'bag'
     invOpen = true
     if (audio.playScrollOpen) audio.playScrollOpen()
     if (selectedBagIdx < 0) {
@@ -3599,10 +3614,17 @@ function boot() {
       if (firstBag >= 0) { selectedInvSource = 'bag'; selectedBagIdx = firstBag }
       else if (firstBelt >= 0) { selectedInvSource = 'belt'; selectedBagIdx = firstBelt }
     }
+    ensureHeroSkills()
+    if (!SKILLS[selectedTomeSkillId]) selectedTomeSkillId = save.equippedSkills[0] || 'basic_snow_slash'
     invModal.classList.add('open')
     renderInventoryModal()
+    syncHudForSceneMode()
   }
-  function closeInventory() { clearInvDragState(); hoveredInvSlot = null; invOpen = false; invModal.classList.remove('open'); hideTooltip() }
+  function closeInventory() {
+    if (!invOpen) return
+    clearInvDragState(); hoveredInvSlot = null; invOpen = false; invModal.classList.remove('open'); hideTooltip()
+    syncHudForSceneMode()
+  }
 
   function renderInvSlotHtml(it, src, idx, opts = {}) {
     const isSel = selectedInvSource === src && selectedBagIdx === idx
@@ -3621,8 +3643,138 @@ function boot() {
     return `<div class="ds-slot rare-${d.rarity} ${extraCls}" data-slot-src="${src}" data-slot-idx="${idx}">${keyTag}${badgeHtml}<img class="px-icon" src="${getPixelIcon(d.id)}" alt="${d.name}" />${qtyHtml}</div>`
   }
 
+  function renderTomeSkillsView() {
+    ensureHeroSkills()
+    if (!SKILLS[selectedTomeSkillId]) selectedTomeSkillId = save.equippedSkills[0] || 'basic_snow_slash'
+    const wheelEl = document.getElementById('tome-skill-wheel')
+    const learnedCntEl = document.getElementById('tome-skill-learned-cnt')
+    const previewEl = document.getElementById('tome-skill-preview')
+    const detailEl = document.getElementById('tome-skill-detail')
+    if (learnedCntEl) learnedCntEl.textContent = `已习得 ${save.learnedSkills.length}/${SKILL_ORDER.length}`
+
+    // 6-slot radial skill wheel — puts basic_snow_slash at iconic 6 o'clock bottom throne!
+    const WHEEL_ANGLES_DEG = [90, 30, -30, -90, -150, 150]
+    const WHEEL_RADIUS = 148
+    if (wheelEl) {
+      const nodesHtml = SKILL_ORDER.map((sid, idx) => {
+        const s = SKILLS[sid]
+        if (!s) return ''
+        const learned = save.learnedSkills.includes(sid)
+        const inQ = save.equippedSkills[0] === sid
+        const inR = save.equippedSkills[1] === sid
+        const equipped = inQ || inR
+        const isSel = selectedTomeSkillId === sid
+        const rad = (WHEEL_ANGLES_DEG[idx] * Math.PI) / 180
+        const dx = Math.round(Math.cos(rad) * WHEEL_RADIUS)
+        const dy = Math.round(Math.sin(rad) * WHEEL_RADIUS)
+        const imgSrc = TOME_UI_ASSETS?.skillMedallions?.[sid] || ''
+        const cls = [
+          'tome-skill-node',
+          isSel ? 'selected' : '',
+          equipped ? 'equipped' : '',
+          !learned ? 'locked' : '',
+        ].filter(Boolean).join(' ')
+        const badgeTxt = inQ ? '启用中 · Q' : inR ? '启用中 · R' : ''
+        return `
+          <button type="button" class="${cls}" data-tome-skill="${sid}" style="left:calc(50% + ${dx}px);top:calc(50% + ${dy}px)" title="${s.name}（${s.ownerLabel}）">
+            <img src="${imgSrc}" alt="${s.name}" />
+            <span class="tome-skill-nm-tag">${s.name.slice(0, 4)}</span>
+            ${!learned ? `<span class="tome-skill-lock">${TOME_PADLOCK_SVG}</span>` : ''}
+            ${badgeTxt ? `<span class="tome-skill-badge">${badgeTxt}</span>` : ''}
+          </button>
+        `
+      }).join('')
+      wheelEl.innerHTML = `
+        <div class="tome-wheel-bg"></div>
+        <div class="tome-hero-core" title="白衣游侠 · 归舟"></div>
+        ${nodesHtml}
+      `
+    }
+
+    const s = SKILLS[selectedTomeSkillId] || SKILLS.basic_snow_slash
+    const learned = save.learnedSkills.includes(s.id)
+    const inQ = save.equippedSkills[0] === s.id
+    const inR = save.equippedSkills[1] === s.id
+    const ownerMerc = s.ownerMercId ? MERCENARIES.find((m) => m.id === s.ownerMercId) : null
+    const ownerHired = !ownerMerc || save.hiredMercs.includes(ownerMerc.id)
+    const medImg = TOME_UI_ASSETS?.skillMedallions?.[s.id] || ''
+    const canDemoCast = learned && (sceneMode === 'camp' || sceneMode === 'raid')
+
+    if (previewEl) {
+      previewEl.innerHTML = `
+        <div style="position:relative;width:96px;height:96px;border-radius:50%;border:3px solid #090705;box-shadow:0 0 0 2px ${learned ? s.badgeColor : '#5e5042'}, 0 0 22px ${learned ? `${s.accentHex}55` : 'rgba(0,0,0,0.6)'}, 0 8px 18px rgba(0,0,0,0.88);flex-shrink:0;overflow:hidden">
+          <img src="${medImg}" alt="${s.name}" style="width:100%;height:100%;object-fit:cover;display:block;${learned ? '' : 'filter:grayscale(0.85) brightness(0.45)'}" />
+          ${!learned ? `<span class="tome-skill-lock">${TOME_PADLOCK_SVG}</span>` : ''}
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0">
+          <div style="font-size:11.5px;font-weight:800;color:#d6c4a4;letter-spacing:0.6px;text-align:center">${s.ownerLabel}</div>
+          <button type="button" class="tome-play-pill" data-tome-demo-skill="${s.id}" ${canDemoCast ? '' : 'disabled style="opacity:0.55;cursor:not-allowed"'}>
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#5a4636,#1d1612);border:2px solid #0a0705">${TOME_PLAY_SVG}</span>
+            <span>${learned ? (sceneMode === 'camp' ? '试招演武' : '出招施展') : '尚未习得'}</span>
+          </button>
+          <div style="font-size:10.5px;color:#a8967c;font-weight:700">${s.shortTag}</div>
+        </div>
+      `
+    }
+
+    if (detailEl) {
+      const rankLv = learned ? Math.min(5, 1 + Math.max(0, save.camp?.hall || 0)) : 1
+      const romans = ['I', 'II', 'III', 'IV', 'V']
+      const rankNames = ['初', '熟', '精', '化', '宗']
+      const trackHtml = romans.map((rm, i) => {
+        const isCur = i + 1 === rankLv
+        const isLit = learned && i + 1 <= rankLv
+        return `
+          <div style="display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;z-index:2">
+            <div class="tome-rank-node${isLit ? ' on' : ''}">${rm}</div>
+            <span style="font-size:10px;font-weight:900;color:${isCur ? '#ff9c82' : 'transparent'};line-height:1">${rankNames[i]}</span>
+          </div>
+        `
+      }).join('')
+
+      let actHtml = ''
+      if (learned) {
+        actHtml = `
+          <div style="display:flex;gap:8px;margin-top:auto">
+            <button type="button" class="ds-btn ${inQ ? 'parch' : ''}" data-tome-equip-slot="0" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inQ ? '✓ 已装配 [Q]' : '装配至 [Q] 键'}</button>
+            <button type="button" class="ds-btn ${inR ? 'moss' : ''}" data-tome-equip-slot="1" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inR ? '✓ 已装配 [R]' : '装配至 [R] 键'}</button>
+          </div>
+        `
+      } else if (ownerMerc && ownerHired) {
+        const cost = s.learnCost || 140
+        actHtml = `
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto">
+            <button type="button" class="ds-btn parch" data-tome-learn-merc="${ownerMerc.id}" style="width:100%;padding:8px 12px">向【${ownerMerc.name}】请教习得（${cost} 纹银）</button>
+            <div style="font-size:11px;color:#b8a88e;text-align:center">或携${ownerMerc.name}出征平安撤离 1 次免费顿悟</div>
+          </div>
+        `
+      } else if (ownerMerc) {
+        actHtml = `
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto">
+            <div style="font-size:11.5px;color:#e6b876;text-align:center;font-weight:800">需先于聚义忠义堂招募【${ownerMerc.title} · ${ownerMerc.name}】</div>
+            ${sceneMode === 'camp' ? `<button type="button" class="ds-btn" data-tome-goto-hall="1" style="width:100%;padding:7px 12px">前往忠义堂招募 ▸</button>` : ''}
+          </div>
+        `
+      }
+
+      detailEl.innerHTML = `
+        <div class="tome-rank-track">${trackHtml}</div>
+        <div class="tome-slate-title">【✦ ${s.name} ✦】</div>
+        <div class="tome-slate-meta">
+          <span class="tome-slate-pill">调息 ${s.cooldown}s</span>
+          <span class="tome-slate-pill">体力 ${s.staminaCost}</span>
+          <span class="tome-slate-pill">破韧 ${s.poiseDmg}</span>
+          <span class="tome-slate-pill" style="color:${s.badgeColor}">${s.shortTag}</span>
+        </div>
+        <div class="tome-slate-desc">${highlightText(s.desc, 'dark')}</div>
+        ${actHtml}
+      `
+    }
+  }
+
   function renderInventoryModal() {
     ensureBagLength()
+    ensureHeroSkills()
     const cap = getBagCapacity(), pDef = getItemDef(equip.backpack)
     const wDef = getItemDef(equip.weapon), aDef = getItemDef(equip.armor)
     const atkMult = ((hero?.dmgMult || 1) * BALANCE.hero.baseDamageMult).toFixed(2)
@@ -3635,47 +3787,89 @@ function boot() {
     document.querySelectorAll('#inv-cat-tabs [data-inv-cat]').forEach((b) => {
       b.classList.toggle('active', b.dataset.invCat === invCat)
     })
+    const isSkillsTab = invTab === 'skills'
+    const isGearTab = invTab === 'gear'
     const paneBag = document.getElementById('inv-pane-bag')
     const paneGear = document.getElementById('inv-pane-gear')
+    const paneSkills = document.getElementById('inv-pane-skills')
     if (paneBag) paneBag.style.display = invTab === 'bag' ? 'flex' : 'none'
-    if (paneGear) paneGear.classList.toggle('open', invTab === 'gear')
+    if (paneGear) paneGear.classList.toggle('open', isGearTab)
+    if (paneSkills) paneSkills.classList.toggle('open', isSkillsTab)
 
-    // Left Roster Column
-    const rosterEl = document.getElementById('inv-roster-col')
-    if (rosterEl) {
-      const hpStr = hero ? `${Math.ceil(hero.hp)}/${hero.maxHp}` : '100/100'
-      const wmStr = hero ? `暖 ${Math.ceil(hero.warmth)}` : '暖 100'
-      const cards = [`
-        <div class="dx-roster-hdr">梁山同行</div>
-        <div class="dx-hero-card active">
-          <div class="dx-port-sq"><img src="${getCharacterPixelPortrait('linchong')}" alt="归舟" /></div>
-          <div class="dx-hero-meta">
-            <div class="dx-hero-nm">白衣游侠 · 归舟</div>
-            <div class="dx-hero-stat"><span style="color:#ff9e90">血 ${hpStr}</span><span style="color:#f2cf78">${wmStr}</span></div>
+    // Toggle Right Folio Preview & Obsidian Slate across Skills / Gear / Bag tabs (zero duplication!)
+    const qEquipEl = document.getElementById('inv-quick-equip')
+    const skPrevEl = document.getElementById('tome-skill-preview')
+    const insEl = document.getElementById('inv-inspect')
+    const skDetEl = document.getElementById('tome-skill-detail')
+    const trashEl = document.getElementById('inv-drop-trash')
+    const bagFootEl = document.getElementById('inv-bag-foot')
+    if (qEquipEl) qEquipEl.style.display = invTab === 'bag' ? 'flex' : 'none'
+    if (skPrevEl) skPrevEl.style.display = (isSkillsTab || isGearTab) ? 'flex' : 'none'
+    if (insEl) insEl.style.display = isSkillsTab ? 'none' : 'flex'
+    if (skDetEl) skDetEl.style.display = isSkillsTab ? 'flex' : 'none'
+    if (trashEl) trashEl.style.display = (isSkillsTab || sceneMode !== 'raid') ? 'none' : 'block'
+    if (bagFootEl) bagFootEl.style.display = isSkillsTab ? 'none' : 'flex'
+
+    if (isGearTab && skPrevEl) {
+      const renderGearOrb = (slotIdx, keyChar) => {
+        const sid = save.equippedSkills[slotIdx]
+        const def = sid ? SKILLS[sid] : null
+        const img = def ? TOME_UI_ASSETS?.skillMedallions?.[def.id] : null
+        return `
+          <button type="button" data-tome-jump-skill="${def ? def.id : 'basic_snow_slash'}" style="display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;cursor:pointer;padding:2px" title="${def ? `${def.name} · 点击进入武学星盘` : '前往武学星盘装配绝学'}">
+            <div style="position:relative;width:68px;height:68px;border-radius:50%;border:2.5px solid #090705;background:radial-gradient(circle,#38221d,#140f0c);box-shadow:0 0 0 2px ${def ? def.badgeColor : '#5e4f3f'}, 0 6px 14px rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;overflow:hidden">
+              ${img ? `<img src="${img}" alt="${def.name}" style="width:100%;height:100%;object-fit:cover" />` : `<span style="font-size:13px;font-weight:900;color:#8e7c64">空槽</span>`}
+            </div>
+            <span style="font-size:10.5px;font-weight:900;color:${def ? '#f5e4c2' : '#9c8c76'}">[${keyChar}] ${def ? def.name.slice(0, 4) : '待传艺'}</span>
+          </button>
+        `
+      }
+      const hpNow = hero ? `${Math.ceil(hero.hp)}/${hero.maxHp}` : '100/100'
+      skPrevEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%">
+          <div style="display:flex;align-items:center;justify-content:center;gap:18px">
+            ${renderGearOrb(0, formatKeyShort(keybinds.skill1))}
+            ${renderGearOrb(1, formatKeyShort(keybinds.skill2))}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;font-size:11px;font-weight:800;color:#d6c4a4">
+            <span class="tome-slate-pill" style="color:#ff9e90">气血 ${hpNow}</span>
+            <span class="tome-slate-pill">武力 ${atkMult}x</span>
+            <span class="tome-slate-pill" style="color:#94d8f8">御寒 ${coldPct}%</span>
           </div>
         </div>
+      `
+    }
+
+    // Right Outer Hanging Hero Roster Cards (Protagonist 归舟 + 5 Liangshan Heroes!)
+    const rosterEl = document.getElementById('inv-roster-col')
+    if (rosterEl) {
+      const heroBadges = [`
+        <div class="tome-hero-badge is-main" data-tome-hero="main" title="白衣游侠 · 归舟（主角）">
+          <div class="tome-hero-badge-clip"><img src="${getCharacterPixelPortrait('linchong')}" alt="归舟" /></div>
+          <span class="tome-deploy-tag">出战</span>
+        </div>
       `]
-      const partyList = allies.length > 0
-        ? allies.map((a) => ({ id: a.id, name: a.name, hp: `${Math.ceil(a.hp)}/${a.maxHp}`, role: a.downed ? '重伤' : '随行' }))
-        : save.deployedMercs.map((id) => {
-            const m = MERCENARIES.find((x) => x.id === id)
-            return m ? { id: m.id, name: m.name, hp: `血 ${m.hp}`, role: m.role } : null
-          }).filter(Boolean)
-      for (const p of partyList) {
-        cards.push(`
-          <div class="dx-hero-card">
-            <div class="dx-port-sq"><img src="${getCharacterPixelPortrait(p.id)}" alt="${p.name}" /></div>
-            <div class="dx-hero-meta">
-              <div class="dx-hero-nm">${p.name}</div>
-              <div class="dx-hero-stat"><span>${p.hp}</span><span style="color:var(--jade-hi)">${p.role}</span></div>
+      for (const m of MERCENARIES) {
+        const hired = save.hiredMercs.includes(m.id)
+        const dep = save.deployedMercs.includes(m.id)
+        const cls = ['tome-hero-badge', dep ? 'is-deployed' : '', !hired ? 'is-locked' : ''].filter(Boolean).join(' ')
+        const tip = hired
+          ? `${m.title} · ${m.name}（${dep ? '已随行出战' : '寨中待命'} · ${sceneMode === 'camp' ? '点击切换随行' : '出征前在梁山寨调整'}）`
+          : `${m.title} · ${m.name}（尚未招募 · 兴建忠义堂招募）`
+        heroBadges.push(`
+          <div class="${cls}" data-tome-merc="${m.id}" title="${tip}">
+            <div class="tome-hero-badge-clip">
+              <img src="${getCharacterPixelPortrait(m.id)}" alt="${m.name}" />
+              ${!hired ? `<span class="tome-hero-padlock">${TOME_PADLOCK_SVG}</span>` : ''}
             </div>
+            ${hired ? `<span class="tome-deploy-tag${dep ? '' : ' standby'}">${dep ? '出战' : '待命'}</span>` : ''}
           </div>
         `)
       }
-      const emptyNeed = Math.max(0, 4 - partyList.length)
-      for (let k = 0; k < emptyNeed; k++) cards.push('<div class="dx-hero-card empty">空位</div>')
-      rosterEl.innerHTML = cards.join('')
+      rosterEl.innerHTML = heroBadges.join('')
     }
+
+    if (isSkillsTab) renderTomeSkillsView()
 
     // Gear Tab details
     document.getElementById('inv-cold-stat').textContent = `御寒 ${coldPct}% · 减伤 ${defPct}%`
@@ -3683,13 +3877,14 @@ function boot() {
     if (atkLbl) atkLbl.textContent = `武力 ${atkMult}x · 减伤 ${defPct}%`
     drawHeroPaperDoll(document.getElementById('paperdoll-canvas'), { weapon: wDef, armor: aDef, backpack: pDef })
     document.getElementById('inv-bag-title').textContent = `${pDef ? pDef.name : '粗布大包袱'} ${getBagCount()}/${cap}`
-    document.getElementById('inv-bag-val').textContent = `携宝 ${getTotalCarriedValue()} 银`
+    document.getElementById('inv-bag-val').textContent = sceneMode === 'camp'
+      ? `寨库纹银 ${save.totalSilver} 银`
+      : `携宝 ${getTotalCarriedValue()} 银`
 
     const beltRowHtml = belt.map((it, idx) => renderInvSlotHtml(it, 'belt', idx, { keyLabel: `${idx + 1}` })).join('')
     document.getElementById('inv-belt-row').innerHTML = beltRowHtml
     const invSkillEl = document.getElementById('inv-skill-row')
     if (invSkillEl) {
-      ensureHeroSkills()
       invSkillEl.innerHTML = save.learnedSkills.map((sid) => {
         const s = SKILLS[sid]
         if (!s) return ''
@@ -3720,7 +3915,7 @@ function boot() {
       const d = getItemDef(it)
       const shortNm = d ? d.name.replace(/^\[破损\]\s*/, '').replace(/\s*\+\d+$/, '') : '空'
       return `
-        <div class="ds-slot ${d ? `rare-${d.rarity}` : 'empty'}" data-slot-src="equip" data-slot-key="${key}" style="width:158px;height:54px;justify-content:flex-start;padding-left:8px;gap:8px" title="${d ? `${d.name} · ${d.desc}` : ''}">
+        <div class="ds-slot ${d ? `rare-${d.rarity}` : 'empty'}" data-slot-src="equip" data-slot-key="${key}" style="width:186px;height:54px;justify-content:flex-start;padding-left:8px;gap:8px" title="${d ? `${d.name} · ${d.desc}` : ''}">
           ${it?.forgeLevel > 0 ? `<span class="slot-forge">+${it.forgeLevel}</span>` : ''}
           ${d ? `<img class="px-icon" src="${getPixelIcon(d.id)}" style="width:30px;height:30px;flex-shrink:0" alt="" />` : ''}
           <div style="display:flex;flex-direction:column;min-width:0;line-height:1.25">
@@ -3738,13 +3933,10 @@ function boot() {
         const isSel = selectedInvSource === 'equip' && selectedEquipKey === key
         const shortNm = d ? d.name.replace(/^\[破损\]\s*/, '').replace(/\s*\+\d+$/, '').slice(0, 5) : '空'
         return `
-          <div class="ds-slot ${d ? `rare-${d.rarity}` : 'empty'}${isSel ? ' selected' : ''}" data-slot-src="equip" data-slot-key="${key}" title="${d ? `${d.name} · 拖入替换` : lbl}">
+          <div class="ds-slot ${d ? `rare-${d.rarity}` : 'empty'}${isSel ? ' selected' : ''}" data-slot-src="equip" data-slot-key="${key}" style="width:112px;height:66px;flex-direction:column;gap:2px;padding:4px" title="${d ? `${d.name} · 拖入替换` : lbl}">
             ${it?.forgeLevel > 0 ? `<span class="slot-forge">+${it.forgeLevel}</span>` : ''}
-            ${d ? `<img class="px-icon" src="${getPixelIcon(d.id)}" style="width:26px;height:26px;flex-shrink:0" alt="" />` : ''}
-            <div style="display:flex;flex-direction:column;min-width:0;line-height:1.2">
-              <span style="font-size:9.5px;color:var(--ivory-muted)">${lbl}</span>
-              <span style="font-size:11px;font-weight:800;color:var(--ivory);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${shortNm}</span>
-            </div>
+            ${d ? `<img class="px-icon" src="${getPixelIcon(d.id)}" style="width:28px;height:28px;flex-shrink:0" alt="" />` : ''}
+            <span style="font-size:10px;font-weight:800;color:var(--ivory);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${shortNm}</span>
           </div>
         `
       }).join('')
@@ -3765,15 +3957,15 @@ function boot() {
         cells.push(renderInvSlotHtml(null, 'bag', i))
       }
     }
-    const minVisual = Math.max(18, cap)
+    const minVisual = Math.max(21, cap)
     while (shownCount < minVisual) {
       const padIdx = invCat === 'all' && shownCount < cap ? shownCount : -1
-      cells.push(padIdx >= 0 ? renderInvSlotHtml(null, 'bag', padIdx) : '<div class="ds-slot empty" style="opacity:0.35;pointer-events:none"></div>')
+      cells.push(padIdx >= 0 ? renderInvSlotHtml(null, 'bag', padIdx) : '<div class="ds-slot empty" style="opacity:0.32;pointer-events:none"></div>')
       shownCount++
     }
     document.getElementById('inv-bag-grid').innerHTML = cells.join('')
 
-    // Frameless Inline Detail & Smart Context Action Buttons (supports bag, belt, secure, AND equip!)
+    // Obsidian Slate Inline Detail & Smart Context Action Buttons (supports bag, belt, secure, AND equip!)
     const ins = document.getElementById('inv-inspect')
     const curLoc = selectedInvSource === 'equip'
       ? { src: 'equip', key: selectedEquipKey, idx: -1 }
@@ -3782,8 +3974,8 @@ function boot() {
     if (curIt) {
       const d = getItemDef(curIt), r = RARITY[d.rarity]
       const statPills = [
-        `<span class="dx-inv-pill" style="color:${r.color}">${r.label}</span>`,
-        `<span class="dx-inv-pill">估值 ${d.value * (curIt.qty || 1)} 银</span>`,
+        `<span class="tome-slate-pill" style="color:${r.color}">${r.label}</span>`,
+        `<span class="tome-slate-pill">估值 ${d.value * (curIt.qty || 1)} 银</span>`,
         buildItemHighlightPillsHtml(d),
       ].filter(Boolean).join('')
 
@@ -3791,32 +3983,32 @@ function boot() {
       if (curLoc.src === 'bag') {
         const actLabel = ['weapon', 'armor', 'backpack'].includes(d.type) ? '披挂装备' : ['treasure', 'material'].includes(d.type) ? null : '立即使用'
         if (actLabel) btns.push(`<button class="ds-btn parch" data-ins-act="use">${actLabel}</button>`)
-        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">装入腰带 [1-4]</button>')
-        btns.push('<button class="ds-btn moss" data-ins-act="secure">锁入暗袋</button>')
+        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">腰带 [1-4]</button>')
+        btns.push('<button class="ds-btn moss" data-ins-act="secure">暗袋</button>')
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       } else if (curLoc.src === 'belt') {
         btns.push('<button class="ds-btn parch" data-ins-act="use">立即使用</button>')
-        btns.push('<button class="ds-btn" data-ins-act="toBag">收回行囊</button>')
-        btns.push('<button class="ds-btn moss" data-ins-act="secure">锁入暗袋</button>')
+        btns.push('<button class="ds-btn" data-ins-act="toBag">回行囊</button>')
+        btns.push('<button class="ds-btn moss" data-ins-act="secure">暗袋</button>')
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       } else if (curLoc.src === 'secure') {
-        btns.push('<button class="ds-btn parch" data-ins-act="toBag">收回行囊</button>')
-        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">移入腰带 [1-4]</button>')
+        btns.push('<button class="ds-btn parch" data-ins-act="toBag">回行囊</button>')
+        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">腰带 [1-4]</button>')
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       }
 
       const titleCol = d.type === 'tactical' ? '#8bf2d4' : r.color
       ins.innerHTML = `
-        <div class="tt-head">
-          <span class="tt-name" style="color:${titleCol}">${d.name}${(curIt.qty || 1) > 1 ? ` ×${curIt.qty}` : ''}</span>
-          <span class="tt-val">${d.value * (curIt.qty || 1)} 银</span>
-        </div>
-        <div class="dx-inv-meta-row">${statPills}</div>
-        <div class="tt-desc">${highlightText(d.desc, 'dark')}</div>
-        ${btns.length ? `<div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap">${btns.join('')}</div>` : ''}
+        <div class="tome-slate-title" style="color:${titleCol};font-size:17px">【✦ ${d.name}${(curIt.qty || 1) > 1 ? ` ×${curIt.qty}` : ''} ✦】</div>
+        <div class="tome-slate-meta">${statPills}</div>
+        <div class="tome-slate-desc">${highlightText(d.desc, 'dark')}</div>
+        ${btns.length ? `<div style="display:flex;gap:7px;margin-top:auto;flex-wrap:wrap;justify-content:center">${btns.join('')}</div>` : ''}
       `
     } else {
-      ins.innerHTML = `<div class="tt-desc">${highlightText('择物查验 · 拖拽互换 · 工具与伤药可按 [1-4] 绑入腰带快捷施放', 'dark')}</div>`
+      ins.innerHTML = `
+        <div class="tome-slate-title" style="font-size:16px;opacity:0.8">【✦ 梁山行囊 ✦】</div>
+        <div class="tome-slate-desc" style="text-align:center">${highlightText('择物查验 · 拖拽互换 · 工具与伤药可按 [1-4] 绑入腰带快捷施放', 'dark')}</div>
+      `
     }
   }
 
@@ -3824,6 +4016,7 @@ function boot() {
     const btn = e.target.closest('[data-inv-tab]')
     if (!btn) return
     invTab = btn.dataset.invTab
+    if (audio.playUiClick) audio.playUiClick()
     renderInventoryModal()
   })
   document.getElementById('inv-cat-tabs')?.addEventListener('click', (e) => {
@@ -3831,6 +4024,60 @@ function boot() {
     if (!btn) return
     invCat = btn.dataset.invCat
     renderInventoryModal()
+  })
+  document.getElementById('tome-skill-wheel')?.addEventListener('click', (e) => {
+    const node = e.target.closest('[data-tome-skill]')
+    if (!node) return
+    selectedTomeSkillId = node.dataset.tomeSkill
+    if (audio.playUiClick) audio.playUiClick()
+    renderTomeSkillsView()
+  })
+  document.getElementById('tome-skill-preview')?.addEventListener('click', (e) => {
+    const jumpBtn = e.target.closest('[data-tome-jump-skill]')
+    if (jumpBtn) {
+      selectedTomeSkillId = jumpBtn.dataset.tomeJumpSkill
+      invTab = 'skills'
+      if (audio.playUiClick) audio.playUiClick()
+      renderInventoryModal()
+      return
+    }
+    const demoBtn = e.target.closest('[data-tome-demo-skill]')
+    if (!demoBtn || demoBtn.disabled) return
+    const sid = demoBtn.dataset.tomeDemoSkill
+    if (!save.learnedSkills.includes(sid)) return
+    closeInventory()
+    castHeroSkillById(sid, sceneMode === 'camp')
+  })
+  document.getElementById('tome-skill-detail')?.addEventListener('click', (e) => {
+    const eqBtn = e.target.closest('[data-tome-equip-skill]')
+    if (eqBtn) {
+      equipHeroSkill(Number(eqBtn.dataset.tomeEquipSlot), eqBtn.dataset.tomeEquipSkill)
+      return
+    }
+    const lnBtn = e.target.closest('[data-tome-learn-merc]')
+    if (lnBtn) {
+      learnHeroSkill(lnBtn.dataset.tomeLearnMerc, false)
+      return
+    }
+    if (e.target.closest('[data-tome-goto-hall]')) {
+      closeInventory()
+      openPlotDrawer('hall')
+    }
+  })
+  document.getElementById('inv-roster-col')?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-tome-merc]')
+    if (!card) return
+    const mId = card.dataset.tomeMerc
+    if (save.hiredMercs.includes(mId)) {
+      if (sceneMode === 'camp') toggleDeployMercenary(mId)
+      else showToast('返回梁山聚义寨后可调整随行好汉', 2.0)
+    } else if (sceneMode === 'camp') {
+      closeInventory()
+      openPlotDrawer('hall')
+    } else {
+      const m = MERCENARIES.find((x) => x.id === mId)
+      showToast(`需于梁山忠义堂招募【${m ? `${m.title} · ${m.name}` : '该好汉'}】`, 2.2)
+    }
   })
   document.getElementById('inv-skill-row')?.addEventListener('click', (e) => {
     const eqBtn = e.target.closest('[data-equip-skill]')
@@ -4537,6 +4784,7 @@ function boot() {
     persistSave(save)
     audio.playLoot()
     if (activePlotDrawer) renderPlotDrawer()
+    if (invOpen) renderInventoryModal()
     syncHudForSceneMode()
     return true
   }
@@ -4544,7 +4792,7 @@ function boot() {
   function openPlotDrawer(kind) {
     if (sceneMode !== 'camp') return
     setHeldCursor(null)
-    closeStashModal(); closePauseModal(); closeSaveModal(); closeGuideModal(); closeRaidResultModal()
+    closeInventory(); closeStashModal(); closePauseModal(); closeSaveModal(); closeGuideModal(); closeRaidResultModal()
     activePlotDrawer = kind
     plotDrawerEl.classList.add('open')
     document.body.classList.add('drawer-open')
@@ -4820,6 +5068,7 @@ function boot() {
   // Clean Single-Purpose Event Listeners for Camp HUD, Black Market HUD, Stash, Vendors & Settlement
   document.getElementById('btn-close-stash')?.addEventListener('click', closeStashModal)
   document.getElementById('btn-close-bm-vendor')?.addEventListener('click', closeBmVendorModal)
+  document.getElementById('btn-chud-skills')?.addEventListener('click', () => openInventory('skills'))
   document.getElementById('btn-chud-manage')?.addEventListener('click', openStashModal)
   document.getElementById('btn-chud-blackmarket')?.addEventListener('click', () => enterBlackMarket(false))
   document.getElementById('btn-chud-depart')?.addEventListener('click', () => openDepartModal())
@@ -6489,6 +6738,9 @@ function boot() {
     }
 
     if (sceneMode === 'camp') {
+      if (matchesKeybind(code, keybinds, 'inventory') || code === 'Tab') {
+        e.preventDefault(); invOpen ? closeInventory() : openInventory('skills'); return
+      }
       if (matchesKeybind(code, keybinds, 'stash')) { stashModalOpen ? closeStashModal() : openStashModal(); return }
       if (matchesKeybind(code, keybinds, 'depart')) { departModalOpen ? closeDepartModal() : openDepartModal(); return }
       if (isBlockingModalOpen()) return
@@ -6860,6 +7112,12 @@ function boot() {
     showCeremonyDemo(opts) { showCeremonyBanner(opts) },
     openInventory,
     closeInventory,
+    selectTomeSkill(sid) {
+      if (!SKILLS[sid]) return false
+      selectedTomeSkillId = sid
+      if (invOpen) renderTomeSkillsView()
+      return true
+    },
     openDepartModal,
     closeDepartModal,
     selectCampaignNode,
