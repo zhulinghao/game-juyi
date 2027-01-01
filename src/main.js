@@ -495,7 +495,7 @@ function boot() {
     }
     save.equippedSkills[slotIdx] = skillId
     persistSave(save, false)
-    audio.playSearchTick()
+    if (audio.playUiClick) audio.playUiClick()
     showToast(`已将【${SKILLS[skillId].name}】装配至 [${slotIdx === 0 ? 'Q' : 'R'}] 键！`, 2.0)
     renderSkillHudSlots()
     if (activePlotDrawer) renderPlotDrawer()
@@ -851,7 +851,7 @@ function boot() {
     if (idx < 0) idx = 0
     else idx = (idx + dir + vis.length) % vis.length
     vis.forEach((b, i) => b.classList.toggle('focused', i === idx))
-    audio.playSearchTick()
+    if (audio.playUiClick) audio.playUiClick()
   }
 
   function activateMenuFocus(containerId, selector) {
@@ -1349,7 +1349,7 @@ function boot() {
     keybinds = getDefaultKeybinds()
     saveKeybinds(keybinds)
     listeningKeybindId = null
-    audio.playSearchTick()
+    if (audio.playUiClick) audio.playUiClick()
     syncKeybindLabels()
     renderKeybindsModal()
     showToast('已恢复全部默认按键设置', 2.0)
@@ -1360,7 +1360,7 @@ function boot() {
     if (!btn) return
     const aid = btn.dataset.kbAction
     listeningKeybindId = listeningKeybindId === aid ? null : aid
-    audio.playSearchTick()
+    if (audio.playUiClick) audio.playUiClick()
     renderKeybindsModal()
   })
   document.getElementById('btn-close-keybinds')?.addEventListener('click', closeKeybindsModal)
@@ -1624,7 +1624,7 @@ function boot() {
     }
     if (cutsceneIdx < OPENING_CUTSCENES.length - 1) {
       cutsceneIdx++
-      audio.playSearchTick()
+      if (audio.playScrollOpen) audio.playScrollOpen()
       renderCutsceneUI()
     } else {
       audio.playChime(587.33)
@@ -1792,7 +1792,7 @@ function boot() {
     const step = CAMP_OPENING_SCRIPT[campDlgStep]
     if (step && step.choices) return
     campDlgStep++
-    audio.playSearchTick()
+    if (audio.playScrollOpen) audio.playScrollOpen()
     renderCampOpeningDialogue()
   })
 
@@ -3132,7 +3132,7 @@ function boot() {
     if (!btn) return
     const idx = Number(btn.dataset.wIdx), dir = Number(btn.dataset.wDir)
     vaultDigits[idx] = ((vaultDigits[idx] - 1 + dir + 9) % 9) + 1
-    audio.playSearchTick(); renderVaultWheels()
+    audio.playSearchTick('lock'); renderVaultWheels()
   })
   document.getElementById('btn-close-vault').addEventListener('click', closeVaultModal)
   document.getElementById('btn-vault-try').addEventListener('click', () => {
@@ -3278,6 +3278,7 @@ function boot() {
     closeInventory()
     liveLoot = { container, revealTimer: 0 }
     lootDrawer.classList.add('open')
+    if (audio.playBoxOpen) audio.playBoxOpen()
     renderLiveLootDrawer()
     for (const e of enemies) {
       if (!e.dead && !e.neutralShopGuard && Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) < 9.5) {
@@ -4864,7 +4865,7 @@ function boot() {
     } else {
       selectedCampPlotId = id
       campFocusPlotId = id
-      audio.playSearchTick()
+      if (audio.playUiClick) audio.playUiClick()
       renderCampHomesteadDock()
     }
   })
@@ -5193,7 +5194,7 @@ function boot() {
       save.selectedMapId = node.mapId
       persistSave(save, false)
     }
-    audio.playSearchTick()
+    if (audio.playUiClick) audio.playUiClick()
     renderDepartModal(true)
   }
 
@@ -6410,7 +6411,7 @@ function boot() {
       e.stopPropagation()
       if (code === 'Escape') {
         listeningKeybindId = null
-        audio.playSearchTick()
+        if (audio.playUiClick) audio.playUiClick()
         renderKeybindsModal()
         return
       }
@@ -6433,7 +6434,7 @@ function boot() {
     if (cutsceneOpen) {
       if (code === 'Escape') { finishCutscene(); return }
       if (code === 'ArrowRight' || code === 'Enter' || code === 'Space') { e.preventDefault(); advanceCutscene(); return }
-      if (code === 'ArrowLeft' && cutsceneIdx > 0) { e.preventDefault(); cutsceneIdx--; audio.playSearchTick(); renderCutsceneUI(); return }
+      if (code === 'ArrowLeft' && cutsceneIdx > 0) { e.preventDefault(); cutsceneIdx--; if (audio.playScrollOpen) audio.playScrollOpen(); renderCutsceneUI(); return }
       return
     }
     if (campDlgOpen) {
@@ -6441,7 +6442,7 @@ function boot() {
         e.preventDefault()
         if (finishTypewriter(document.getElementById('camp-dlg-text'))) return
         const step = CAMP_OPENING_SCRIPT[campDlgStep]
-        if (step && !step.choices) { campDlgStep++; audio.playSearchTick(); renderCampOpeningDialogue() }
+        if (step && !step.choices) { campDlgStep++; if (audio.playScrollOpen) audio.playScrollOpen(); renderCampOpeningDialogue() }
       }
       return
     }

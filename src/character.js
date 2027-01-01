@@ -1688,8 +1688,8 @@ export class HeroController {
         while (this.facing < -Math.PI) this.facing += Math.PI * 2
       }
 
-      this.stepSoundAccum += dt * (actualSprint ? 1.38 : (this.stealth || isRangedSlow) ? 0.62 : 1.0)
-      if (this.stepSoundAccum >= 0.28) {
+      this.stepSoundAccum += dt * (actualSprint ? 1.36 : (this.stealth || isRangedSlow) ? 0.68 : 1.0)
+      if (this.stepSoundAccum >= 0.42) {
         this.stepSoundAccum = 0
         if (!this.stealth) this.effects.spawnDust(this.pos.x, this.pos.y, this.pos.z, 2, '#b9c0c8')
         const stepSurface = this.inShelter ? 'wood' : (world && world.isUrban ? 'stone' : 'snow')

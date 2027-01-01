@@ -13,10 +13,13 @@
   - `war_drum.m4a`（大堂鼓/低音战鼓单击）、`gong.m4a`（大型青铜大锣）、`bell.m4a` & `chime.m4a`（尼泊尔禅钟/双音和鸣）、`wood_click.m4a`（实录木梆）、`alert_susp.m4a` & `alert_combat.m4a`（木梆/手鼓/战鼓铜锣警觉提示）、`stinger_victory.m4a` / `stinger_defeat.m4a` / `stinger_ceremony.m4a`（吊镲滚奏、战鼓、大锣与上述国风管弦乐句融合母带）
 - **Wikimedia Commons (Public Domain)**：
   - `explosion.m4a`（`Explosion-LS100155.ogg` 实录爆破叠加 VCSL 低音大鼓冲击）
+- **Kenney.nl (`RPG Audio`, `Impact Sounds`, `Interface Sounds`, CC0 1.0 Public Domain)**：
+  - `step_snow_1..3`、`step_wood`、`step_stone`（统一采样的雪地/木板/石板自然脚步）
+  - `box_open`（金属锁扣 + 木箱盖开启）、`lock_click`（铁扣/密码轮）、`search_cloth`（布袋/箱内翻找）、`loot`（银两拾取）
+  - `paper_1..2`（轻柔书卷翻页）、`brush_tick`
 - **OpenGameArt (CC0 1.0 Public Domain)**：
   - `20 Sword Sound Effects`（StarNinjas）：`sword_1..3`、`clash_1..2`、`parry`
   - `Swishes Sound Pack`（artisticdude）：`whoosh_1..3`
   - `Battle Sound Effects`：`bow`
-  - `Walking on Snow` / `4 Dry Snow Steps` / `Footsteps`：`step_snow_1..3`、`step_wood`、`step_stone`
   - `Fire Crackling`：`amb_fire`
-  - `100 CC0 SFX`（rubberduck）：`hit_1..2`、`jar_break`、`loot`、`box_open`、`lock_click`、`paper_1..2`、`brush_tick`、`drink`
+  - `100 CC0 SFX`（rubberduck）：`hit_1..2`、`jar_break`、`drink`

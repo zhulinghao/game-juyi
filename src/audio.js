@@ -62,6 +62,7 @@ const SFX_MANIFEST = {
   explosion: `${AUDIO_BASE_URL}/sfx/explosion.m4a`,
   loot: `${AUDIO_BASE_URL}/sfx/loot.m4a`,
   box_open: `${AUDIO_BASE_URL}/sfx/box_open.m4a`,
+  search_cloth: `${AUDIO_BASE_URL}/sfx/search_cloth.m4a`,
   wood_click: `${AUDIO_BASE_URL}/sfx/wood_click.m4a`,
   lock_click: `${AUDIO_BASE_URL}/sfx/lock_click.m4a`,
   paper_1: `${AUDIO_BASE_URL}/sfx/paper_1.m4a`,
@@ -659,16 +660,16 @@ export class AudioEngine {
   playFootstep(stealth = false, surface = 'snow') {
     if (!this.ready || this._muted) return
     const nowMs = performance.now()
-    if (nowMs - this._lastFootstep < 140) return
+    if (nowMs - this._lastFootstep < 240) return
     this._lastFootstep = nowMs
     const volScale = stealth ? 0.42 : 1.0
     if (surface === 'wood') {
-      this._playSample('step_wood', { vol: 0.34 * volScale, rate: 0.95, jitter: 0.08, wet: 0.08, lowpass: 2400 })
+      this._playSample('step_wood', { vol: 0.24 * volScale, rate: 0.98, jitter: 0.06, wet: 0.06, lowpass: 2600 })
     } else if (surface === 'stone') {
-      this._playSample('step_stone', { vol: 0.36 * volScale, rate: 1.08, jitter: 0.08, wet: 0.12 })
+      this._playSample('step_stone', { vol: 0.23 * volScale, rate: 1.00, jitter: 0.06, wet: 0.08, lowpass: 3400 })
     } else {
       const k = this._pickVariant(['step_snow_1', 'step_snow_2', 'step_snow_3'])
-      this._playSample(k, { vol: 0.38 * volScale, rate: stealth ? 0.90 : 1.02, jitter: 0.09, wet: 0.06, lowpass: stealth ? 1900 : 4800 })
+      this._playSample(k, { vol: 0.24 * volScale, rate: stealth ? 0.94 : 1.00, jitter: 0.06, wet: 0.05, lowpass: stealth ? 1900 : 3600 })
     }
   }
 
@@ -765,18 +766,27 @@ export class AudioEngine {
     this._playSample('hit_2', { vol: 0.50, rate: 0.72, jitter: 0.06, wet: 0.20, lowpass: 850 })
   }
 
-  playLoot() {
+  playBoxOpen() {
     if (!this.ready || this._muted) return
-    this._playSample('loot', { vol: 0.46, rate: 1.06, jitter: 0.07, wet: 0.18, bus: this.uiGain })
-    this._playSample('lock_click', { vol: 0.22, rate: 1.18, jitter: 0.08, wet: 0.12, bus: this.uiGain, delay: 0.05 })
+    this._playSample('box_open', { vol: 0.46, rate: 1.0, jitter: 0.04, wet: 0.14 })
   }
 
-  playSearchTick() {
+  playLoot() {
+    if (!this.ready || this._muted) return
+    this._playSample('loot', { vol: 0.36, rate: 1.02, jitter: 0.05, wet: 0.12, bus: this.uiGain })
+    this._playSample('search_cloth', { vol: 0.14, rate: 1.04, jitter: 0.06, wet: 0.06, bus: this.uiGain, delay: 0.02 })
+  }
+
+  playSearchTick(kind = 'cloth') {
     if (!this.ready || this._muted) return
     const nowMs = performance.now()
-    if (nowMs - this._lastSearchTick < 45) return
+    if (nowMs - this._lastSearchTick < 90) return
     this._lastSearchTick = nowMs
-    this._playSample('lock_click', { vol: 0.30, rate: 1.08, jitter: 0.09, wet: 0.08, bus: this.uiGain, lowpass: 3400 })
+    if (kind === 'lock') {
+      this._playSample('lock_click', { vol: 0.28, rate: 1.04, jitter: 0.05, wet: 0.08, bus: this.uiGain, lowpass: 4200 })
+    } else {
+      this._playSample('search_cloth', { vol: 0.22, rate: 1.0, jitter: 0.08, wet: 0.06, bus: this.uiGain, lowpass: 3000 })
+    }
   }
 
   playConsume() {
@@ -868,26 +878,21 @@ export class AudioEngine {
   // =========================================================================
 
   playDialogueTick() {
-    if (!this.ready || this._muted) return
-    const nowMs = performance.now()
-    if (nowMs - this._lastDialogueTick < 62) return
-    this._lastDialogueTick = nowMs
-    // Whisper-soft real wooden/bamboo micro-tap (zero Undertale sine bleep!)
-    this._playSample('brush_tick', { vol: 0.15, rate: 1.12, jitter: 0.12, wet: 0.04, bus: this.uiGain, lowpass: 2400 })
+    // Clean, serene text flow like 《逸剑风云决》 — no distracting rapid per-character ticking!
   }
 
   playScrollOpen() {
     if (!this.ready || this._muted) return
     const pk = this._pickVariant(['paper_1', 'paper_2'])
-    this._playSample(pk, { vol: 0.42, rate: 1.02, jitter: 0.07, wet: 0.12, bus: this.uiGain })
+    this._playSample(pk, { vol: 0.24, rate: 1.0, jitter: 0.05, wet: 0.08, bus: this.uiGain, lowpass: 3400 })
   }
 
   playUiClick() {
     if (!this.ready || this._muted) return
     const nowMs = performance.now()
-    if (nowMs - this._lastUiClick < 40) return
+    if (nowMs - this._lastUiClick < 50) return
     this._lastUiClick = nowMs
-    this._playSample('wood_click', { vol: 0.30, rate: 1.14, jitter: 0.07, wet: 0.08, bus: this.uiGain, lowpass: 3200 })
+    this._playSample('wood_click', { vol: 0.18, rate: 1.06, jitter: 0.05, wet: 0.05, bus: this.uiGain, lowpass: 2400 })
   }
 
   playOutcomeStinger(kind = 'victory') {
