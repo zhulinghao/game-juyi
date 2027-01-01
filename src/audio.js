@@ -684,6 +684,14 @@ export class AudioEngine {
     }
   }
 
+  playRoll(surface = 'snow') {
+    if (!this.ready || this._muted) return
+    this._playSample('whoosh_2', { vol: 0.34, rate: 0.86, jitter: 0.06, wet: 0.10, lowpass: 2200 })
+    this._playSample('search_cloth', { vol: 0.30, rate: 0.92, jitter: 0.06, wet: 0.08, delay: 0.04, lowpass: 2800 })
+    const surfKey = surface === 'wood' ? 'step_wood' : surface === 'stone' ? 'step_stone' : 'step_snow_2'
+    this._playSample(surfKey, { vol: 0.24, rate: 0.84, jitter: 0.06, wet: 0.06, delay: 0.14, lowpass: 1800 })
+  }
+
   playBowDraw(isCrossbow = false) {
     if (!this.ready || this._muted) return
     if (isCrossbow) {

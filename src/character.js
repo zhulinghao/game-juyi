@@ -1048,6 +1048,9 @@ export class HeroController {
     this.comboResetTimer = 0
     this.hitTargetsThisSwing = new Set()
     this.dodgeTimer = 0
+    this.dodgeDuration = 0.42
+    this.dodgeMidDustDone = false
+    this.dodgeLandDustDone = false
     this.dodgeDir = new THREE.Vector3(0, 0, -1)
     this.guardTimer = 0
     this.hurtTimer = 0
@@ -1269,15 +1272,20 @@ export class HeroController {
     if (this.rangedState) this.cancelRangedAction()
     this.stamina = Math.max(0, this.stamina - 24)
     this.state = 'dodge'
-    this.dodgeTimer = 0.29
+    this.dodgeDuration = 0.42
+    this.dodgeTimer = this.dodgeDuration
+    this.dodgeMidDustDone = false
+    this.dodgeLandDustDone = false
     if (moveDir && moveDir.lengthSq() > 0.01) {
       this.dodgeDir.copy(moveDir).normalize()
       this.facing = Math.atan2(this.dodgeDir.x, this.dodgeDir.z)
     } else {
       this.dodgeDir.set(Math.sin(this.facing), 0, Math.cos(this.facing))
     }
-    this.effects.spawnDust(this.pos.x, this.pos.y, this.pos.z, 10, '#c8bfa4')
-    this.audio.playWhoosh(1.45)
+    this.effects.spawnDust(this.pos.x, this.pos.y, this.pos.z, 8, '#cfd6e0')
+    const surf = this.inShelter ? 'wood' : 'snow'
+    if (this.audio.playRoll) this.audio.playRoll(surf)
+    else this.audio.playWhoosh(1.25)
   }
 
   setGuarding(active) {
@@ -1293,7 +1301,11 @@ export class HeroController {
   }
 
   takeHit(rawDmg, fromPos, onParrySuccess, onFloatingText, opts = {}) {
-    if (this.dead || this.state === 'dodge') return 'dodged'
+    if (this.dead) return 'dodged'
+    if (this.state === 'dodge') {
+      const p = 1 - Math.max(0, this.dodgeTimer) / Math.max(0.01, this.dodgeDuration || 0.42)
+      if (p <= 0.78) return 'dodged'
+    }
     const isHeavy = Boolean(opts.isHeavy)
     const isArrow = Boolean(opts.isArrow)
     const toAtkX = fromPos.x - this.pos.x
@@ -1604,7 +1616,23 @@ export class HeroController {
       if (sp.t >= sp.total) this._endSkillPose()
     } else if (this.state === 'dodge') {
       this.dodgeTimer -= dt
-      this.vel.copy(this.dodgeDir).multiplyScalar(11.4 * speedBuff)
+      const dur = this.dodgeDuration || 0.42
+      const p = Math.max(0, Math.min(1, 1 - this.dodgeTimer / dur))
+      // Authentic combat roll velocity envelope: explosive dive -> sustained tuck roll -> grounded stand-up brake
+      const rollSpeed = p < 0.16
+        ? THREE.MathUtils.lerp(7.5, 10.8, p / 0.16)
+        : p < 0.72
+          ? THREE.MathUtils.lerp(10.8, 8.2, (p - 0.16) / 0.56)
+          : THREE.MathUtils.lerp(8.2, 2.4, (p - 0.72) / 0.28)
+      this.vel.copy(this.dodgeDir).multiplyScalar(rollSpeed * speedBuff)
+      if (!this.dodgeMidDustDone && p >= 0.34) {
+        this.dodgeMidDustDone = true
+        this.effects.spawnDust(this.pos.x, this.pos.y + 0.08, this.pos.z, 10, '#dce4ee')
+      }
+      if (!this.dodgeLandDustDone && p >= 0.80) {
+        this.dodgeLandDustDone = true
+        this.effects.spawnDust(this.pos.x, this.pos.y, this.pos.z, 4, '#c4ccd6')
+      }
       if (this.dodgeTimer <= 0) this.state = 'idle'
     } else if (this.state === 'hurt') {
       this.hurtTimer -= dt
@@ -2173,19 +2201,76 @@ export class HeroController {
         this.effects.fadeSlashTrail()
       }
     } else if (this.state === 'dodge') {
-      // Low Aerodynamic Shadow-Step Dash (深屈前膝 95° · 后腿疾掠!)
-      const peak = Math.sin((1 - Math.max(0, this.dodgeTimer / 0.32)) * Math.PI)
-      rig.pelvis.position.y = 0.84 - peak * 0.08
-      rig.pelvis.rotation.y = -0.25
-      rig.spine.rotation.set(0.32 * peak + 0.14, -0.2, 0)
-      rig.torso.rotation.set(0.3 * peak + 0.1, -0.2, 0)
-      rig.head.rotation.set(-0.48 * peak, 0.45, 0)
-      placeFootIK(rig, rig.legL, -0.2, 0.04, 0.44, 0.32, 0)
-      placeFootIK(rig, rig.legR, 0.22, 0.26 * peak, -0.68, 0.15, -0.52)
-
-      rig.armR.shoulder.rotation.set(0.95, 0.35, -0.45); rig.armR.elbow.rotation.x = -0.3; rig.armR.elbowCap.rotation.x = -0.15
-      rig.armL.shoulder.rotation.set(-0.65, 0.2, 0.55); rig.armL.elbow.rotation.x = -0.7; rig.armL.elbowCap.rotation.x = -0.35
-      rig.skirtB.rotation.x = 0.85
+      // Authentic 3D 360° Martial Shoulder Combat Roll (前滚翻 / 受身翻滚):
+      // Phase 1 (0.00–0.14): Explosive dive-in & chin tuck
+      // Phase 2 (0.14–0.74): Tight 360° tucked shoulder somersault skimming the snow
+      // Phase 3 (0.74–1.00): Grounded athletic stand-up recovery!
+      const dur = this.dodgeDuration || 0.42
+      const p = Math.max(0, Math.min(1, 1 - Math.max(0, this.dodgeTimer) / dur))
+      if (p < 0.14) {
+        const u = p / 0.14
+        const ease = u * u * (3 - 2 * u)
+        rig.pelvis.position.y = THREE.MathUtils.lerp(0.96, 0.62, ease)
+        rig.pelvis.rotation.set(ease * 0.96, -0.18 * ease, 0.22 * ease)
+        rig.spine.rotation.set(0.48 * ease, -0.10 * ease, 0)
+        rig.torso.rotation.set(0.44 * ease, -0.12 * ease, 0)
+        rig.head.rotation.set(0.56 * ease, 0.18 * ease, 0)
+        rig.legL.hip.rotation.set(THREE.MathUtils.lerp(-0.45, -1.62, ease), 0, -0.06)
+        rig.legL.knee.rotation.set(THREE.MathUtils.lerp(0.65, 2.08, ease), 0, 0)
+        rig.legL.kneeCap.rotation.set(rig.legL.knee.rotation.x * 0.5, 0, 0)
+        rig.legL.ankle.rotation.set(0.32 * ease, 0, 0)
+        rig.legR.hip.rotation.set(THREE.MathUtils.lerp(0.28, -1.45, ease), 0, 0.06)
+        rig.legR.knee.rotation.set(THREE.MathUtils.lerp(0.55, 1.98, ease), 0, 0)
+        rig.legR.kneeCap.rotation.set(rig.legR.knee.rotation.x * 0.5, 0, 0)
+        rig.legR.ankle.rotation.set(0.32 * ease, 0, 0)
+        rig.armL.shoulder.rotation.set(-1.35 * ease, 0.58 * ease, 0.32 * ease)
+        rig.armL.elbow.rotation.set(-1.42 * ease, 0, 0); rig.armL.elbowCap.rotation.x = rig.armL.elbow.rotation.x * 0.5
+        rig.armR.shoulder.rotation.set(-0.62 * ease, -0.45 * ease, -0.35 * ease)
+        rig.armR.elbow.rotation.set(-1.35 * ease, 0, 0); rig.armR.elbowCap.rotation.x = rig.armR.elbow.rotation.x * 0.5
+        rig.weaponSocket.rotation.set(0.75 * ease, 0.32 * ease, 0.45 * ease)
+      } else if (p < 0.74) {
+        const r = (p - 0.14) / 0.60
+        const sCurve = r < 0.5 ? 2 * r * r : 1 - Math.pow(-2 * r + 2, 2) * 0.5
+        const spinT = r * 0.52 + sCurve * 0.48
+        const rollPitch = THREE.MathUtils.lerp(0.96, Math.PI * 2.0 + 0.24, spinT)
+        const arc = Math.sin(r * Math.PI)
+        rig.pelvis.position.y = 0.57 + arc * 0.08
+        rig.pelvis.rotation.set(rollPitch, -0.20 * arc, 0.26 * arc)
+        rig.spine.rotation.set(0.52, -0.10, 0)
+        rig.torso.rotation.set(0.48, -0.12, 0)
+        rig.head.rotation.set(0.62, 0.20, 0)
+        // Tight tucked knees & heels pulled neatly into center of mass
+        rig.legL.hip.rotation.set(-1.72, 0, -0.08)
+        rig.legL.knee.rotation.set(2.16, 0, 0); rig.legL.kneeCap.rotation.set(1.08, 0, 0)
+        rig.legL.ankle.rotation.set(0.38, 0, 0)
+        rig.legR.hip.rotation.set(-1.56, 0, 0.08)
+        rig.legR.knee.rotation.set(2.04, 0, 0); rig.legR.kneeCap.rotation.set(1.02, 0, 0)
+        rig.legR.ankle.rotation.set(0.38, 0, 0)
+        // Arms wrapped tightly around knees/shoulder, weapon safely tucked along flank
+        rig.armL.shoulder.rotation.set(-1.42, 0.62, 0.36)
+        rig.armL.elbow.rotation.set(-1.55, 0, 0); rig.armL.elbowCap.rotation.x = -0.78
+        rig.armR.shoulder.rotation.set(-0.72, -0.52, -0.38)
+        rig.armR.elbow.rotation.set(-1.48, 0, 0); rig.armR.elbowCap.rotation.x = -0.74
+        rig.weaponSocket.rotation.set(0.85, 0.35, 0.52)
+        rig.skirtF.rotation.x = -0.35
+        rig.skirtB.rotation.x = 0.22
+      } else {
+        const k = (p - 0.74) / 0.26
+        const ease = 1 - Math.pow(1 - k, 2)
+        rig.pelvis.position.y = THREE.MathUtils.lerp(0.66, 1.02, ease)
+        rig.pelvis.rotation.set(THREE.MathUtils.lerp(0.32, 0.0, ease), THREE.MathUtils.lerp(-0.18, -0.14, ease), THREE.MathUtils.lerp(0.12, 0.0, ease))
+        rig.spine.rotation.set(THREE.MathUtils.lerp(0.42, 0.08, ease), -0.08, 0)
+        rig.torso.rotation.set(THREE.MathUtils.lerp(0.36, 0.06, ease), -0.10, 0)
+        rig.head.rotation.set(THREE.MathUtils.lerp(0.34, 0.0, ease), 0.16, 0)
+        placeFootIK(rig, rig.legL, -0.22, 0.0, THREE.MathUtils.lerp(0.46, 0.32, ease), 0.34, 0)
+        placeFootIK(rig, rig.legR, 0.22, 0.0, THREE.MathUtils.lerp(-0.42, -0.26, ease), 0.26, -0.12 * (1 - ease))
+        rig.armL.shoulder.rotation.set(THREE.MathUtils.lerp(-1.05, 0.12, ease), 0.28, 0.24)
+        rig.armL.elbow.rotation.set(THREE.MathUtils.lerp(-1.12, -0.68, ease), 0, 0); rig.armL.elbowCap.rotation.x = rig.armL.elbow.rotation.x * 0.5
+        rig.armR.shoulder.rotation.set(THREE.MathUtils.lerp(-0.48, 0.22, ease), 0.22, -0.36)
+        rig.armR.elbow.rotation.set(THREE.MathUtils.lerp(-1.08, -0.46, ease), 0, 0); rig.armR.elbowCap.rotation.x = rig.armR.elbow.rotation.x * 0.5
+        rig.weaponSocket.rotation.set(THREE.MathUtils.lerp(0.55, -0.16, ease), 0.24, 0.0)
+        rig.skirtB.rotation.x = THREE.MathUtils.lerp(0.55, 0.12, ease)
+      }
       this.effects.fadeSlashTrail()
     } else if (this.state === 'guard') {
       // Rooted Low Martial Horse-Stance (低马步双膝微曲扎根!)
@@ -2365,9 +2450,25 @@ export class HeroController {
     const wind3 = Math.sin(wt * 3.8 - 1.7) * 0.22
     const sideGust = Math.cos(wt * 2.3) * 0.12
     if (rig.cloakUpper) {
-      rig.cloakUpper.rotation.set(0.34 + cloakQ * 0.56 + wind1, 0, -0.1 + sideGust * 0.65)
-      rig.cloakMid.rotation.set(0.2 + cloakQ * 0.4 + wind2, 0, -0.06 + sideGust * 0.78)
-      rig.cloakLower.rotation.set(0.14 + cloakQ * 0.32 + wind3, 0, sideGust * 0.9)
+      if (this.state === 'dodge') {
+        const dp = Math.max(0, Math.min(1, 1 - Math.max(0, this.dodgeTimer) / Math.max(0.01, this.dodgeDuration || 0.42)))
+        if (dp < 0.72) {
+          // Wrap cloak snugly along curled spine during the 360° somersault (no stiff protruding wings!)
+          rig.cloakUpper.rotation.set(0.14, 0, -0.06)
+          rig.cloakMid.rotation.set(0.42, 0, 0)
+          rig.cloakLower.rotation.set(0.48, 0, 0)
+        } else {
+          // Dramatic billowing whip-out as hero springs upright from the roll!
+          const u = (dp - 0.72) / 0.28
+          rig.cloakUpper.rotation.set(THREE.MathUtils.lerp(0.22, 0.78, u), 0, -0.08)
+          rig.cloakMid.rotation.set(THREE.MathUtils.lerp(0.38, 0.48, u), 0, 0)
+          rig.cloakLower.rotation.set(THREE.MathUtils.lerp(0.42, 0.36, u), 0, 0)
+        }
+      } else {
+        rig.cloakUpper.rotation.set(0.34 + cloakQ * 0.56 + wind1, 0, -0.1 + sideGust * 0.65)
+        rig.cloakMid.rotation.set(0.2 + cloakQ * 0.4 + wind2, 0, -0.06 + sideGust * 0.78)
+        rig.cloakLower.rotation.set(0.14 + cloakQ * 0.32 + wind3, 0, sideGust * 0.9)
+      }
     }
     if (rig.ponytail) rig.ponytail.rotation.set(0.26 + cloakQ * 0.62 + wind2 * 1.15, 0, sideGust * 0.9)
     if (rig.scarfTail) rig.scarfTail.rotation.set(0.18 + cloakQ * 0.52 + Math.sin(t * 5.0) * 0.16, Math.cos(t * 3.8) * 0.26, 0)
