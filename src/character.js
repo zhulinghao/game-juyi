@@ -857,7 +857,8 @@ function lockLeftHandToPolearm(rig, weaponObj) {
 /**
  * Shared procedural Knee-Driven Sprint Cycle (high forward knee drive + crisp 95° heel-fold knee bend!)
  */
-function applyIKRunLegs(rig, cyc, strideLen, liftH, isSprint) {
+function applyIKRunLegs(rig, cyc, strideLen, liftH, sprintAmt) {
+  const sp = typeof sprintAmt === 'number' ? sprintAmt : (sprintAmt ? 1 : 0)
   const sL = Math.sin(cyc), cL = Math.cos(cyc)
   const sR = -sL, cR = -cL
   // Swing foot lifts cleanly with natural arc & bends knee up to ~95°!
@@ -869,7 +870,7 @@ function applyIKRunLegs(rig, cyc, strideLen, liftH, isSprint) {
   const toeL = sL < -0.25 ? -0.38 * Math.min(1, (-sL - 0.25) * 1.4) : liftL > 0.05 ? 0.15 : 0
   const toeR = sR < -0.25 ? -0.38 * Math.min(1, (-sR - 0.25) * 1.4) : liftR > 0.05 ? 0.15 : 0
 
-  rig.pelvis.position.y = (isSprint ? 1.03 : 1.07) + Math.abs(cL) * 0.075
+  rig.pelvis.position.y = THREE.MathUtils.lerp(1.07, 1.03, sp) + Math.abs(cL) * 0.072
   rig.pelvis.rotation.z = sL * 0.065
   rig.pelvis.rotation.y = -sL * 0.16
 
@@ -918,6 +919,10 @@ export class HeroController {
 
     this.steppedMode = true
     this.animClock = 0
+    this.runPhase = 0
+    this.sprintBlend = 0
+    this.sprintExhausted = false
+    this.staminaRegenDelay = 0
     this.stepSoundAccum = 0
 
     this.state = 'idle'
@@ -1212,7 +1217,21 @@ export class HeroController {
     }
 
     const isMoving = moveInput.lengthSq() > 0.04
-    const actualSprint = !stealthInput && !this.consumeChannel && sprinting && isMoving && this.stamina > 6 && this.state === 'move'
+    const inSafeHub = Boolean(world && (world.isCamp || world.isBlackMarket))
+    if (inSafeHub) {
+      this.stamina = 100
+      this.sprintExhausted = false
+      this.staminaRegenDelay = 0
+    } else {
+      // Hysteresis prevents 30Hz sprint<->walk thrashing when stamina hits bottom while holding Shift!
+      if (this.sprintExhausted) {
+        if (this.stamina >= 24 || (!sprinting && this.stamina >= 12)) this.sprintExhausted = false
+      } else if (this.stamina <= 0.5) {
+        this.sprintExhausted = true
+      }
+    }
+    const canSprintState = this.state === 'move' || this.state === 'idle'
+    const actualSprint = !stealthInput && !this.consumeChannel && sprinting && isMoving && !this.sprintExhausted && this.stamina > 0.5 && canSprintState
     this.stealth = Boolean(stealthInput) && !actualSprint && this.state !== 'attack' && this.state !== 'dodge'
 
     // Streamlined Water Margin Survival: 「气血 + 寒意」(Blizzard Surge truly bites!)
@@ -1242,11 +1261,19 @@ export class HeroController {
       if (this.hp <= 0) { this.dead = true; this.deathCause = '重伤流血过多力竭（需用金创药/绷带止血）' }
     }
 
-    if (actualSprint) {
-      this.stamina = Math.max(0, this.stamina - 26 * BALANCE.hero.staminaDrainMult * dt)
-    } else if (this.state !== 'attack' && this.state !== 'dodge' && this.state !== 'guard') {
-      const coldPenalty = this.warmth < 25 ? 0.52 : 1.0
-      this.stamina = Math.min(100, this.stamina + 25 * coldPenalty * dt)
+    if (!inSafeHub) {
+      if (actualSprint) {
+        this.stamina = Math.max(0, this.stamina - 26 * BALANCE.hero.staminaDrainMult * dt)
+        this.staminaRegenDelay = 0.28
+        if (this.stamina <= 0.5) this.sprintExhausted = true
+      } else if (this.state !== 'attack' && this.state !== 'dodge' && this.state !== 'guard') {
+        if (this.staminaRegenDelay > 0) {
+          this.staminaRegenDelay = Math.max(0, this.staminaRegenDelay - dt)
+        } else {
+          const coldPenalty = this.warmth < 25 ? 0.52 : 1.0
+          this.stamina = Math.min(100, this.stamina + 25 * coldPenalty * dt)
+        }
+      }
     }
 
     // Dynamic Noise Radius (quiet walking won't wake enemies from behind; sprinting/fighting draws '?' investigation!)
@@ -1338,6 +1365,8 @@ export class HeroController {
       while (diff > Math.PI) diff -= Math.PI * 2
       while (diff < -Math.PI) diff += Math.PI * 2
       this.facing += diff * Math.min(1, dt * 16)
+      while (this.facing > Math.PI) this.facing -= Math.PI * 2
+      while (this.facing < -Math.PI) this.facing += Math.PI * 2
 
       this.stepSoundAccum += dt * (actualSprint ? 1.38 : this.stealth ? 0.65 : 1.0)
       if (this.stepSoundAccum >= 0.28) {
@@ -1383,6 +1412,14 @@ export class HeroController {
     this.pos.y = THREE.MathUtils.lerp(this.pos.y, hFn(this.pos.x, this.pos.z) + (world.isPointInShelter && world.isPointInShelter(this.pos.x, this.pos.z) ? 0.24 : 0), Math.min(1, dt * 22))
 
     const horizSpeed = Math.hypot(this.vel.x, this.vel.z)
+    // Smoothly blend sprint intensity & continuously integrate runPhase (ZERO phase jumps when speed/sprint changes!)
+    const targetSprintBlend = actualSprint && horizSpeed > 4.2 ? 1.0 : 0.0
+    this.sprintBlend = THREE.MathUtils.lerp(this.sprintBlend, targetSprintBlend, Math.min(1, dt * 8.5))
+    if (this.state === 'move' && horizSpeed > 0.35) {
+      const freq = this.stealth ? 6.8 : THREE.MathUtils.lerp(9.2, 11.0, this.sprintBlend)
+      const speedScale = Math.min(1.15, Math.max(0.55, horizSpeed / (this.stealth ? 3.9 : THREE.MathUtils.lerp(5.9, 8.8, this.sprintBlend))))
+      this.runPhase = (this.runPhase + dt * freq * speedScale) % (Math.PI * 2)
+    }
     const targetLag = Math.min(1.05, horizSpeed * 0.1 + (this.state === 'attack' ? 0.55 : 0) + (this.state === 'dodge' ? 0.85 : 0))
     this.cloakVel += ((targetLag - this.cloakLag) * 42 - this.cloakVel * 7.6) * dt
     this.cloakLag += this.cloakVel * dt
@@ -1851,12 +1888,12 @@ export class HeroController {
       rig.armL.shoulder.rotation.z = 0.75; rig.armR.shoulder.rotation.z = -0.75
       this.effects.fadeSlashTrail()
     } else if (horizSpeed > 0.35) {
-      // Dynamic Athletic Knee-Driven Sprint OR Low Crouch-Stealth Creep!
-      const isSprint = horizSpeed > 7.5
+      // Smooth continuous integrated phase + smooth sprintBlend (eliminates WA+Shift phase-jump & 12fps leg strobe!)
+      const sp = this.sprintBlend
+      const cyc = this.runPhase
+      const s = Math.sin(cyc)
       if (this.stealth) {
-        const cyc = t * 6.8
-        const s = Math.sin(cyc)
-        applyIKRunLegs(rig, cyc, 0.3, 0.15, false)
+        applyIKRunLegs(rig, cyc, 0.3, 0.15, 0)
         rig.pelvis.position.y = 0.85 + Math.abs(Math.cos(cyc)) * 0.04
         rig.spine.rotation.set(0.28, -s * 0.1, 0)
         rig.torso.rotation.set(0.22, -0.14 - s * 0.1, 0)
@@ -1865,13 +1902,17 @@ export class HeroController {
         rig.armR.shoulder.rotation.set(0.45, 0.28, -0.35); rig.armR.elbow.rotation.x = -0.48; rig.armR.elbowCap.rotation.x = -0.24
         rig.weaponSocket.rotation.x = 0.22
       } else {
-        const cyc = t * (isSprint ? 11.2 : 9.4)
-        const s = Math.sin(cyc)
-        applyIKRunLegs(rig, cyc, isSprint ? 0.56 : 0.44, isSprint ? 0.36 : 0.24, isSprint)
+        applyIKRunLegs(
+          rig,
+          cyc,
+          THREE.MathUtils.lerp(0.44, 0.55, sp),
+          THREE.MathUtils.lerp(0.24, 0.34, sp),
+          sp,
+        )
 
-        rig.spine.rotation.set(isSprint ? 0.22 : 0.15, -s * 0.14, 0)
-        rig.torso.rotation.set(isSprint ? 0.18 : 0.12, -0.18 - s * 0.16, 0)
-        rig.head.rotation.set(isSprint ? -0.28 : -0.18, 0.22, 0)
+        rig.spine.rotation.set(THREE.MathUtils.lerp(0.15, 0.22, sp), -s * 0.14, 0)
+        rig.torso.rotation.set(THREE.MathUtils.lerp(0.12, 0.18, sp), -0.18 - s * 0.16, 0)
+        rig.head.rotation.set(THREE.MathUtils.lerp(-0.18, -0.26, sp), 0.22, 0)
 
         rig.armL.shoulder.rotation.set(-0.2 - s * 0.72, 0, 0.14)
         rig.armL.elbow.rotation.x = -0.88 - Math.max(0, -s) * 0.35
@@ -1916,12 +1957,13 @@ export class HeroController {
       lockLeftHandToPolearm(rig, weaponObj)
     }
 
-    // Flowing 3-Segment Asymmetric Cloak, Ponytail & Crimson Ribbons
-    const cloakQ = this.steppedMode ? Math.round(this.cloakLag * 14) / 14 : this.cloakLag
-    const wind1 = Math.sin(t * 3.8) * 0.14
-    const wind2 = Math.sin(t * 3.8 - 0.85) * 0.18
-    const wind3 = Math.sin(t * 3.8 - 1.7) * 0.22
-    const sideGust = Math.cos(t * 2.3) * 0.12
+    // Flowing 3-Segment Asymmetric Cloak, Ponytail & Crimson Ribbons (smooth continuous motion!)
+    const wt = this.animClock
+    const cloakQ = this.cloakLag
+    const wind1 = Math.sin(wt * 3.8) * 0.14
+    const wind2 = Math.sin(wt * 3.8 - 0.85) * 0.18
+    const wind3 = Math.sin(wt * 3.8 - 1.7) * 0.22
+    const sideGust = Math.cos(wt * 2.3) * 0.12
     if (rig.cloakUpper) {
       rig.cloakUpper.rotation.set(0.34 + cloakQ * 0.56 + wind1, 0, -0.1 + sideGust * 0.65)
       rig.cloakMid.rotation.set(0.2 + cloakQ * 0.4 + wind2, 0, -0.06 + sideGust * 0.78)

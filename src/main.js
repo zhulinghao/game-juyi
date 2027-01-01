@@ -5466,6 +5466,10 @@ function boot() {
     keys.delete(e.code)
     if (e.code === 'KeyK' && hero) hero.setGuarding(false)
   })
+  window.addEventListener('blur', () => {
+    keys.clear()
+    if (hero) hero.setGuarding(false)
+  })
 
   canvas.addEventListener('mousedown', (e) => {
     audio.unlock()
@@ -6424,7 +6428,7 @@ function boot() {
 
         if (hpStatusWordEl) hpStatusWordEl.textContent = hero.bleeding ? '流血不止' : hpPct > 72 ? '生龙活虎' : hpPct > 35 ? '轻伤负痛' : '重伤垂危'
         if (wmStatusWordEl) wmStatusWordEl.textContent = hero.nearFire ? '烤火回暖' : hero.warmth > 58 ? '暖意尚足' : hero.warmth > 28 ? '寒意渐侵' : '严寒刺骨'
-        if (stamStatusWordEl) stamStatusWordEl.textContent = hero.stamina > 45 ? '步履轻健' : '气喘吁吁'
+        if (stamStatusWordEl) stamStatusWordEl.textContent = hero.sprintExhausted ? '力竭喘息' : hero.stamina > 45 ? '步履轻健' : '气喘吁吁'
 
         badgeHp.classList.toggle('danger', hero.bleeding || hero.hp < 32)
         const isCold = hero.warmth < 32
