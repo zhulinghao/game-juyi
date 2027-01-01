@@ -6061,23 +6061,44 @@ function boot() {
     }
   }
 
-  function spawnExtractionInterceptors(zone, waveNum = 1) {
+  function spawnExtractionInterceptors(zone, waveNum = 1, extState = null) {
     if (sceneMode !== 'raid' || !hero) return
-    const heavyPressure = hero.carryingHeavy || wantedStars >= 3
-    const squad = waveNum === 1
-      ? [['拦截精锐枪兵', 'elite'], ['官府巡捕', 'soldier'], ['伏路劲弩手', 'archer']]
-      : heavyPressure
-        ? [['拦截指挥都头', 'boss'], ['禁军精锐', 'elite'], ['连弩拦截手', 'archer'], ['追剿快班', 'soldier']]
-        : [['禁军追兵精锐', 'elite'], ['官府追兵', 'soldier'], ['连弩拦截手', 'archer']]
-    const baseAng = Math.atan2(hero.pos.z - zone.z, hero.pos.x - zone.x) + Math.PI * (waveNum === 1 ? 0.35 : -0.45)
+    if (extState?.isTunnel) return
+
+    const highHeat = Boolean(extState?.highHeat)
+    const extremeHeat = Boolean(hero.carryingHeavy || wantedStars >= 3)
+    const nearbyActive = enemies.filter((e) => !e.dead && !e.neutralShopGuard && e.alertState === 'combat' && Math.hypot(e.pos.x - zone.x, e.pos.z - zone.z) < 24).length
+
+    // Cap total active combatants around the extraction fire so waves NEVER dogpile into an unwinnable swarm!
+    const maxBudget = waveNum === 1 ? (highHeat ? 3 : 2) : 2
+    const needCount = Math.max(0, maxBudget - nearbyActive)
+    if (needCount <= 0) return
+
+    let template
+    if (waveNum === 1) {
+      if (highHeat) {
+        template = [['追剿精锐', 'elite'], ['州府快班', 'soldier'], ['伏路弩手', 'archer']]
+      } else {
+        template = activeMapDef.id === 'cangzhou'
+          ? [['巡雪斥候', 'soldier'], ['官府巡捕', 'soldier']]
+          : [['巡夜快班', 'soldier'], ['伏路弩手', 'archer']]
+      }
+    } else {
+      if (!extremeHeat) return
+      template = [['官府追兵', 'soldier'], ['后援弩手', 'archer']]
+    }
+    const squad = template.slice(0, needCount)
+
+    // Approach cleanly from ONE natural interior direction (22-26m out) so the player sees them coming!
+    const inwardAng = Math.atan2(-zone.z, -zone.x) + (waveNum === 1 ? 0.22 : -0.32)
+    const mapHalf = activeMapDef.half || WORLD.half
     let spawned = 0
+    let avgDx = 0, avgDz = 0
     for (let i = 0; i < squad.length; i++) {
       const [name, tier] = squad[i]
-      // Spawn from TWO flanking directions closer to the extraction circle for a real siege!
-      const sideFlip = i % 2 === 0 ? 1 : -1
-      const ang = baseAng + sideFlip * (0.45 + Math.floor(i / 2) * 0.6)
-      const dist = 13 + (i % 2) * 2.5
-      const mapHalf = activeMapDef.half || WORLD.half
+      const spread = (i - (squad.length - 1) * 0.5) * 0.26
+      const ang = inwardAng + spread
+      const dist = 22.5 + i * 1.8
       const sx = THREE.MathUtils.clamp(zone.x + Math.cos(ang) * dist, -mapHalf + 8, mapHalf - 8)
       const sz = THREE.MathUtils.clamp(zone.z + Math.sin(ang) * dist, -mapHalf + 8, mapHalf - 8)
       const hunter = new EnemyAgent(scene, globalUniforms, effects, audio, {
@@ -6085,23 +6106,40 @@ function boot() {
       })
       hunter.alertTo(hero.pos, true)
       enemies.push(hunter)
+      avgDx += sx - zone.x
+      avgDz += sz - zone.z
       spawned++
     }
     if (spawned > 0) {
+      const dir = getCompassDirectionCN(avgDx / spawned, avgDz / spawned)
       audio.playDrumPulse()
-      showToast(`【撤离围剿波次 ${waveNum}】${spawned} 名精锐追兵两翼包抄直扑岸火！`, 3.4)
+      showToast(
+        highHeat
+          ? `${dir}方向 ${spawned} 名官府追兵循火光赶来拦截！`
+          : `${dir}方向 ${spawned} 名巡防斥候察觉火光赶来！`,
+        3.2,
+      )
     }
   }
 
   function tryStartExtraction(zone) {
     if (extracting) return
-    let holdSec = BALANCE.raid.extractHoldSec || zone.duration || 15.0
-    if (zone.freezeAtSec) {
-      if (ferryFrozen) {
-        showToast(`【${zone.short}】已封锁关闭！请速奔其余撤离点或密道！`, 3.6); return
-      }
-      showToast(`${zone.short}岸火已燃！死守 ${holdSec} 秒，官府拦截追兵逼近！`, 3.6)
-    } else if (zone.requireTunnelOrKey) {
+    const isTunnel = Boolean(zone.requireTunnelOrKey)
+    const highHeat = !isTunnel && !activeMapDef.isTutorial && (wantedStars >= 1 || hasHeavyTreasure())
+    let holdSec = activeMapDef.isTutorial
+      ? (zone.duration || 6.0)
+      : isTunnel
+        ? 8.0
+        : highHeat
+          ? Math.max(12, (BALANCE.raid.extractHoldSec || 10) + 2)
+          : (BALANCE.raid.extractHoldSec || zone.duration || 10.0)
+    let modeLabel = isTunnel ? '密道潜撤' : highHeat ? '怀宝追击' : '清净撤离'
+
+    if (zone.freezeAtSec && ferryFrozen) {
+      showToast(`【${zone.short}】已封锁关闭！请速奔其余撤离点或密道！`, 3.6); return
+    }
+
+    if (isTunnel) {
       const hasTowerUnlock = (save.camp?.watchtower || 0) >= 2
       const keyFound = findCarryItemById('ironKey')
       if (!hasTowerUnlock && !keyFound) {
@@ -6110,27 +6148,58 @@ function boot() {
       if (!hasTowerUnlock && keyFound) {
         consumeOneFromArr(keyFound.arr, keyFound.idx)
         renderBottomBar()
-        showToast(`消耗【暗道铁钥】撬开【${zone.short}】！坚守 10 秒撤离！`, 3.4)
+        showToast(`消耗【暗道铁钥】开启【${zone.short}】！静守 ${holdSec} 秒无声撤离（不刷追兵）`, 3.6)
       } else {
-        showToast(`【${zone.short}】畅通！坚守 10 秒无声撤离！`, 3.4)
+        showToast(`【${zone.short}】畅通！静守 ${holdSec} 秒无声撤离（不刷追兵）`, 3.6)
       }
-      holdSec = 10.0
     } else {
       const sigFound = findCarryItemById('signalArrow')
       if (sigFound) {
         consumeOneFromArr(sigFound.arr, sigFound.idx)
-        holdSec = Math.max(6, Math.round(holdSec * 0.5))
+        holdSec = Math.max(4, Math.round(holdSec * 0.5))
         renderBottomBar()
-        showToast(`燃放【穿云响箭】！【${zone.short}】坚守减半至 ${holdSec} 秒！`, 3.6)
+        showToast(`燃放【穿云响箭】！【${zone.short}】接应提速至 ${holdSec} 秒！`, 3.6)
+      } else if (highHeat) {
+        showToast(`【${zone.short}】岸火已燃（${modeLabel}）！坚守 ${holdSec} 秒，少量追兵将循烟赶来`, 3.8)
       } else {
-        showToast(`【${zone.short}】撤离已起！死守 ${holdSec} 秒待接应（持响箭可减半）！`, 3.6)
+        showToast(`【${zone.short}】岸火已燃（${modeLabel}）！坚守 ${holdSec} 秒，翻滚周旋出圈片刻可保留进度`, 3.8)
       }
     }
-    extracting = { zone, remaining: holdSec, duration: holdSec, elapsed: 0, drumTick: 0, wave1Done: false, wave2Done: false }
+
+    extracting = {
+      zone,
+      remaining: holdSec,
+      duration: holdSec,
+      elapsed: 0,
+      drumTick: 0,
+      leaveGrace: 0,
+      wave1Done: false,
+      wave2Done: false,
+      isTunnel,
+      highHeat,
+      modeLabel,
+    }
     world.setExtractFireLit(zone.id, true)
     effects.setSignalSmoke(new THREE.Vector3(zone.x, getRaidHeight(zone.x, zone.z) + 1.0, zone.z))
     audio.playDrumPulse()
-    for (const e of enemies) if (!e.dead && !e.neutralShopGuard && Math.hypot(e.pos.x - zone.x, e.pos.z - zone.z) < 38) e.alertTo(hero.pos, true)
+
+    // Realistic local fire awareness instead of 38m map-wide telepathic aggro vacuum!
+    const alertR = isTunnel ? 11 : highHeat ? 21 : 17
+    for (const e of enemies) {
+      if (e.dead || e.neutralShopGuard) continue
+      const d = Math.hypot(e.pos.x - zone.x, e.pos.z - zone.z)
+      if (d < alertR) {
+        if (isTunnel) {
+          if (e.alertState === 'idle') {
+            e.alertState = 'suspicious'
+            e.investigatePos.set(zone.x, zone.y || 0, zone.z)
+            e.awareness = Math.max(e.awareness, 0.55)
+          }
+        } else {
+          e.alertTo(hero.pos, true)
+        }
+      }
+    }
   }
 
   function triggerContextInteract() {
@@ -6961,7 +7030,16 @@ function boot() {
         bagCap: getBagCapacity(),
         beltCount: belt.filter(Boolean).length,
         carryingHeavy: hasHeavyTreasure(),
-        raidRemainingSec: Math.max(0, Math.round((BALANCE.raid.durationSec || 390) - raidTime)),
+        raidRemainingSec: Math.max(0, Math.round((BALANCE.raid.durationSec || 540) - raidTime)),
+        extracting: extracting ? {
+          zoneId: extracting.zone.id,
+          modeLabel: extracting.modeLabel,
+          isTunnel: Boolean(extracting.isTunnel),
+          highHeat: Boolean(extracting.highHeat),
+          remaining: Number(extracting.remaining.toFixed(2)),
+          duration: extracting.duration,
+          leaveGrace: Number((extracting.leaveGrace || 0).toFixed(2)),
+        } : null,
         ferryFrozen,
         inShelter: hero?.inShelter || null,
         heroHp: hero ? Math.round(hero.hp) : 0,
@@ -7072,8 +7150,8 @@ function boot() {
         showToast('寒潮骤降 · 失温加剧', 3.0)
         audio.playDrumPulse()
       }
-      // Dynamic Roving Hunter Patrol sweeps the map calmly (disabled in Tutorial stage!)
-      if (!activeMapDef.isTutorial) {
+      // Dynamic Roving Hunter Patrol sweeps the map calmly (paused during active extraction & tutorial!)
+      if (!activeMapDef.isTutorial && !extracting) {
         hunterTimer -= dt
         if (hunterTimer <= 0) {
           hunterTimer = Math.max(60, BALANCE.raid.hunterIntervalSec || 145)
@@ -7310,10 +7388,12 @@ function boot() {
           const spotted = enemies.some((e) => !e.dead && e.alertState === 'combat' && Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) < 28)
           if (spotted) {
             wantedCooldownTimer = BALANCE.wanted.cooldownDecaySec / getWatchtowerDecaySpeed()
-            wantedWaveTimer -= dt
-            if (wantedWaveTimer <= 0) {
-              spawnPoliceWave()
-              wantedWaveTimer = Math.max(7.0, BALANCE.wanted.waveIntervalBase - (wantedStars - 1) * 2.5) * getWatchtowerWaveSlow()
+            if (!extracting) {
+              wantedWaveTimer -= dt
+              if (wantedWaveTimer <= 0) {
+                spawnPoliceWave()
+                wantedWaveTimer = Math.max(7.0, BALANCE.wanted.waveIntervalBase - (wantedStars - 1) * 2.5) * getWatchtowerWaveSlow()
+              }
             }
           } else {
             wantedCooldownTimer -= dt
@@ -7356,22 +7436,37 @@ function boot() {
 
         if (extracting) {
           const dEx = Math.hypot(hero.pos.x - extracting.zone.x, hero.pos.z - extracting.zone.z)
-          if (dEx > extracting.zone.radius + 1.2) {
+          const innerR = extracting.zone.radius + 2.2
+          const outerLeashR = extracting.zone.radius + 6.5
+          const maxGrace = 4.5
+          if (dEx > outerLeashR) {
             world.setExtractFireLit(extracting.zone.id, false); effects.setSignalSmoke(null)
-            extracting = null; extractBanner.classList.remove('show'); showToast('已离开火光范围，撤离中断！')
+            extracting = null; extractBanner.classList.remove('show'); showToast('已远离撤离点，岸火熄灭、撤离中断！')
+          } else if (dEx > innerR) {
+            // Tactical dodge/kite buffer: pause countdown & keep progress intact for 4.5s!
+            extracting.leaveGrace = (extracting.leaveGrace || 0) + dt
+            if (extracting.leaveGrace >= maxGrace) {
+              world.setExtractFireLit(extracting.zone.id, false); effects.setSignalSmoke(null)
+              extracting = null; extractBanner.classList.remove('show'); showToast('离开火圈过久，岸火熄灭、撤离中断！')
+            } else {
+              extractBanner.classList.add('show')
+              extractTitle.textContent = `${extracting.zone.short} · 暂离火圈（进度保留 · ${(maxGrace - extracting.leaveGrace).toFixed(1)}s 内返回）`
+              extractFill.style.width = `${Math.min(100, ((extracting.duration - extracting.remaining) / extracting.duration) * 100).toFixed(1)}%`
+            }
           } else {
+            extracting.leaveGrace = 0
             extracting.remaining -= dt; extracting.elapsed += dt; extracting.drumTick += dt
-            if (!activeMapDef.isTutorial && !extracting.wave1Done && extracting.elapsed >= 1.5) {
+            if (!activeMapDef.isTutorial && !extracting.isTunnel && !extracting.wave1Done && extracting.elapsed >= (extracting.highHeat ? 2.2 : 2.6)) {
               extracting.wave1Done = true
-              spawnExtractionInterceptors(extracting.zone, 1)
+              spawnExtractionInterceptors(extracting.zone, 1, extracting)
             }
-            if (!activeMapDef.isTutorial && !extracting.wave2Done && extracting.duration >= 10 && extracting.elapsed >= 7.5) {
+            if (!activeMapDef.isTutorial && !extracting.isTunnel && extracting.highHeat && !extracting.wave2Done && extracting.duration >= 10 && extracting.elapsed >= 7.2) {
               extracting.wave2Done = true
-              spawnExtractionInterceptors(extracting.zone, 2)
+              spawnExtractionInterceptors(extracting.zone, 2, extracting)
             }
-            if (extracting.drumTick >= 1.0) { extracting.drumTick = 0; audio.playDrumPulse() }
+            if (extracting.drumTick >= 1.45) { extracting.drumTick = 0; audio.playDrumPulse() }
             extractBanner.classList.add('show')
-            extractTitle.textContent = `${extracting.zone.short} · 阻击坚守 ${Math.max(0, extracting.remaining).toFixed(1)} 秒`
+            extractTitle.textContent = `${extracting.zone.short} · ${extracting.modeLabel || '坚守撤离'} ${Math.max(0, extracting.remaining).toFixed(1)} 秒`
             extractFill.style.width = `${Math.min(100, ((extracting.duration - extracting.remaining) / extracting.duration) * 100).toFixed(1)}%`
             if (extracting.remaining <= 0) finishRaid(true)
           }
@@ -7471,7 +7566,7 @@ function boot() {
     const lowVital = !titleOpen && sceneMode === 'raid' && hero && (hero.hp <= hero.maxHp * 0.42 || hero.warmth < 22 || hero.bleeding || Boolean(extracting))
     const criticalVital = !titleOpen && sceneMode === 'raid' && hero && (hero.hp <= hero.maxHp * 0.28 || hero.bleeding)
     const activeBattle = !titleOpen && sceneMode === 'raid' && (
-      Boolean(extracting)
+      Boolean(extracting && !extracting.isTunnel)
       || wantedStars > 0
       || enemies.some((e) => !e.dead && e.alertState === 'combat' && hero && Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) < 24)
     )

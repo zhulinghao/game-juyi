@@ -4,7 +4,7 @@
  * 可通过 F9 研发平衡台实时拖动热调、即时生效、持久化本地或一键导出 JSON。
  */
 
-const BALANCE_STORAGE_KEY = 'shuihu_dev_balance_v6'
+const BALANCE_STORAGE_KEY = 'shuihu_dev_balance_v7'
 
 export const DIFFICULTY_PRESETS = {
   standard: {
@@ -65,7 +65,7 @@ export const DEFAULT_BALANCE = {
   raid: {
     durationSec: 540,       // 9 分 00 秒封山倒计时（更充裕的探索、潜行与撤离窗口）
     ferryFreezeSec: 420,    // 7 分 00 秒西北冰渡结冰关闭
-    extractHoldSec: 15,     // 远端撤离点火坚守秒数（多向拦截围攻）
+    extractHoldSec: 10,     // 标准撤离点火坚守秒数（清净10s / 怀宝通缉12s / 密道8s / 响箭减半）
     hunterIntervalSec: 145, // 巡雪猎杀队间隔放宽，前期专注潜行与据点博弈
     blizzardSurgeSec: 270,  // 第 4 分半起暴雪寒潮骤降
   },
