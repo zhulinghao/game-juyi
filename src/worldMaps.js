@@ -1728,16 +1728,16 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   addFenceSpan(14.5, -4.5, 2.8, -4.5)
   addTutorialGate('gate_combat', 0, -4.5, 5.2, false)
 
-  // Stage 5 Watch Pavilion Courtyard Walls (z=-4.5 -> z=-20.5) -> Gate #4
-  addFenceSpan(-14.5, -4.5, -13.5, -20.5)
-  addFenceSpan(14.5, -4.5, 13.5, -20.5)
-  addFenceSpan(-13.5, -20.5, -2.8, -20.5)
-  addFenceSpan(13.5, -20.5, 2.8, -20.5)
-  addTutorialGate('gate_vault', 0, -20.5, 5.2, false)
+  // Stage 5 Watch Pavilion Courtyard Walls (z=-4.5 -> z=-21.2) -> Gate #4
+  addFenceSpan(-14.5, -4.5, -13.5, -21.2)
+  addFenceSpan(14.5, -4.5, 13.5, -21.2)
+  addFenceSpan(-13.5, -21.2, -2.8, -21.2)
+  addFenceSpan(13.5, -21.2, 2.8, -21.2)
+  addTutorialGate('gate_vault', 0, -21.2, 5.2, false)
 
-  // Stage 6 Scenic Fenced Overlook Boardwalk to North Extraction Pier (z=-20.5 -> z=-33)
-  addFenceSpan(-6.2, -20.5, -6.2, -26.5, 1.45)
-  addFenceSpan(6.8, -20.5, 6.8, -32.5, 1.45)
+  // Stage 6 Scenic Fenced Overlook Boardwalk to North Extraction Pier (z=-21.2 -> z=-33)
+  addFenceSpan(-6.2, -21.2, -6.2, -26.5, 1.45)
+  addFenceSpan(6.8, -21.2, 6.8, -32.5, 1.45)
   addFenceSpan(-5.5, -33.5, 6.8, -32.5, 1.45)
 
   // 4. Diegetic 3D Snow-Trail Chevrons + Stage-Scoped Crisp Ground Callouts!
@@ -1757,9 +1757,17 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     title: `[${k.stealth}] 潜行背刺 · 左键挥斩 · [${k.skill1}] 绝学`,
     sub: '右键格挡 · 放倒两贼开启北门',
   }))
-  addGroundDecal('stealth_code', 4, 4, -7.2, -9.8, 2.6, 0, '#8ad2fa', () => ({
-    title: '绕后窃《密押》 · 或投轰天雷炸库',
-    sub: '青蓝后径无声取码开启演武金库',
+  addGroundDecal('front_danger', 4, 4, 0, -6.6, 2.5, 0, '#ff7b64', () => ({
+    title: '正面强闯：守门重兵',
+    sub: '正门双兵封锁视野 · 硬闯/炸库将迎战',
+  }))
+  addGroundDecal('stealth_code', 4, 4, -8.8, -8.2, 2.6, 0, '#8ad2fa', () => ({
+    title: '西侧绕后：0 警报潜行',
+    sub: '贴木屏绕后 → 窃《密押》 → 走北后门',
+  }))
+  addGroundDecal('back_door', 4, 4, 0, -19.2, 2.4, Math.PI, '#7ef2c8', () => ({
+    title: '北后门潜入金库',
+    sub: '避开正门守卫无声开库 · 额外赏 150 银',
   }))
   addGroundDecal('extract', 5, 5, 0, -24.8, 2.9, 0, '#88f5c8', (k) => ({
     title: `赴北渡光圈按 [${k.interact}] 点火撤离`,
@@ -1789,28 +1797,44 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   addBreakableJar(scene, mats, breakables, getH, 'tut_jar_1', -7.2, 1.2, false)
   addLootContainer('演武兵器木箱', 'militaryBox', 'convoy', -11.4, -1.2, 0.4, 1, 2, createItemInstance('sabre', 0, 1))
 
-  // 7. Stage 5 Props: 废驿官亭小库 (0, -12.5) — Enterable Mini Vault + Back-Wall Code Note!
+  // 7. Stage 5 Props: 废驿官亭小库 (0, -13.5) — Guarded South Front Door vs West-Flank Stealth Alley & North Back Door!
   buildEnterableBuilding({
     scene, globalUniforms, textures, mats, boxColliders, buildings,
-    name: '废驿官亭小库', cx: 0, cz: -12.5, w: 11.0, d: 8.6, wallH: 3.1,
-    doorSide: 'south', backDoorSide: 'north', doorW: 2.8, backDoorW: 2.0,
+    name: '废驿官亭小库', cx: 0, cz: -13.5, w: 11.0, d: 8.6, wallH: 3.1,
+    doorSide: 'south', backDoorSide: 'north', doorW: 2.8, backDoorW: 2.2,
     wallMat: mats.wood, floorMat: mats.woodFloor, roofColor: '#5c6672',
-    withRedBanner: true, isHeist: true, withInteriorPartition: false, customHeightFn: getH,
+    withRedBanner: true, isHeist: true, withInteriorPartition: true, customHeightFn: getH,
   })
-  props.addWeaponStand(-3.6, -10.3, 0.15, 0.24)
-  props.addBullionPallet(3.4, -14.5, 0.24)
-  props.addIndoorLantern(-2.6, -12.3, 0.24)
-  props.addIndoorLantern(2.6, -12.3, 0.24)
-  addLantern(-3.4, -6.9, 0.2)
-  addLantern(3.4, -6.9, -0.2)
-  addLootContainer('废驿演武金库', 'vaultBox', 'silkVault', 0, -14.5, 0, 2, 3, [
+  // West flank solid Song timber screen wall shielding the stealth alley from the front-door guards' LOS & cones!
+  {
+    const sx = -6.0, sz1 = -6.8, sz2 = -13.6
+    const len = Math.abs(sz2 - sz1), czScreen = (sz1 + sz2) * 0.5, sy = getH(sx, czScreen)
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.25, len), mats.wood)
+    wall.position.set(sx, sy + 1.12, czScreen)
+    scene.add(wall)
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, len + 0.2), mats.crimsonWood)
+    cap.position.set(sx, sy + 2.28, czScreen)
+    scene.add(cap)
+    boxColliders.push({ minX: sx - 0.28, maxX: sx + 0.28, minZ: Math.min(sz1, sz2) - 0.15, maxZ: Math.max(sz1, sz2) + 0.15 })
+  }
+  // Seal East flank behind pavilion so West stealth alley is the single unmistakable flanking route!
+  addFenceSpan(5.6, -12.5, 13.8, -12.5, 2.05)
+  addLantern(-8.8, -10.8, 0.25)
+  addLantern(-8.6, -16.2, 0.25)
+  props.addWeaponStand(-3.6, -11.3, 0.15, 0.24)
+  props.addBullionPallet(3.4, -15.5, 0.24)
+  props.addIndoorLantern(-2.6, -13.3, 0.24)
+  props.addIndoorLantern(2.6, -13.3, 0.24)
+  addLantern(-3.4, -7.9, 0.2)
+  addLantern(3.4, -7.9, -0.2)
+  addLootContainer('废驿演武金库', 'vaultBox', 'silkVault', 0, -15.5, 0, 2, 3, [
     createItemInstance('ingot', 0, 1),
     createItemInstance('ironIngot', 0, 1),
     createItemInstance('signalArrow', 0, 1),
   ], 0.24, {
     vaultId: 'drillVault', code: vaultCodes.drillVault, title: '废驿演武金库',
   })
-  addCodeNote('drillVault', '废驿官亭《库门密押》', -7.4, -14.8, 0)
+  addCodeNote('drillVault', '废驿官亭《库门密押》', -8.4, -15.6, 0)
 
   // 8. Stage 6 Props: 山寨北渡撤离点 (0, -29.5) + Glowing Extraction Ring & Tall Smoke Column!
   const pier = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, 4.4), mats.plainWood)
@@ -1887,15 +1911,25 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     rockSpots.push({ x: rx, z: rz, r: rad })
   }
 
-  // 10. Two Forgiving Isolated Sparring Enemies inside Stage 4 Courtyard!
+  // 10. Stage 4 Sparring Enemies + Stage 5 Front-Door Vault Sentinels (Clear Frontal vs Flank Contrast!)
   runtime.enemySpecs = [
     {
-      id: 'e_tut_bandit', name: '演武巡哨贼', tier: 'bandit', faction: 'bandit',
+      id: 'e_tut_bandit', name: '演武巡哨贼', tier: 'bandit', faction: 'bandit', tutorialZone: 3,
       x: -5.2, z: -0.5, patrol: [[-5.2, -0.5], [-8.8, -1.8], [-3.2, -2.4]],
     },
     {
-      id: 'e_tut_archer', name: '雪坡弓箭哨', tier: 'archer', faction: 'bandit',
+      id: 'e_tut_archer', name: '雪坡弓箭哨', tier: 'archer', faction: 'bandit', tutorialZone: 3,
       x: 8.6, z: 0.6, patrol: [[8.6, 0.6], [10.4, -1.6], [6.4, -1.2]],
+    },
+    // Stage 5 Front-Door Sentinels: criss-cross golden cones solidly over the entire front doorway
+    // (0 dead-zone!) while stopping cleanly north of Gate #3 (z=-4.5) so the fork stays safe!
+    {
+      id: 'e_tut_vault_guard_l', name: '守库刀盾兵', tier: 'soldier', faction: 'bandit', tutorialZone: 4,
+      stationaryGuard: true, facing: 0.42, sightRange: 3.75, x: -1.4, z: -8.2,
+    },
+    {
+      id: 'e_tut_vault_guard_r', name: '守库劲弩手', tier: 'archer', faction: 'bandit', tutorialZone: 4,
+      stationaryGuard: true, facing: -0.42, sightRange: 3.75, x: 1.6, z: -8.2,
     },
   ]
 

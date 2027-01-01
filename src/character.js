@@ -2066,6 +2066,10 @@ export class EnemyAgent {
     this.neutralShopGuard = Boolean(spec.neutralShopGuard)
     this.shopHostile = !this.neutralShopGuard
     this.restrictedZone = spec.restrictedZone || null
+    this.tutorialZone = spec.tutorialZone || 0
+    this.stationaryGuard = Boolean(spec.stationaryGuard)
+    this.guardFacing = typeof spec.facing === 'number' ? spec.facing : 0
+    this.sightRangeOverride = typeof spec.sightRange === 'number' ? spec.sightRange : null
     this.yOffset = spec.yOffset || 0
     this.isArcher = this.tier === 'archer'
     this.isCaptain = this.tier === 'boss' || this.tier === 'elite'
@@ -2477,7 +2481,8 @@ export class EnemyAgent {
     // Enemies ONLY aggro when they actually spot you in their 64° ground triangle (with clear LOS),
     // or if you physically bump into them / sprint loudly to draw '?' investigation!
     let heroHasLOS = false
-    const sightRange = ENEMY_BASE_SIGHT * BALANCE.enemies.visionMult * (hero.stealth ? BALANCE.hero.stealthSightFactor : 1.0) * (hero.inShelter ? 0.76 : 1.0)
+    const baseSight = this.sightRangeOverride || ENEMY_BASE_SIGHT
+    const sightRange = baseSight * BALANCE.enemies.visionMult * (hero.stealth ? BALANCE.hero.stealthSightFactor : 1.0) * (hero.inShelter ? 0.76 : 1.0)
     this.currentSightRange = sightRange
     if (!hero.dead) {
       const fwdX = Math.sin(this.facing), fwdZ = Math.cos(this.facing)
@@ -2544,7 +2549,8 @@ export class EnemyAgent {
         }
       } else if (inCone || bumpClose) {
         const distFrac = Math.min(1, distHero / Math.max(1, sightRange))
-        const gain = (bumpClose ? 2.4 : (1.55 - distFrac * 0.80)) * BALANCE.enemies.awarenessSpeedMult
+        const guardBoost = this.stationaryGuard ? 1.45 : 1.0
+        const gain = (bumpClose ? 2.4 : (1.55 - distFrac * 0.80)) * BALANCE.enemies.awarenessSpeedMult * guardBoost
         const prevAlert = this.alertState
         this.awareness = Math.min(1.0, this.awareness + gain * dt)
         this.investigatePos = hero.pos.clone()
@@ -2775,6 +2781,24 @@ export class EnemyAgent {
         this.vel.multiplyScalar(0.8)
         this.awareness = Math.max(0, this.awareness - 0.16 * dt)
         if (this.awareness < 0.25) { this.alertState = 'unaware'; this.investigatePos = null }
+      }
+    } else if (this.stationaryGuard) {
+      // Stationary gate sentinel: return to post if displaced, then hold facing with a gentle ±8° watch sweep!
+      const hdx = this.home.x - this.pos.x, hdz = this.home.z - this.pos.z
+      const hd = Math.hypot(hdx, hdz)
+      if (hd > 0.65) {
+        this.state = 'patrol'
+        this.vel.x = THREE.MathUtils.lerp(this.vel.x, (hdx / hd) * 1.9, Math.min(1, dt * 6))
+        this.vel.z = THREE.MathUtils.lerp(this.vel.z, (hdz / hd) * 1.9, Math.min(1, dt * 6))
+        this.facing = Math.atan2(hdx, hdz)
+      } else {
+        this.state = 'idle'
+        this.vel.multiplyScalar(0.78)
+        const targetYaw = this.guardFacing + Math.sin(this.animClock * 0.85 + this.home.x) * 0.14
+        let dYaw = targetYaw - this.facing
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2
+        this.facing += dYaw * Math.min(1, dt * 3.8)
       }
     } else {
       // Multi-waypoint organic snow patrol!

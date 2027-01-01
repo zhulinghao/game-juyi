@@ -939,12 +939,19 @@ function boot() {
 
   function getTutorialSteps() {
     const k = getTutorialKeyLabels()
+    const hasDrillCode = knownCodes.has('drillVault')
     return [
       { idx: 0, title: '搜刮路旁演武木箱', hint: `走近暖炉旁木箱按 [${k.interact}]，收入奇珍与蒙汗药酒` },
-      { idx: 1, title: '将重宝锁入安全暗袋', hint: `按 [${k.inv}] 打开行囊，把青铜古镜放入最右暗袋即可开启前栅` },
+      { idx: 1, title: '将重宝锁入安全暗袋', hint: `按 [${k.inv}] 打开行囊，把羊脂玉佩放入最右暗袋即可开启前栅` },
       { idx: 2, title: '穿窄道演练翻滚闪避', hint: `沿石道前行，按 [${k.dodge}] 翻滚一次即降下演武横栏` },
       { idx: 3, title: '潜行背刺或试剑破敌', hint: `[${k.stealth}] 潜行绕背，或左键挥斩 / [${k.skill1}] 绝学击败 2 名巡哨` },
-      { idx: 4, title: '窃密押或轰天雷开官亭小库', hint: `绕西侧青蓝路径窃《库门密押》，或按 [1-4] 投轰天雷炸开` },
+      {
+        idx: 4,
+        title: hasDrillCode ? '走北后门无声旋开金库' : '西侧绕后盗码 或 正面强破金库',
+        hint: hasDrillCode
+          ? `密押到手！避开正门守卫，绕北后门按 [${k.interact}] 无声开库（额外赏 150 银）`
+          : '正门有双兵把守：西侧绕后窃密押走北后门可 0 警报盗宝，或正面硬闯投轰天雷炸库',
+      },
       { idx: 5, title: '赴正北【山寨北渡】点火撤离', hint: `踏入北渡翠金光圈按 [${k.interact}]，坚守 6 秒即满载归寨` },
     ]
   }
@@ -1009,8 +1016,8 @@ function boot() {
       guide?.guideTo([[1.8, 8.2], [-6.6, 5.2]], `身法利落！按 [${k.stealth}] 潜行背刺，或直接挥斩/[${k.skill1}] 放倒两贼！`, '#ffd494')
     }
     if (prev < 4 && tutorialStage >= 4) {
-      openGateWithFx('gate_combat', '北栅门已开 · 前往废驿官亭盗宝开库！')
-      guide?.guideTo([[0, -4.5], [-5.2, -9.2], [-5.4, -14.8]], '痛快！跟我绕官亭西侧后墙偷密押，或甩轰天雷直接炸库！', '#9ad8fc')
+      openGateWithFx('gate_combat', '北栅门已开 · 正门重兵把守，西侧可绕后潜入！')
+      guide?.guideTo([[0, -4.5], [-8.4, -7.8], [-8.6, -13.2]], '正门有双兵死守！跟我贴西墙绕后窃密押走北后门，或正面硬闯投轰天雷！', '#9ad8fc')
     }
     if (prev < 5 && tutorialStage >= 5) {
       openGateWithFx('gate_vault', '北渡水门大开 · 翠金狼烟已起，速去撤离！')
@@ -1021,19 +1028,41 @@ function boot() {
     renderTutorialStrip()
   }
 
-  function markTutorialStep(stepKey) {
+  function markTutorialStep(stepKey, extra = null) {
     if (sceneMode !== 'raid' || !activeMapDef?.isTutorial) return
     if (stepKey === 'looted') advanceTutorialTo(1)
     else if (stepKey === 'secured') advanceTutorialTo(2)
     else if (stepKey === 'dodged') advanceTutorialTo(3)
     else if (stepKey === 'fought') {
-      const alive = enemies.filter((e) => !e.dead).length
-      if (alive === 0) advanceTutorialTo(4)
+      const stage3Alive = enemies.filter((e) => !e.dead && (e.tutorialZone === 3 || (!e.tutorialZone && e.pos.z > -4.5))).length
+      if (stage3Alive === 0) advanceTutorialTo(4)
       else {
         const guide = getTutorialGuideNpc()
-        guide?.say(`漂亮！还剩 ${alive} 名演武巡哨，一鼓作气拿下！`, 3.4, '#fae088')
+        guide?.say(`漂亮！还剩 ${stage3Alive} 名演武巡哨，一鼓作气拿下！`, 3.4, '#fae088')
       }
-    } else if (stepKey === 'vaultOrCode') advanceTutorialTo(5)
+    } else if (stepKey === 'codeStolen') {
+      renderTutorialStrip()
+      const k = getTutorialKeyLabels()
+      const guide = getTutorialGuideNpc()
+      guide?.guideTo([[-7.8, -18.8], [-2.2, -19.2]], `密押到手！快从北后门溜进官亭按 [${k.interact}] 无声旋开金库！`, '#8ef5d4')
+    } else if (stepKey === 'vaultOpened') {
+      if (tutorialStage < 5) {
+        const guardsUndisturbed = enemies
+          .filter((e) => e.tutorialZone === 4)
+          .every((e) => !e.dead && e.alertState !== 'combat')
+        if (extra === 'silent' && guardsUndisturbed) {
+          raidSilver += 150
+          renderBottomBar()
+          mapUI.spawnFloatingText(hero.pos, '无声智取 +150 银!', '#88f5c8')
+          showToast('【无声智取】成功绕开正门守卫无声开库！额外赏 150 盘缠 · 北渡水门大开！', 4.2)
+        } else if (extra === 'loud') {
+          showToast('【强攻破库】正面破开官亭金库！北渡水门大开，速奔北渡撤离！', 3.6)
+        }
+      }
+      advanceTutorialTo(5)
+    } else if (stepKey === 'vaultOrCode') {
+      advanceTutorialTo(5)
+    }
   }
 
   // --- Illustrated 3-Tab Guide Handbook Modal (按键设置已独立拆出) ---
@@ -2180,8 +2209,12 @@ function boot() {
       const zone = getShopZoneAt(bx, bz)
       if (zone) triggerShopSecurity(zone.shopId, '投掷轰天雷炸店', true)
       else if (blastedVault) {
-        markTutorialStep('vaultOrCode')
-        if (!activeMapDef?.isTutorial) addWanted(BALANCE.wanted.forcedLockWantedGain, `轰天雷炸开${blastedVault.vaultTitle}`)
+        if (activeMapDef?.isTutorial) {
+          for (const e of enemies) if (!e.dead && e.tutorialZone === 4) e.alertTo(hero.pos, true)
+          markTutorialStep('vaultOpened', 'loud')
+        } else {
+          addWanted(BALANCE.wanted.forcedLockWantedGain, `轰天雷炸开${blastedVault.vaultTitle}`)
+        }
       }
       showToast(blastedVault ? `轰天雷直接炸开【${blastedVault.vaultTitle}】并重创 ${hitCnt} 敌！` : `轰天雷爆燃！重创震飞 ${hitCnt} 名敌兵！`, 3.4)
       renderBottomBar(); if (invOpen) renderInventoryModal()
@@ -2686,7 +2719,9 @@ function boot() {
     } else {
       hintEl.innerHTML = highlightText(`尚缺四位密押 · 绕青蓝后门寻《密押账册》，或用【轰天雷】爆破；暴力砸锁将招来 +${BALANCE.wanted.forcedLockWantedGain}★ 警力！`, 'parch')
     }
-    document.getElementById('btn-vault-smash').textContent = `暴力砸锁 (+${BALANCE.wanted.forcedLockWantedGain}★警力)`
+    document.getElementById('btn-vault-smash').textContent = activeMapDef?.isTutorial
+      ? '暴力砸锁（惊动正门守库兵）'
+      : `暴力砸锁 (+${BALANCE.wanted.forcedLockWantedGain}★警力)`
     renderVaultWheels()
     vaultModal.classList.add('open')
   }
@@ -2718,6 +2753,7 @@ function boot() {
       target.locked = false; closeVaultModal(); audio.playChime(784)
       mapUI.spawnFloatingText(hero.pos, '暗码无声解锁!', '#96e89a')
       showToast(`机关铜轮轻响，【${target.vaultTitle}】无声开启！（0 安保/警力惊动）`, 3.4)
+      markTutorialStep('vaultOpened', 'silent')
       openLiveLoot(target)
     } else {
       audio.playClang(); shakeMag = Math.max(shakeMag, 0.14)
@@ -2733,6 +2769,9 @@ function boot() {
     const zone = getShopZoneAt(target.x, target.z)
     if (zone) {
       triggerShopSecurity(zone.shopId, `暴力砸开${target.vaultTitle}`, true)
+    } else if (activeMapDef?.isTutorial) {
+      for (const e of enemies) if (!e.dead && e.tutorialZone === 4) e.alertTo(hero.pos, true)
+      markTutorialStep('vaultOpened', 'loud')
     } else {
       for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - target.x, e.pos.z - target.z) < 34) e.alertTo(hero.pos, true)
       addWanted(BALANCE.wanted.forcedLockWantedGain, `暴力砸开${target.vaultTitle}`)
@@ -5703,9 +5742,9 @@ function boot() {
       const note = activeInteract.target
       note.collected = true; knownCodes.add(note.vaultId); audio.playChime(659.25)
       markGuideStep('heistInteract')
-      markTutorialStep('vaultOrCode')
+      markTutorialStep('codeStolen')
       mapUI.spawnFloatingText(hero.pos, `窃得暗码 ${note.code}`, '#f2cf78')
-      showToast(`窃得【${note.title}】：四位铜轮密押为 ${note.code}！现可无声开启对应金库！`, 4.4)
+      showToast(`窃得【${note.title}】：四位铜轮密押为 ${note.code}！现可绕北后门无声开启对应金库！`, 4.4)
     } else if (activeInteract.type === 'shop') {
       markGuideStep('heistInteract')
       const shop = activeInteract.target
@@ -5723,7 +5762,6 @@ function boot() {
       }
     } else if (activeInteract.type === 'vault') {
       markGuideStep('heistInteract')
-      markTutorialStep('vaultOrCode')
       openVaultModal(activeInteract.target)
     } else if (activeInteract.type === 'loot') {
       const c = activeInteract.target
