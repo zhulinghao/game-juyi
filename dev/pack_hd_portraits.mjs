@@ -13,17 +13,17 @@ const BACKUP_DIR = path.join(root, 'dev', 'portraits_hd')
 fs.mkdirSync(BACKUP_DIR, { recursive: true })
 
 const SOURCES = [
-  { key: 'linchong', file: `${ART}/linchong_1798775157971.jpg`, avatarZoom: 1.55, avatarY: 0.04 },
-  { key: 'shixiu', file: `${ART}/shixiu_1798775237816.jpg`, avatarZoom: 1.48, avatarY: 0.05 },
-  { key: 'shiqian', file: `${ART}/shiqian_v2_1798775235436.jpg`, avatarZoom: 1.58, avatarY: 0.05 },
-  { key: 'huarong', file: `${ART}/huarong_1798775238789.jpg`, avatarZoom: 1.55, avatarY: 0.03 },
-  { key: 'wusong', file: `${ART}/wusong_1798775241046.jpg`, avatarZoom: 1.52, avatarY: 0.05 },
-  { key: 'likui', file: `${ART}/likui_1798775250367.jpg`, avatarZoom: 1.48, avatarY: 0.05 },
-  { key: 'scout', file: `${ART}/scout_1798775249520.jpg`, avatarZoom: 1.56, avatarY: 0.05 },
-  { key: 'monk', file: `${ART}/monk_1798775275562.jpg`, avatarZoom: 1.52, avatarY: 0.05 },
-  { key: 'taoist', file: `${ART}/taoist_1798775278397.jpg`, avatarZoom: 1.52, avatarY: 0.04 },
-  { key: 'innkeeper', file: `${ART}/innkeeper_1798775277347.jpg`, avatarZoom: 1.52, avatarY: 0.05 },
-  { key: 'merchant', file: `${ART}/merchant_1798775277514.jpg`, avatarZoom: 1.52, avatarY: 0.05 },
+  { key: 'linchong', file: `${ART}/gui_zhou_portrait_v2_1798806290597.jpg`, avatarZoom: 2.35, faceX: 0.51, faceY: 0.12 },
+  { key: 'shixiu', file: `${ART}/shi_xiu_portrait_1798806258795.jpg`, avatarZoom: 2.15, faceX: 0.55, faceY: 0.14 },
+  { key: 'shiqian', file: `${ART}/shi_qian_portrait_v2_1798806283042.jpg`, avatarZoom: 2.25, faceX: 0.48, faceY: 0.12 },
+  { key: 'huarong', file: `${ART}/hua_rong_portrait_final_1798806332887.jpg`, avatarZoom: 2.45, faceX: 0.48, faceY: 0.18 },
+  { key: 'wusong', file: `${ART}/wu_song_portrait_v2_1798806282412.jpg`, avatarZoom: 2.25, faceX: 0.50, faceY: 0.08 },
+  { key: 'likui', file: `${ART}/li_kui_portrait_v2_1798806286952.jpg`, avatarZoom: 2.05, faceX: 0.50, faceY: 0.10 },
+  { key: 'scout', file: `${ART}/zhu_gui_portrait_refined_1798806301924.jpg`, avatarZoom: 2.25, faceX: 0.52, faceY: 0.10 },
+  { key: 'monk', file: `${ART}/monk_1798775275562.jpg`, avatarZoom: 1.65, faceX: 0.52, faceY: 0.10 },
+  { key: 'taoist', file: `${ART}/old_daoist_sage_portrait_1798806253852.jpg`, avatarZoom: 2.15, faceX: 0.49, faceY: 0.11 },
+  { key: 'innkeeper', file: `${ART}/innkeeper_1798775277347.jpg`, avatarZoom: 1.65, faceX: 0.52, faceY: 0.10 },
+  { key: 'merchant', file: `${ART}/merchant_1798775277514.jpg`, avatarZoom: 1.65, faceX: 0.51, faceY: 0.10 },
 ]
 
 // Archive originals into dev/portraits_hd/
@@ -42,7 +42,7 @@ for (const item of SOURCES) {
   const b64 = fs.readFileSync(item.file).toString('base64')
   const srcUrl = `data:image/jpeg;base64,${b64}`
 
-  const res = await page.evaluate(async ({ srcUrl, avatarZoom, avatarY }) => {
+  const res = await page.evaluate(async ({ srcUrl, avatarZoom, faceX, faceY }) => {
     const img = new Image()
     await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = srcUrl })
 
@@ -157,11 +157,11 @@ for (const item of SOURCES) {
     sqCtx.fillStyle = bgG
     sqCtx.fillRect(0, 0, sqS, sqS)
 
-    // Focus crop on upper face/head/shoulders
-    const cx = (minX + maxX) * 0.5
-    const cropS = Math.min(W, (maxX - minX) * 1.08) / avatarZoom * 1.45
+    // Focus crop tightly on upper face/head/shoulders (respects tall plumes/hats!)
+    const cx = faceX != null ? W * faceX : (minX + maxX) * 0.5
+    const cropS = Math.min(W, W / avatarZoom * 1.05)
     const sx = Math.max(0, Math.min(W - cropS, cx - cropS * 0.5))
-    const sy = Math.max(0, minY - cropS * avatarY)
+    const sy = Math.max(0, Math.min(H - cropS, faceY != null ? H * faceY : minY))
     sqCtx.imageSmoothingEnabled = true
     sqCtx.imageSmoothingQuality = 'high'
     sqCtx.drawImage(c, sx, sy, cropS, cropS, 0, 0, sqS, sqS)
@@ -175,7 +175,7 @@ for (const item of SOURCES) {
     const sqUrl = sqC.toDataURL('image/webp', 0.86)
 
     return { hdUrl, sqUrl, bbox: { minX, minY, maxX, maxY, W, H } }
-  }, { srcUrl, avatarZoom: item.avatarZoom, avatarY: item.avatarY })
+  }, { srcUrl, avatarZoom: item.avatarZoom, faceX: item.faceX, faceY: item.faceY })
 
   hdPacked[item.key] = res.hdUrl
   sqPacked[item.key] = res.sqUrl
