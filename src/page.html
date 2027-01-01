@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聚义</title>
+  <style>
+    :root {
+      --ink-void: #0d0b09;
+      --ink-panel: rgba(24, 20, 17, 0.94);
+      --ink-soft: rgba(18, 15, 13, 0.78);
+      --ink-slot: rgba(14, 12, 10, 0.84);
+      --bronze: #8e7952;
+      --bronze-dim: rgba(156, 131, 84, 0.36);
+      --gold: #d6b265;
+      --gold-hi: #f5df9c;
+      --parch-top: #f0e6ce;
+      --parch-bot: #d5c49e;
+      --parch-ink: #261b10;
+      --parch-sub: #54402b;
+      --ivory: #efe6d4;
+      --ivory-dim: #c9bea8;
+      --ivory-muted: #8f8370;
+      --crimson: #b5362c;
+      --crimson-hi: #de5042;
+      --jade: #56b86c;
+      --jade-hi: #7ce092;
+      --azure: #52a4e0;
+      --amethyst: #b66ce6;
+      --slate-active: linear-gradient(90deg, rgba(64, 96, 114, 0.76) 0%, rgba(50, 76, 92, 0.56) 100%);
+      --font-ui: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      --font-serif: "KaiTi", "STKaiti", "FangSong", "Microsoft YaHei", serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--ink-void); color: var(--ivory);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .px-icon { image-rendering: pixelated; image-rendering: crisp-edges; }
+    /* =====================================================================
+       《聚义》武侠定制鼠标指针（寒铁鎏金古剑 / 流金启锋 / 八方寒锋准星 / 点击墨金涟漪）
+       ===================================================================== */
+    html, body { cursor: var(--cur-default, default); }
+    button, a, [role="button"], select, input[type="range"],
+    .ds-btn, .ghost-btn, .brush-close-btn, .tab-link, .ds-slot,
+    .dx-choice-bar, .enc-choice, .enc-story, .dx-dlg-box, .intro-cutscene,
+    .dx-partner-slot, .dx-skill-slot:not(.locked), .dx-subcat, .dx-diamond-map,
+    .dx-fac-pin, .dx-vision-ribbon, .dx-ally-card, .dx-wing-btn, .dx-bag-diamond,
+    .dx-circle-btn, .dx-menu-orb, .dx-depart-wing, .dx-hs-btn,
+    .mkt-row, .save-card, .save-kebab-btn, .save-kebab-menu button,
+    .pause-item, .title-menu-btn, .wheel-btn, .cm-vision-crest, .cm-fc-sublink,
+    #campaign-map-canvas.is-hover-node {
+      cursor: var(--cur-pointer, pointer) !important;
+    }
+    button:disabled, .ds-btn:disabled, .dx-skill-slot.locked {
+      cursor: var(--cur-locked, not-allowed) !important;
+    }
+    #gl-canvas { display: block; width: 100vw; height: 100vh; cursor: var(--cur-default, default); }
+    body.in-raid-aim #gl-canvas { cursor: var(--cur-combat, crosshair); }
+    #fullmap-canvas { cursor: var(--cur-combat, crosshair); }
+
+    #cursor-fx-layer {
+      position: fixed; inset: 0; z-index: 190; pointer-events: none; overflow: hidden;
+    }
+    .cursor-click-ring {
+      position: fixed; width: 14px; height: 14px;
+      margin-left: -7px; margin-top: -7px;
+      border: 1.5px solid rgba(242, 206, 122, 0.85);
+      box-shadow: 0 0 8px rgba(240, 194, 96, 0.36);
+      transform: rotate(45deg) scale(0.45);
+      opacity: 0.92;
+      animation: wuxiaClickRipple 0.30s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .cursor-click-ring.combat {
+      border-color: rgba(242, 118, 86, 0.92);
+      box-shadow: 0 0 10px rgba(232, 82, 58, 0.45);
+    }
+    @keyframes wuxiaClickRipple {
+      0% { transform: rotate(45deg) scale(0.45); opacity: 0.92; }
+      60% { opacity: 0.55; }
+      100% { transform: rotate(45deg) scale(2.15); opacity: 0; }
+    }
+
+    /* =====================================================================
+       《大侠立志传》墨韵书卷核心表面系统 (Ink-Wash + Slender Bronze + Xuan-Paper)
+       ===================================================================== */
+    .dx-book {
+      position: relative;
+      background: linear-gradient(180deg, rgba(28, 24, 20, 0.96) 0%, rgba(20, 17, 14, 0.97) 100%);
+      border: 1.5px solid var(--bronze);
+      box-shadow: 0 0 0 1px #0b0907, 0 20px 54px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+    .dx-book::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background-image: var(--dx-ink-mountain);
+      background-size: cover; background-position: bottom right; opacity: 0.9;
+    }
+    .dx-book > * { position: relative; z-index: 1; }
+
+    .dx-parch {
+      background: linear-gradient(180deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border: 1.5px solid #8a7248;
+      color: var(--parch-ink);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.68);
+    }
+
+    /* Painted Crimson Brushstroke Close Button */
+    .brush-close-btn {
+      width: 34px; height: 34px; flex-shrink: 0; cursor: pointer;
+      background: transparent; border: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .brush-close-btn:hover { transform: scale(1.12); filter: drop-shadow(0 2px 8px rgba(218, 66, 52, 0.85)); }
+
+    /* Sleek Refined Wuxia Action Buttons */
+    .ds-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 6px 15px; border-radius: 2px; cursor: pointer;
+      font-family: var(--font-ui); font-size: 12.5px; font-weight: 800; letter-spacing: 0.6px;
+      background: linear-gradient(180deg, #352e26 0%, #201b16 100%);
+      border: 1px solid var(--bronze); color: var(--ivory);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+      transition: filter 0.12s, transform 0.08s, border-color 0.12s;
+    }
+    .ds-btn:hover:not(:disabled) { filter: brightness(1.16); border-color: var(--gold-hi); color: var(--gold-hi); }
+    .ds-btn:active:not(:disabled) { transform: translateY(1px); }
+    .ds-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .ds-btn.gold, .ds-btn.parch {
+      background: linear-gradient(180deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border-color: #9e8352; color: var(--parch-ink);
+    }
+    .ds-btn.gold:hover:not(:disabled), .ds-btn.parch:hover:not(:disabled) { color: #1a1008; filter: brightness(1.06); }
+
+    .ds-btn.crimson {
+      background: linear-gradient(180deg, #b5362c 0%, #7c1f18 100%);
+      border-color: #d97668; color: #fff5e6;
+    }
+    .ds-btn.moss {
+      background: linear-gradient(180deg, #3d8754 0%, #245735 100%);
+      border-color: #78cc8e; color: #effef2;
+    }
+
+    .ghost-btn {
+      background: rgba(24, 20, 16, 0.72); border: 1px solid rgba(156, 131, 84, 0.45);
+      border-radius: 2px; padding: 4px 11px; color: var(--ivory-dim);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: color 0.12s, border-color 0.12s, background 0.12s;
+    }
+    .ghost-btn:hover { color: var(--gold-hi); border-color: var(--gold); background: rgba(42, 35, 28, 0.9); }
+
+    .ui-kbd {
+      display: inline-block; padding: 1px 5px; border-radius: 2px;
+      background: rgba(16, 14, 12, 0.85); border: 1px solid rgba(191, 162, 106, 0.55);
+      font-family: monospace; font-size: 10.5px; font-weight: 800; color: var(--gold-hi);
+      line-height: 1.25; vertical-align: middle;
+    }
+
+    /* =====================================================================
+       IN-WORLD PROMPTS, SPEECH BUBBLES, ENEMY BARS & FACILITY BANNERS
+       ===================================================================== */
+    #world-labels, #float-texts { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+    .wprompt {
+      position: absolute; transform: translate(-50%, -100%);
+      display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 6px;
+      background: rgba(20, 17, 14, 0.9); border: 1px solid var(--bronze); border-radius: 2px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
+      font-size: 12.5px; font-weight: 700; color: var(--ivory); white-space: nowrap;
+    }
+    .wkey {
+      width: 20px; height: 20px; border-radius: 2px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, var(--parch-top), var(--parch-bot));
+      color: var(--parch-ink); font-size: 11.5px; font-weight: 900;
+    }
+    .wenemy { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .alert-q { font-size: 16px; font-weight: 900; color: var(--gold-hi); text-shadow: 0 2px 4px #000; }
+    .alert-ex { font-size: 18px; font-weight: 900; color: #ff5644; text-shadow: 0 2px 4px #000; }
+    .boss-nm { font-size: 12px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000; }
+    .slim-hp { width: 52px; height: 5px; background: rgba(12, 10, 8, 0.88); border: 1px solid rgba(156, 131, 84, 0.55); border-radius: 1px; overflow: hidden; }
+    .slim-hp > div { height: 100%; background: linear-gradient(90deg, #a8281e, #e85848); }
+    .ally-nm { font-size: 11px; font-weight: 800; color: #b6f5c4; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+    .slim-hp.ally-hp { width: 46px; height: 4px; border-color: rgba(112, 212, 138, 0.65); }
+    .slim-hp.ally-hp > div { background: linear-gradient(90deg, #2e994f, #6ee68c); }
+    .slim-hp.ally-hp.low { border-color: rgba(240, 128, 86, 0.85); }
+    .slim-hp.ally-hp.low > div { background: linear-gradient(90deg, #c43b24, #f29a4b); }
+
+    /* Top-Left Live Deployed Companion Strip */
+    .dx-ally-strip { display: none; flex-direction: column; gap: 5px; pointer-events: none; }
+    .dx-ally-strip.show { display: flex; }
+    .dx-ally-hud-card {
+      display: flex; align-items: center; gap: 7px; width: 184px; padding: 4px 8px 4px 5px;
+      background: linear-gradient(90deg, rgba(16, 14, 12, 0.84) 0%, rgba(20, 17, 14, 0.62) 82%, rgba(20, 17, 14, 0) 100%);
+      border-left: 2px solid #56b86c; border-radius: 2px;
+    }
+    .dx-ally-hud-card.hurt { border-left-color: #e87848; }
+    .dx-ally-hud-card.downed { border-left-color: #6b6258; opacity: 0.56; filter: grayscale(0.75); }
+    .dx-ally-ava { width: 30px; height: 30px; border-radius: 2px; border: 1px solid var(--bronze); overflow: hidden; flex-shrink: 0; background: #14110e; }
+    .dx-ally-ava img { width: 100%; height: 100%; display: block; }
+    .dx-ally-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .dx-ally-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; font-weight: 800; color: var(--ivory); text-shadow: 0 1px 2px #000; }
+    .dx-ally-hp-txt { font-size: 10.5px; color: #9ce8ad; font-variant-numeric: tabular-nums; }
+    .dx-ally-hud-card.hurt .dx-ally-hp-txt { color: #ffab85; }
+    .dx-ally-hud-card.downed .dx-ally-hp-txt { color: #b8a898; }
+    .dx-ally-bar { width: 100%; height: 4px; background: rgba(0, 0, 0, 0.72); border-radius: 2px; overflow: hidden; }
+    .dx-ally-fill { height: 100%; background: linear-gradient(90deg, #329952, #72e690); transition: width 0.14s linear; }
+    .dx-ally-hud-card.hurt .dx-ally-fill { background: linear-gradient(90deg, #b83622, #f29448); }
+    .npc-bubble {
+      position: absolute; transform: translate(-50%, -100%);
+      max-width: 268px; width: max-content; padding: 6px 12px; border-radius: 3px;
+      background: linear-gradient(180deg, #f2e8d0, #dfd0af); color: var(--parch-ink);
+      border: 1.5px solid #8a7248; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+      font-size: 12.5px; font-weight: 800; line-height: 1.4; text-align: center; white-space: normal;
+    }
+    .npc-bubble::after {
+      content: ""; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%) rotate(45deg);
+      width: 8px; height: 8px; background: #dfd0af; border-right: 1.5px solid #8a7248; border-bottom: 1.5px solid #8a7248;
+    }
+    .npc-tag-panic { font-size: 11.5px; font-weight: 900; color: #ff5e4a; text-shadow: 0 1px 3px #000; }
+    .npc-tag-cower { font-size: 11px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000; }
+    .float-pop { position: absolute; transform: translate(-50%, -50%); font-size: 15px; font-weight: 900; text-shadow: 0 2px 4px #000, 0 0 2px #000; }
+
+    /* =====================================================================
+       CONCEPT 1: 《大侠立志传》局内搜打撤主 HUD (通透墨韵 · 十二时辰罗盘 · 翼状宣纸牌)
+       ===================================================================== */
+    .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+    /* Top-Left Sleek Translucent Status Ribbon */
+    .dx-top-strip {
+      position: absolute; top: 10px; left: 12px; pointer-events: auto;
+      display: flex; align-items: center; gap: 15px;
+      padding: 6px 26px 7px 14px;
+      background: linear-gradient(90deg, rgba(16, 14, 12, 0.86) 0%, rgba(20, 17, 14, 0.78) 78%, rgba(20, 17, 14, 0) 100%);
+      border-bottom: 1px solid rgba(191, 162, 106, 0.40);
+    }
+    .ds-badge { display: flex; align-items: center; gap: 7px; transition: opacity 0.25s; }
+    .ds-badge.danger { animation: vitalPulse 0.9s infinite; }
+    .ds-badge.freezing { animation: vitalPulse 1.15s infinite; }
+    @keyframes vitalPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.3); } }
+    .dx-vital-ico {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(28, 23, 19, 0.92); border: 1.5px solid var(--bronze);
+    }
+    .dx-vital-ico img { width: 15px; height: 15px; }
+    .dx-vital-body { display: flex; flex-direction: column; gap: 3px; min-width: 78px; }
+    .dx-vital-top {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+      font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px #000; white-space: nowrap;
+    }
+    .dx-vital-bar {
+      position: relative; width: 88px; height: 5px;
+      background: rgba(0, 0, 0, 0.68); border-radius: 2px; overflow: hidden;
+    }
+    .hp-ghost {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+      background: #fae296; transition: width 0.55s ease-out;
+    }
+    .badge-liquid { position: relative; height: 100%; width: 100%; border-radius: 2px; transition: width 0.12s linear; }
+    .liq-hp { background: linear-gradient(90deg, #b83228, #ea5d4c); }
+    .liq-wm { background: linear-gradient(90deg, #cc7a29, #f2be63); }
+    .liq-wm.cold { background: linear-gradient(90deg, #3c8ab8, #7fd4fa); }
+    .stam-fill { height: 100%; background: linear-gradient(90deg, #3e9972, #78d4a6); transition: width 0.08s; }
+    .badge-arrow { font-size: 9.5px; font-weight: 900; margin-left: 2px; }
+    .arr-up { color: #7ce690; } .arr-down { color: #ff6250; } .arr-cold { color: #8ad9fa; }
+
+    .dx-coin-chip {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12.5px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000; white-space: nowrap;
+    }
+    .dx-coin-chip img { width: 17px; height: 17px; }
+    .dx-loc-chip { font-size: 12px; font-weight: 700; color: var(--ivory-dim); text-shadow: 0 1px 3px #000; white-space: nowrap; padding-left: 8px; border-left: 1px solid rgba(191, 162, 106, 0.35); }
+
+    /* Frameless Translucent Ink Quest & Status Whisper */
+    .dx-tl-sub {
+      position: absolute; top: 56px; left: 12px; width: 244px;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: auto;
+    }
+    .guide-pill {
+      padding: 7px 12px; cursor: pointer;
+      background: linear-gradient(90deg, rgba(16, 14, 12, 0.72) 0%, rgba(16, 14, 12, 0.42) 82%, rgba(16, 14, 12, 0) 100%);
+      border-left: 2px solid rgba(196, 162, 98, 0.72);
+      transition: transform 0.12s;
+    }
+    .guide-pill:hover { transform: translateX(3px); }
+    .guide-pill.done { display: none; }
+    .gp-title { font-size: 12.5px; font-weight: 800; color: #7ac4e8; text-shadow: 0 1px 2px #000; }
+    .gp-sub { font-size: 11.5px; color: #e2dac9; line-height: 1.45; margin-top: 2px; text-shadow: 0 1px 2px #000; }
+
+    .status-ribbons { display: flex; flex-wrap: wrap; gap: 5px; }
+    .srib {
+      padding: 2px 7px; border-radius: 2px; font-size: 10.5px; font-weight: 800;
+      background: rgba(20, 17, 14, 0.78); border: 1px solid rgba(191, 162, 106, 0.45);
+      color: var(--gold-hi); text-shadow: 0 1px 2px #000;
+    }
+    .srib-bleed { background: rgba(118, 24, 18, 0.85); border-color: #e66858; color: #ffe2dc; }
+    .srib-cold { background: rgba(24, 62, 86, 0.85); border-color: #7cc9eb; color: #dcf6ff; }
+    .srib-warm { background: rgba(98, 56, 18, 0.82); border-color: #f0b85c; color: #fff0cc; }
+    .srib-good { background: rgba(28, 74, 44, 0.82); border-color: #70cf88; color: #e0fce6; }
+
+    /* Top-Center Crisis Banners (cleanly below top-left status ribbon!) */
+    .top-center { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; }
+    .security-bar {
+      display: none; align-items: center; gap: 10px; padding: 6px 20px;
+      background: linear-gradient(90deg, rgba(20,16,13,0.88), rgba(68,42,18,0.92), rgba(20,16,13,0.88));
+      border-top: 1.5px solid var(--gold); border-bottom: 1.5px solid var(--gold);
+      font-size: 12.5px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000;
+    }
+    .security-bar.show { display: flex; }
+    .wanted-bar {
+      display: none; align-items: center; gap: 11px; padding: 6px 22px;
+      background: linear-gradient(90deg, rgba(22,14,12,0.9), rgba(108,24,18,0.94), rgba(22,14,12,0.9));
+      border-top: 1.5px solid #e67868; border-bottom: 1.5px solid #e67868;
+      box-shadow: 0 6px 22px rgba(130, 24, 18, 0.45);
+    }
+    .wanted-bar.show { display: flex; }
+    .wanted-lbl { font-size: 13px; font-weight: 900; color: var(--gold-hi); letter-spacing: 1.5px; }
+    .wanted-stars { display: flex; gap: 3px; font-size: 15px; line-height: 1; }
+    .wstar { color: rgba(255, 240, 210, 0.2); }
+    .wstar.on { color: #ffd466; text-shadow: 0 0 8px rgba(255, 194, 72, 0.8); }
+    .wanted-sub { font-size: 12px; color: var(--ivory); }
+
+    .extract-banner {
+      display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 20px;
+      background: rgba(22, 17, 14, 0.92); border: 1.5px solid var(--gold);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.78);
+    }
+    .extract-banner.show { display: flex; }
+    .extract-title { font-size: 13.5px; font-weight: 900; color: var(--gold-hi); letter-spacing: 1px; }
+    .extract-track { width: 224px; height: 7px; background: #100d0a; border: 1px solid var(--bronze); padding: 1px; }
+    .extract-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b83228, #f0b652); }
+
+    /* Urgent Raid Lockout Countdown Banner (hidden during normal play; surfaces <= 45s before forced lockout!) */
+    .raid-urgent-banner {
+      display: none; align-items: center; gap: 10px; padding: 6px 22px;
+      background: linear-gradient(90deg, rgba(24, 12, 10, 0.88), rgba(128, 26, 20, 0.94), rgba(24, 12, 10, 0.88));
+      border-top: 1.5px solid #f28472; border-bottom: 1.5px solid #f28472;
+      box-shadow: 0 8px 26px rgba(145, 22, 16, 0.55);
+      color: #ffefc8; font-size: 13.5px; font-weight: 900; letter-spacing: 1.2px;
+      animation: vitalPulse 0.9s infinite;
+    }
+    .raid-urgent-banner.show { display: flex; }
+    .raid-urgent-time {
+      font-variant-numeric: tabular-nums; font-size: 16px; color: #ffd46a;
+      text-shadow: 0 0 10px rgba(255, 186, 62, 0.65);
+    }
+
+    /* Authentic Wooden-Rod Xuan-Paper Scroll Toast (sits cleanly below top banners and NEVER covers full modals!) */
+    .toast {
+      position: fixed; top: 102px; left: 50%; transform: translateX(-50%); z-index: 38;
+      display: flex; align-items: center;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+    .toast::before, .toast::after {
+      content: ""; width: 9px; height: 42px; border-radius: 2px; flex-shrink: 0;
+      background: linear-gradient(90deg, #594127, #9c7a4c 50%, #4d351d);
+      border: 1px solid #1e150c;
+    }
+    .toast-scroll-inner {
+      min-height: 34px; padding: 6px 22px; display: flex; align-items: center;
+      background: linear-gradient(90deg, #dfd0b2 0%, #f1e7d0 16%, #f1e7d0 84%, #dfd0b2 100%);
+      border-top: 1.5px solid #8a7248; border-bottom: 1.5px solid #8a7248;
+      color: var(--parch-ink); font-size: 13.5px; font-weight: 800; letter-spacing: 0.5px;
+      white-space: nowrap; max-width: 78vw; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Top-Right: Iconic 《大侠立志传》 12-Shichen Dial FUSED WITH LIVE ROTATING CIRCULAR MINIMAP! */
+    .tr-cluster {
+      position: absolute; top: 10px; right: 14px; width: 192px; height: 214px;
+      pointer-events: auto;
+    }
+    .dx-shichen-ring-wrap {
+      position: absolute; top: 2px; right: 2px; width: 144px; height: 144px;
+      cursor: pointer; filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.75));
+    }
+    .dx-shichen-svg { position: absolute; inset: 0; width: 144px; height: 144px; pointer-events: none; z-index: 2; }
+    .minimap-lens {
+      position: absolute; top: 19px; left: 19px; width: 106px; height: 106px;
+      border-radius: 50%; overflow: hidden; z-index: 1;
+      border: 1.5px solid #5e4b2c; background: #cfc29f;
+    }
+    #minimap-canvas { display: block; width: 106px; height: 106px; border-radius: 50%; }
+
+    .dx-orbit-btn {
+      position: absolute; width: 32px; height: 32px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #362e26, #181410);
+      border: 1.5px solid #a88f5e; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--ivory); font-size: 12px; font-weight: 800; cursor: pointer;
+      transition: transform 0.1s, border-color 0.12s;
+    }
+    .dx-orbit-btn:hover, .dx-orbit-btn.active { transform: scale(1.08); border-color: var(--gold-hi); color: var(--gold-hi); }
+    .dx-red-dot {
+      position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+      background: #c43228; border: 1px solid #f5e6c8;
+      color: #fff; font-size: 9.5px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    }
+
+    .raid-lockout-pill {
+      position: absolute; top: 147px; right: 6px;
+      padding: 4px 13px; border-radius: 14px;
+      background: rgba(16, 13, 10, 0.92); border: 1.5px solid rgba(212, 176, 108, 0.78);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
+      display: flex; align-items: center; gap: 7px; white-space: nowrap;
+      font-size: 12.5px; font-weight: 900; color: var(--gold-hi);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .raid-lockout-pill.warn {
+      background: rgba(92, 52, 16, 0.94); border-color: #f0b858; color: #fff0c4;
+    }
+    .raid-lockout-pill.urgent {
+      background: rgba(124, 24, 18, 0.96); border-color: #ff7e6c; color: #fff0c8;
+      animation: vitalPulse 0.85s infinite;
+    }
+    .convoy-pill {
+      position: absolute; top: 183px; right: 60px;
+      display: none; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 12px;
+      background: rgba(34, 22, 14, 0.88);
+      border: 1px solid rgba(232, 182, 72, 0.82);
+      font-size: 11.5px; font-weight: 800; color: #f8d882;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.58);
+      pointer-events: none;
+    }
+    .convoy-pill.show { display: inline-flex; }
+    .convoy-pill.done { border-color: #6bc484; color: #b8f2c4; background: rgba(18, 34, 24, 0.9); }
+
+    /* =====================================================================
+       FULL-BLEED NORTHERN SONG GRAND MAP MODAL (极简全幅画卷 · 92%+ 山河留白)
+       ===================================================================== */
+    .depart-panel {
+      position: relative;
+      width: min(1140px, 94vw);
+      height: min(640px, 90vh);
+      background: #070606;
+      border: 1.5px solid rgba(196, 166, 106, 0.55);
+      box-shadow: 0 24px 72px rgba(0, 0, 0, 0.88);
+      overflow: hidden;
+    }
+    #campaign-map-canvas {
+      width: 100%; height: 100%; display: block;
+    }
+    .cm-close-btn {
+      position: absolute; top: 16px; right: 18px; z-index: 6;
+    }
+    .cm-vision-crest {
+      position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 6;
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 6px 16px; border-radius: 2px; cursor: pointer;
+      background: rgba(16, 13, 10, 0.78); backdrop-filter: blur(4px);
+      border: 1px solid rgba(206, 172, 108, 0.44);
+      color: #f0deb4; font-family: var(--font-serif); font-size: 12.5px; font-weight: 800; letter-spacing: 1.5px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s, background 0.16s;
+    }
+    .cm-vision-crest:hover {
+      transform: translateX(-50%) translateY(-1px);
+      border-color: #f4d68c; background: rgba(34, 22, 16, 0.88);
+    }
+    .cm-vision-crest.active {
+      border-color: #f07864; background: rgba(96, 24, 18, 0.86); color: #fff2d4;
+    }
+    .cm-crest-track {
+      width: 58px; height: 3px; background: rgba(255, 240, 210, 0.16); border-radius: 2px; overflow: hidden;
+    }
+    .cm-crest-fill {
+      height: 100%; background: linear-gradient(90deg, #c83e2e, #f4cf72); transition: width 0.35s ease;
+    }
+    .cm-crest-pct { font-family: var(--font-ui); font-size: 11px; font-weight: 800; color: var(--gold-hi); letter-spacing: 0; }
+
+    /* Single Floating Corner Action Card (Zero Scrollbar, Zero Nested Boxes!) */
+    .cm-float-card {
+      position: absolute; right: 22px; bottom: 22px; z-index: 6;
+      width: 306px; max-width: calc(100% - 44px);
+      padding: 16px 18px 15px;
+      background: linear-gradient(180deg, rgba(22, 18, 14, 0.86) 0%, rgba(12, 10, 8, 0.92) 100%);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(196, 164, 102, 0.44);
+      border-top: 2px solid rgba(232, 196, 118, 0.72);
+      border-radius: 2px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .cm-float-card.is-vision { border-top-color: #d84a3c; }
+    .cm-float-card.cm-swap { animation: cmCardSwap 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes cmCardSwap {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .cm-fc-kicker {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; font-weight: 800; color: var(--gold); letter-spacing: 0.8px;
+    }
+    .cm-fc-tag { font-size: 11px; color: #f2cf78; }
+    .cm-fc-tag.locked { color: #f08e7e; }
+    .cm-fc-tag.fog { color: #a8a096; }
+    .cm-fc-title {
+      font-family: var(--font-serif); font-size: 21px; font-weight: 900;
+      color: var(--ivory); line-height: 1.2; letter-spacing: 1px;
+    }
+    .cm-fc-brief {
+      font-size: 12.5px; color: var(--ivory-dim); line-height: 1.62;
+    }
+    .cm-fc-acts {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 6px 0 4px; border-top: 1px solid rgba(186, 156, 102, 0.22);
+    }
+    .cm-fc-act-row {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ivory-muted);
+    }
+    .cm-fc-act-row.done { color: #9be8b0; }
+    .cm-fc-act-row.active { color: #ffe6a8; font-weight: 800; }
+    .cm-fc-act-dot {
+      width: 18px; height: 18px; flex-shrink: 0; border-radius: 2px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-serif); font-size: 10px; font-weight: 900;
+      background: rgba(34, 28, 22, 0.9); border: 1px solid rgba(180, 150, 96, 0.38); color: var(--gold);
+    }
+    .cm-fc-act-row.done .cm-fc-act-dot { background: #2d7a46; border-color: #8ee8aa; color: #fff; }
+    .cm-fc-act-row.active .cm-fc-act-dot { background: #a82a22; border-color: #f4d084; color: #fff4d2; }
+    .cm-fc-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 4px; padding-top: 9px; border-top: 1px solid rgba(186, 156, 102, 0.22);
+    }
+    /* Minimal Carry-Out Silver Risk Row (随身盘缠 · 阵亡遗落) */
+    .cm-silver-row {
+      display: flex; flex-direction: column; gap: 5px;
+      padding: 7px 0 3px; border-top: 1px solid rgba(186, 156, 102, 0.2);
+    }
+    .cm-silver-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; color: var(--ivory-dim);
+    }
+    .cm-silver-hdr b { color: #f6d57a; font-variant-numeric: tabular-nums; }
+    .cm-silver-risk { font-size: 10.5px; color: #e28d7a; }
+    .cm-silver-pills {
+      display: flex; align-items: center; gap: 5px;
+    }
+    .cm-sp-btn {
+      flex: 1; padding: 3px 0; cursor: pointer;
+      background: rgba(34, 28, 22, 0.86); border: 1px solid rgba(186, 156, 102, 0.34);
+      border-radius: 2px; color: var(--ivory-dim); font-size: 11px; font-weight: 800;
+      font-variant-numeric: tabular-nums; transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .cm-sp-btn:hover { border-color: rgba(236, 200, 126, 0.72); color: #fff2cc; }
+    .cm-sp-btn.active {
+      background: rgba(164, 118, 42, 0.42); border-color: #f2cf78; color: #fff4cc;
+    }
+    .cm-fc-sublink {
+      background: none; border: none; padding: 0; cursor: pointer;
+      color: var(--ivory-muted); font-size: 11.5px; font-weight: 700;
+      transition: color 0.14s;
+    }
+    .cm-fc-sublink:hover { color: var(--gold-hi); }
+    .cm-fc-cta {
+      padding: 7px 22px; font-size: 13.5px; letter-spacing: 1.5px;
+    }
+    .dx-diamond-map {
+      position: absolute; top: 176px; right: 10px; width: 42px; height: 42px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
+      background: transparent; border: none;
+    }
+    .dx-diamond-inner {
+      width: 32px; height: 32px; transform: rotate(45deg);
+      background: linear-gradient(135deg, #2d261f, #171310); border: 1.5px solid #bfa26a;
+      display: flex; align-items: center; justify-content: center; transition: border-color 0.12s;
+    }
+    .dx-diamond-map:hover .dx-diamond-inner { border-color: var(--gold-hi); }
+    .dx-diamond-inner span { transform: rotate(-45deg); font-size: 11px; font-weight: 800; color: var(--ivory); }
+
+    /* Bottom-Left Translucent Event Log + Circular Menu Button */
+    .dx-bl-log {
+      position: absolute; left: 14px; bottom: 68px; width: 256px;
+      display: flex; flex-direction: column; gap: 3px; pointer-events: none;
+    }
+    .dx-log-line {
+      padding: 3px 10px; font-size: 11.5px; color: #e0d7c5;
+      background: linear-gradient(90deg, rgba(16, 14, 12, 0.68) 0%, rgba(16, 14, 12, 0) 100%);
+      text-shadow: 0 1px 2px #000;
+    }
+    .dx-log-line b { color: var(--gold-hi); }
+    .dx-menu-circle {
+      position: absolute; left: 14px; bottom: 14px; pointer-events: auto; cursor: pointer;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #342c24, #16120f);
+      border: 1.5px solid #a88f5e; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.72);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    }
+    .dx-menu-circle:hover { border-color: var(--gold-hi); }
+    .dx-menu-circle i { display: block; width: 16px; height: 2px; background: var(--ivory); border-radius: 1px; }
+
+    /* Bottom-Center Winged Xuan-Paper Action Medallions + Sleek Translucent Extraction Belt */
+    .ds-inv-bar {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      pointer-events: auto; display: flex; align-items: flex-end; gap: 14px;
+    }
+    .dx-wing-bar {
+      display: flex; align-items: center;
+      filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.72));
+    }
+    .dx-wing-btn {
+      position: relative; height: 38px; padding: 0 22px; cursor: pointer;
+      background: linear-gradient(180deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border: 1.5px solid #6b5432; color: var(--parch-ink);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 900;
+      display: flex; align-items: center; gap: 5px; transition: filter 0.1s;
+    }
+    .dx-wing-btn:hover { filter: brightness(1.08); }
+    .dx-wing-btn.active {
+      background: linear-gradient(180deg, #74cc8c 0%, #43965c 100%);
+      border-color: #204d2c; color: #0e2414;
+    }
+    .dx-wing-left { clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); padding-left: 24px; padding-right: 20px; }
+    .dx-wing-right { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); padding-left: 20px; padding-right: 24px; }
+    .dx-center-emblem {
+      width: 48px; height: 48px; margin: 0 -8px; z-index: 2; cursor: pointer;
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #f5ebd2, #cbb58a);
+      border: 2px solid #755b34; box-shadow: 0 0 0 2px rgba(24, 18, 12, 0.65);
+      display: flex; align-items: center; justify-content: center; transition: filter 0.1s;
+    }
+    .dx-center-emblem:hover { filter: brightness(1.08); }
+    .dx-center-emblem span { transform: rotate(-45deg); font-size: 11.5px; font-weight: 900; color: #8c281f; text-align: center; line-height: 1.15; }
+
+    .dx-belt-dock {
+      display: flex; align-items: center; gap: 6px; padding: 5px 9px;
+      background: rgba(20, 17, 14, 0.86);
+      border: 1px solid rgba(186, 158, 104, 0.52); border-radius: 4px;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.68);
+    }
+    .bar-group { display: flex; align-items: center; gap: 6px; }
+    .bar-sep { width: 1px; height: 32px; background: rgba(186, 158, 104, 0.32); margin: 0 2px; }
+
+    /* CLEAN AIRY 《大侠立志传》 ITEM SLOTS (Circular Dimple Empty + Glowing Rarity Border!) */
+    .ds-slot {
+      position: relative; width: 46px; height: 46px; border-radius: 3px; flex-shrink: 0;
+      background: var(--ink-slot); border: 1.5px solid #594b38;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.08s, border-color 0.12s, box-shadow 0.12s;
+    }
+    .ds-slot:hover { transform: translateY(-2px); border-color: var(--gold-hi); box-shadow: 0 0 10px rgba(240, 198, 104, 0.3); }
+    .ds-slot.empty::after {
+      content: ""; width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(0, 0, 0, 0.36); pointer-events: none;
+    }
+    .ds-slot.empty.has-empty-icon::after { display: none; }
+    .ds-slot.rare-common { border-color: #7d7363; }
+    .ds-slot.rare-uncommon { border-color: var(--jade); box-shadow: inset 0 0 10px rgba(86, 184, 108, 0.16); }
+    .ds-slot.rare-rare { border-color: var(--azure); box-shadow: inset 0 0 10px rgba(82, 164, 224, 0.22); }
+    .ds-slot.rare-epic { border-color: var(--amethyst); box-shadow: inset 0 0 12px rgba(182, 108, 230, 0.24); }
+    .ds-slot.rare-legendary { border-color: var(--gold); box-shadow: inset 0 0 14px rgba(230, 180, 76, 0.30); }
+    .ds-slot.selected { box-shadow: 0 0 0 2px #fae08a, inset 0 0 14px rgba(240, 194, 86, 0.34) !important; border-color: #fae08a !important; }
+    .ds-slot.held-src, .ds-slot.dragging-src { opacity: 0.42; border-color: var(--gold-hi); }
+    .ds-slot.drop-valid { box-shadow: inset 0 0 0 1.5px rgba(240, 206, 118, 0.65); }
+    .ds-slot.drop-hover { border-color: #fff2b2 !important; box-shadow: 0 0 12px rgba(248, 214, 116, 0.72), inset 0 0 12px rgba(248, 214, 116, 0.35) !important; transform: scale(1.05); }
+    .ds-slot.secure-slot { border-color: #c44238; background: rgba(54, 16, 14, 0.84); }
+    .ds-slot img { width: 32px; height: 32px; pointer-events: none; }
+
+    .slot-key { position: absolute; top: 1px; left: 3px; font-size: 9.5px; font-weight: 800; color: var(--ivory-dim); pointer-events: none; }
+    .slot-qty { position: absolute; bottom: 1px; right: 4px; font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
+    .slot-val { position: absolute; bottom: 1px; right: 3px; font-size: 9.5px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 2px #000; pointer-events: none; }
+    .slot-heavy { position: absolute; top: 1px; right: 2px; padding: 0 3px; border-radius: 2px; background: #a87b28; font-size: 9px; font-weight: 900; color: #fff8e2; pointer-events: none; }
+    .slot-dmg { position: absolute; top: 1px; right: 2px; padding: 0 3px; border-radius: 2px; background: #b5241b; font-size: 9px; font-weight: 900; color: #fff; pointer-events: none; }
+    .slot-forge { position: absolute; top: 1px; right: 3px; font-size: 10px; font-weight: 900; color: var(--jade-hi); text-shadow: 0 1px 2px #000; pointer-events: none; }
+    .slot-lbl { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 9.5px; font-weight: 800; color: var(--ivory); text-shadow: 0 1px 2px #000; white-space: nowrap; pointer-events: none; }
+
+    /* =====================================================================
+       CONCEPT 3: 3D 梁山聚义寨家园 (《大侠立志传》家园 1:1 构图!)
+       ===================================================================== */
+    .camp-hud { position: fixed; inset: 0; z-index: 16; display: none; pointer-events: none; }
+    .camp-hud.show { display: block; }
+
+    .dx-home-top-plaque {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%); pointer-events: auto;
+      padding: 8px 46px 10px;
+      background: linear-gradient(180deg, rgba(22, 18, 15, 0.92), rgba(28, 23, 19, 0.86));
+      border: 1px solid #9c8354; border-top: none;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+      display: flex; align-items: center; gap: 18px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+    }
+    .dx-home-name { font-size: 18px; font-weight: 900; color: var(--ivory); letter-spacing: 3px; }
+    .dx-home-res { display: flex; gap: 14px; font-size: 12.5px; font-weight: 700; color: var(--ivory-dim); }
+    .dx-home-res span { display: inline-flex; align-items: center; gap: 4px; }
+    .dx-home-res img { width: 15px; height: 15px; }
+    .dx-home-res b { color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+
+    /* Floating Cinnabar Tapered Facility Banners projected directly over the 5 3D Stronghold Buildings! */
+    #camp-facility-pins { position: fixed; inset: 0; pointer-events: none; z-index: 15; }
+    .dx-fac-pin {
+      position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+      transition: transform 0.12s;
+    }
+    .dx-fac-pin:hover { transform: translate(-50%, -104%) scale(1.04); }
+    .dx-fac-banner {
+      padding: 4px 20px;
+      background: linear-gradient(180deg, #c44a40 0%, #9c2e26 100%);
+      border-top: 1px solid #e89a8c; border-bottom: 1px solid #631812;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      color: #fff8ec; font-size: 13.5px; font-weight: 800; letter-spacing: 1.4px; white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+    .dx-fac-pin.selected .dx-fac-banner { filter: brightness(1.14); border-top-color: #fff0c2; }
+    .dx-fac-pin.unbuilt .dx-fac-banner {
+      background: linear-gradient(180deg, #63533d 0%, #3d3224 100%);
+      border-top-color: #b89e70; border-bottom-color: #211a12; color: #e8dcc2;
+    }
+    .dx-fac-pin.is-portal .dx-fac-banner {
+      background: linear-gradient(180deg, #1d5b50 0%, #103832 100%);
+      border-top-color: #7eead0; border-bottom-color: #09211d; color: #dcfff5;
+    }
+    .dx-fac-pin.is-return .dx-fac-banner {
+      background: linear-gradient(180deg, #6b5432 0%, #44341e 100%);
+      border-top-color: #f0d088; border-bottom-color: #241a0d; color: #fff4d6;
+    }
+    .dx-market-ghost-btn {
+      position: absolute; right: 24px; bottom: 152px; pointer-events: auto; cursor: pointer;
+      padding: 6px 18px;
+      background: rgba(14, 34, 30, 0.84); border: 1px solid rgba(114, 224, 192, 0.52);
+      color: #a8f8e0; font-family: var(--font-ui); font-size: 12.5px; font-weight: 800; letter-spacing: 1.5px;
+      border-radius: 2px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s, background 0.14s;
+    }
+    .dx-market-ghost-btn:hover { transform: translateY(-2px); border-color: #b8ffee; background: rgba(20, 52, 46, 0.94); }
+
+    /* STANDALONE 3D BLACK MARKET HUD (90%+ open snowy ghost-market vista) */
+    .bm-hud { position: fixed; inset: 0; z-index: 16; display: none; pointer-events: none; }
+    .bm-hud.show { display: block; }
+    .bm-back-btn {
+      position: absolute; top: 14px; left: 18px; pointer-events: auto; cursor: pointer;
+      padding: 7px 16px; background: rgba(20, 17, 14, 0.88); border: 1px solid var(--bronze);
+      color: var(--ivory); font-family: var(--font-ui); font-size: 13px; font-weight: 800; letter-spacing: 1px;
+      border-radius: 2px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .bm-back-btn:hover { border-color: var(--gold-hi); color: var(--gold-hi); transform: translateX(-2px); }
+    .bm-stash-btn {
+      position: absolute; left: 18px; bottom: 18px; pointer-events: auto; cursor: pointer;
+      padding: 7px 16px; background: rgba(20, 17, 14, 0.88); border: 1px solid var(--bronze-dim);
+      color: var(--ivory-dim); font-family: var(--font-ui); font-size: 12.5px; font-weight: 800; letter-spacing: 1px;
+      border-radius: 2px; transition: border-color 0.12s, color 0.12s;
+    }
+    .bm-stash-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+
+    /* SINGLE-PURPOSE BLACK MARKET VENDOR MODAL */
+    .bm-vendor-panel { width: 760px; max-width: 94vw; max-height: 84vh; display: flex; flex-direction: column; }
+    .bm-vendor-body { padding: 14px 18px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .bm-shelf-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .bm-fence-list { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; }
+    .bm-fence-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 7px 10px; background: rgba(20, 17, 14, 0.78); border: 1px solid var(--bronze-dim); border-radius: 2px;
+    }
+    .bm-fence-row.is-treasure { border-left: 3px solid var(--gold); }
+
+    /* CLEAN SINGLE-PURPOSE STRONGHOLD STASH MODAL ([B]) */
+    .stash-panel { width: 780px; max-width: 94vw; max-height: 84vh; display: flex; flex-direction: column; }
+    .stash-body { padding: 14px 18px 16px; display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 16px; flex: 1; min-height: 0; }
+    .stash-grid-clean { display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 54px; gap: 8px; max-height: 332px; overflow-y: auto; align-content: start; padding: 2px; }
+    .stash-grid-clean .ds-slot { width: 54px; height: 54px; }
+    .stash-loadout-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .stash-prep-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: rgba(16, 14, 12, 0.62); border: 1px solid var(--bronze-dim); }
+    .stash-prep-line { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ivory-dim); }
+    .stash-prep-line b { color: var(--ivory); font-weight: 800; }
+
+    /* CLEAN SONG-INK RAID SETTLEMENT CARD */
+    .raid-res-panel { width: 640px; max-width: 94vw; max-height: 86vh; display: flex; flex-direction: column; }
+    .raid-res-head {
+      display: flex; align-items: center; gap: 14px; padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--bronze-dim);
+    }
+    .raid-res-seal {
+      width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-title); font-size: 24px; font-weight: 900; color: #fff3d2;
+      border: 2px solid #090604; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .raid-res-seal.win { background: linear-gradient(180deg, #2d6f40, #1c4c2a); }
+    .raid-res-seal.fail { background: linear-gradient(180deg, #a6261d, #6e1610); }
+    .raid-res-body { padding: 14px 20px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .raid-res-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .raid-res-item-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .raid-res-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+      background: rgba(18, 15, 12, 0.82); border: 1px solid var(--bronze-dim); border-radius: 2px;
+    }
+    .raid-res-item.is-sec { border-color: #e6be60; background: rgba(46, 36, 18, 0.84); }
+    .raid-res-item.is-dmg { border-color: #c44a40; }
+    .raid-res-item img { width: 26px; height: 26px; }
+    .raid-res-tag { font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 2px; background: rgba(230, 190, 96, 0.18); color: var(--gold-hi); }
+    .raid-res-tag.sec { background: rgba(230, 190, 96, 0.30); color: #fff0b8; }
+    .raid-res-tag.dmg { background: rgba(196, 74, 64, 0.28); color: #ffaea4; }
+    .raid-res-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--bronze-dim); }
+    .dx-fac-enter {
+      padding: 2px 14px; border-radius: 2px;
+      background: linear-gradient(180deg, #6ec98e, #48a66a); border: 1px solid #1e5432;
+      color: #0f2416; font-size: 11.5px; font-weight: 900; letter-spacing: 0.8px; white-space: nowrap;
+    }
+    .dx-fac-lv { font-size: 10.5px; color: var(--gold-hi); text-shadow: 0 1px 3px #000; font-weight: 800; }
+    .dx-dock-top { display: flex; align-items: baseline; gap: 10px; }
+    .dx-dock-title { font-size: 16px; font-weight: 900; color: var(--ivory); letter-spacing: 1px; }
+    .dx-dock-lv { font-size: 12px; font-weight: 800; color: var(--gold-hi); }
+    .dx-dock-eff { font-size: 11.5px; color: var(--ivory-dim); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dx-dock-bot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dx-dock-cost { font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dx-dock-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .chest-slot-unrev { color: var(--ivory-muted); font-size: 16px; font-weight: 900; }
+    .search-mini { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 4px; background: rgba(0, 0, 0, 0.72); border-radius: 2px; overflow: hidden; }
+    .search-mini > div { height: 100%; background: var(--gold); }
+    .pd-row.active { background: var(--slate-active); border-color: #8cc4db; }
+    .dx-inv-meta-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dx-inv-pill { padding: 2px 8px; border-radius: 2px; background: rgba(16, 14, 12, 0.75); border: 1px solid var(--bronze-dim); font-size: 11.5px; font-weight: 700; color: var(--gold-hi); }
+
+    /* Sculpted Parchment Arrow Depart Button (踏雪出征 ▸) */
+    .dx-depart-plaque {
+      position: absolute; right: 20px; bottom: 104px; pointer-events: auto; cursor: pointer;
+      padding: 8px 28px 8px 24px;
+      background: linear-gradient(180deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border: 1.5px solid #755b34;
+      clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+      color: var(--parch-ink); font-family: var(--font-ui); font-size: 15px; font-weight: 900; letter-spacing: 2px;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.65); transition: filter 0.12s, transform 0.1s;
+    }
+    .dx-depart-plaque:hover { filter: brightness(1.08); transform: translateX(3px); }
+
+    /* Bottom Stepped Dark-Ink Homestead Dock (82% of 3D Stronghold stays completely clear!) */
+    .dx-home-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 132px; pointer-events: none; }
+    .dx-home-dock-left {
+      position: absolute; left: 0; bottom: 0; width: 416px; height: 126px; pointer-events: auto;
+      background: linear-gradient(180deg, rgba(24, 20, 17, 0.94), rgba(16, 13, 11, 0.96));
+      border-top: 1.5px solid #9c8354;
+      clip-path: polygon(0 0, 294px 0, 348px 34px, 100% 34px, 100% 100%, 0 100%);
+      padding: 11px 22px 11px 22px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .dx-home-dock-right {
+      position: absolute; left: 404px; right: 0; bottom: 0; height: 92px; pointer-events: auto;
+      background: linear-gradient(180deg, rgba(24, 20, 17, 0.93), rgba(16, 13, 11, 0.96));
+      border-top: 1.5px solid #9c8354;
+      padding: 8px 22px 10px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .dx-partner-strip { display: flex; flex-direction: column; gap: 5px; }
+    .dx-partner-lbl {
+      display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: #b8a684; letter-spacing: 1.5px;
+    }
+    .dx-partner-lbl::before, .dx-partner-lbl::after { content: ""; flex: 1; height: 1px; background: rgba(156, 131, 84, 0.35); }
+    .dx-partner-row { display: flex; gap: 10px; }
+    .dx-partner-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+    .dx-partner-box {
+      width: 44px; height: 44px; border-radius: 2px;
+      background: #14110e; border: 1.5px solid #9c8354;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; transition: transform 0.1s;
+    }
+    .dx-partner-slot:hover .dx-partner-box { transform: translateY(-2px); border-color: var(--gold-hi); }
+    .dx-partner-box.deployed { border-color: #6fd486; box-shadow: 0 0 8px rgba(111, 212, 134, 0.35); }
+    .dx-partner-box img { width: 100%; height: 100%; display: block; }
+    .dx-partner-nm { font-size: 10.5px; color: var(--ivory-dim); }
+    .dx-partner-nm.on { color: var(--jade-hi); font-weight: 800; }
+
+    /* =====================================================================
+       CONCEPT 2: 《大侠立志传》墨韵双栏背包 / 披挂 & 梁山名册
+       ===================================================================== */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 42; background: rgba(9, 8, 7, 0.68);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .modal-bg.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .modal-bg > .dx-book,
+    .modal-bg > .depart-panel {
+      transform: translateY(14px) scale(0.975); opacity: 0;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .modal-bg.open > .dx-book,
+    .modal-bg.open > .depart-panel {
+      transform: translateY(0) scale(1); opacity: 1;
+    }
+    .save-modal-bg, .pause-modal-bg, .guide-modal-bg { z-index: 92; }
+
+    .dx-top-tabs-bar {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 12px 18px 0 202px;
+      border-bottom: 1px solid var(--bronze-dim);
+      background: linear-gradient(180deg, rgba(16, 14, 12, 0.72), rgba(24, 20, 17, 0.08));
+    }
+    .dx-top-tabs-bar.compact { padding-left: 22px; }
+    .dx-tab-group { display: flex; gap: 9px; }
+    .tab-link {
+      min-width: 88px; height: 36px; padding: 0 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, #25201b, #171411);
+      border: 1px solid #6b5a3e; border-bottom: none; border-radius: 4px 4px 0 0;
+      color: #b5a68e; font-family: var(--font-ui); font-size: 15px; font-weight: 700; letter-spacing: 2px;
+      transition: color 0.12s, background 0.12s;
+    }
+    .tab-link:hover { color: var(--ivory); }
+    .tab-link.active {
+      background: linear-gradient(180deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border-color: #d4b982; color: var(--parch-ink); font-weight: 900;
+      box-shadow: 0 -2px 12px rgba(235, 210, 155, 0.25);
+    }
+
+    /* INVENTORY MODAL (1016×580 — 1:1 Concept 2!) */
+    .inv-panel { width: 1016px; max-width: 95vw; height: 580px; max-height: 92vh; display: flex; flex-direction: column; }
+    .dx-book-body { flex: 1; display: grid; grid-template-columns: 186px 1fr; padding: 12px 18px 12px 14px; gap: 15px; min-height: 0; }
+    .dx-roster-col { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; }
+    .dx-roster-hdr {
+      text-align: center; font-size: 12px; color: #b8a684; letter-spacing: 2px;
+      padding: 4px 0; border-top: 1px solid var(--bronze-dim); border-bottom: 1px solid var(--bronze-dim);
+    }
+    .dx-hero-card {
+      display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+      background: rgba(20, 17, 14, 0.72); border: 1px solid rgba(138, 117, 79, 0.35); border-radius: 2px;
+    }
+    .dx-hero-card.active { background: var(--slate-active); border-color: #8cc4db; }
+    .dx-hero-card.empty { justify-content: center; height: 56px; color: #665c4f; font-size: 11.5px; opacity: 0.55; }
+    .dx-port-sq { width: 44px; height: 44px; flex-shrink: 0; border-radius: 2px; background: #141210; border: 1.5px solid #9e8658; overflow: hidden; }
+    .dx-port-sq img { width: 100%; height: 100%; display: block; }
+    .dx-hero-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .dx-hero-nm { font-size: 12.5px; font-weight: 800; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dx-hero-stat { font-size: 10.5px; color: var(--ivory-dim); display: flex; justify-content: space-between; }
+
+    .dx-inner-frame {
+      display: flex; flex-direction: column; min-height: 0;
+      border: 1px solid rgba(156, 131, 84, 0.42); background: rgba(18, 15, 13, 0.42);
+      padding: 10px 16px 10px;
+    }
+    .dx-subcats { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--bronze-dim); }
+    .dx-subcat-list { display: flex; gap: 18px; }
+    .dx-subcat {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #9c8f7a; font-weight: 700;
+      padding-bottom: 4px; border-bottom: 2px solid transparent; cursor: pointer; background: none; border-top: none; border-left: none; border-right: none;
+    }
+    .dx-subcat:hover { color: var(--ivory); }
+    .dx-subcat.active { color: #f5e6c4; border-bottom-color: var(--gold); }
+    .dx-subcat img { width: 16px; height: 16px; }
+
+    .dx-inv-split { flex: 1; display: grid; grid-template-columns: 368px 1fr; gap: 22px; min-height: 0; padding-top: 10px; }
+    .dx-inv-left-col { display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+    .inv-grid-big { display: grid; grid-template-columns: repeat(6, 52px); grid-auto-rows: 52px; gap: 8px; align-content: start; overflow-y: auto; padding: 2px 4px 2px 2px; max-height: 244px; flex: 1; }
+    .inv-grid-big .ds-slot { width: 52px; height: 52px; }
+    .dx-belt-panel {
+      padding-top: 8px; border-top: 1px solid var(--bronze-dim);
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .dx-belt-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; font-weight: 800; color: var(--gold-hi); letter-spacing: 0.5px;
+    }
+    .dx-belt-unified-row { display: flex; align-items: center; gap: 8px; }
+    .dx-belt-unified-row .ds-slot { width: 52px; height: 52px; }
+    .dx-belt-vsep { width: 1px; height: 38px; background: var(--bronze-dim); margin: 0 2px; }
+
+    .dx-inv-right-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .dx-quick-equip-row {
+      display: flex; align-items: center; gap: 8px;
+      padding-bottom: 10px; border-bottom: 1px solid var(--bronze-dim);
+    }
+    .dx-quick-equip-row .ds-slot { width: 112px; height: 48px; justify-content: flex-start; padding-left: 7px; gap: 7px; }
+    .dx-drop-trash {
+      margin-top: auto; padding: 8px 12px; border-radius: 2px; text-align: center;
+      border: 1px dashed rgba(214, 92, 78, 0.55); background: rgba(78, 20, 16, 0.32);
+      color: #f09a8e; font-size: 12px; font-weight: 800; letter-spacing: 1px;
+      display: none;
+    }
+    body.inv-dragging .dx-drop-trash { display: block; }
+    .dx-drop-trash.drop-hover { background: rgba(158, 36, 28, 0.72); border-color: #ff9c8e; color: #fff; }
+
+    /* Frameless Inline Detail Pane over Misty Mountain Wash */
+    .inspect-parch { display: flex; flex-direction: column; gap: 9px; flex: 1; min-height: 0; }
+    .tt-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid var(--bronze-dim); }
+    .tt-name { font-size: 18px; font-weight: 800; color: var(--gold-hi); }
+    .tt-val { font-size: 12px; font-weight: 700; color: #e8b048; }
+    .tt-desc { font-size: 12.5px; color: var(--ivory-dim); line-height: 1.7; }
+
+    .dx-gear-view { flex: 1; display: none; grid-template-columns: 204px 1fr; gap: 22px; padding-top: 12px; align-items: start; }
+    .dx-gear-view.open { display: grid; }
+    .dx-doll-box { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 10px; background: rgba(14, 12, 10, 0.62); border: 1px solid var(--bronze); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
+    #paperdoll-canvas { width: 176px; height: 234px; display: block; border: 1px solid rgba(196, 166, 106, 0.45); border-radius: 2px; }
+    .dx-inner-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--bronze-dim); font-size: 12px; color: var(--ivory-dim);
+    }
+
+    /* ENCOUNTER DIALOGUE (《逸剑风云决》透明破框 + 底部菱形收口大立绘 + 丝滑通用动效!) */
+    .enc-dock {
+      position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+      width: 796px; max-width: 94vw; z-index: 32;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .enc-dock.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    body.enc-open #ds-inv-bar { opacity: 0; pointer-events: none; }
+
+    /* 《逸剑风云决》统一透明破框 + 底部 45° 菱形 V 口立绘舞台 */
+    .ws-portrait-frame {
+      position: relative; background: transparent; border: none; overflow: visible;
+      pointer-events: none; user-select: none;
+      filter: drop-shadow(0 8px 18px rgba(8, 6, 4, 0.78));
+      opacity: 0; transform: translateX(-28px) translateY(10px) scale(0.94);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .enc-dock.open .ws-portrait-frame,
+    .camp-dialogue-overlay.open .ws-portrait-frame {
+      opacity: 1; transform: translateX(0) translateY(0) scale(1);
+    }
+    .ws-portrait-frame.ws-portrait-swap {
+      animation: wsPortraitSwap 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes wsPortraitSwap {
+      from { opacity: 0; transform: translateX(-18px) translateY(6px) scale(0.96); }
+      to { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+    }
+    .ws-portrait-clip {
+      width: 100%; height: 100%; overflow: hidden;
+      clip-path: polygon(0% 0%, 100% 0%, 100% 58%, 53.5% 99%, 46.5% 99%, 0% 58%);
+      -webkit-clip-path: polygon(0% 0%, 100% 0%, 100% 58%, 53.5% 99%, 46.5% 99%, 0% 58%);
+      animation: wsPortraitBreath 4.6s ease-in-out infinite;
+    }
+    @keyframes wsPortraitBreath {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2px); }
+    }
+    .ws-portrait-frame.is-legacy-px .ws-portrait-clip {
+      mask-image: radial-gradient(ellipse 68% 64% at 50% 56%, #000 66%, rgba(0, 0, 0, 0.88) 77%, transparent 98%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 56%, #000 66%, rgba(0, 0, 0, 0.88) 77%, transparent 98%);
+    }
+    .ws-portrait-frame.is-hd-breakout .ws-portrait-clip {
+      mask-image: none; -webkit-mask-image: none;
+    }
+    .ws-portrait-clip img {
+      width: 100%; height: 100%; display: block;
+      object-fit: cover; object-position: top center;
+      image-rendering: pixelated;
+    }
+    .ws-portrait-frame.is-hd-breakout .ws-portrait-clip img {
+      image-rendering: auto;
+      object-fit: contain; object-position: bottom center;
+    }
+    .ws-diamond-cradle {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; overflow: visible; z-index: 2;
+    }
+    .enc-portrait-pop {
+      position: absolute; left: -24px; bottom: -12px; width: 186px; height: 214px; z-index: 4;
+    }
+    .enc-scroll-card {
+      margin-left: 132px; padding: 18px 48px 14px 40px; position: relative;
+      background: linear-gradient(180deg, #f1e7d0 0%, #e0d1b0 100%);
+      border: 1.5px solid #8a7248; border-radius: 3px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72); color: var(--parch-ink);
+      transform: translateY(20px) scale(0.985); opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+    .enc-dock.open .enc-scroll-card {
+      transform: translateY(0) scale(1); opacity: 1;
+    }
+    .enc-nameplate {
+      position: absolute; top: -15px; left: 34px;
+      padding: 4px 20px; border-radius: 2px;
+      background: linear-gradient(180deg, #5c4c38, #3d3123); border: 1px solid #b89c68;
+      color: var(--gold-hi); font-size: 13.5px; font-weight: 800; letter-spacing: 1px;
+    }
+    .enc-story { font-size: 13.5px; font-weight: 600; line-height: 1.72; color: #2b1f13; margin-bottom: 12px; cursor: pointer; }
+    .enc-choices { display: flex; flex-direction: column; gap: 6px; }
+    .enc-choice {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 7px 14px; cursor: pointer; text-align: left; border-radius: 2px;
+      background: rgba(34, 26, 18, 0.88); border: 1px solid #8a7248;
+      color: var(--ivory); font-family: var(--font-ui); font-size: 12.5px; font-weight: 700;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s, background 0.14s;
+      animation: choiceRise 0.24s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 55ms + 40ms) both;
+    }
+    .enc-choice:hover { border-color: var(--gold-hi); color: var(--gold-hi); transform: translateX(5px); background: rgba(48, 36, 24, 0.94); }
+    .enc-choice:active { transform: translateX(3px) scale(0.99); }
+    .enc-cost { font-size: 11px; color: var(--gold); white-space: nowrap; }
+    .enc-res {
+      margin-top: 8px; padding: 8px 12px; border-radius: 2px; font-size: 12.5px; font-weight: 700;
+      color: #f5ebd6; background: #263b2a; border: 1px solid #6ec982; line-height: 1.5;
+      animation: encResIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes choiceRise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes encResIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .tw-caret {
+      display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -2px;
+      background: #8c2a1e; animation: twBlink 0.72s steps(2, start) infinite;
+    }
+    @keyframes twBlink { to { opacity: 0; } }
+
+    /* REALTIME CHEST LOOT WINDOW */
+    .chest-win {
+      position: fixed; left: 50%; bottom: 88px;
+      transform: translate(-50%, 14px) scale(0.97);
+      width: 344px; z-index: 18; padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .chest-win.open {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1; visibility: visible; pointer-events: auto;
+    }
+    .chest-hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--bronze-dim); padding-bottom: 6px; }
+    .chest-title { font-size: 15px; font-weight: 800; color: var(--gold-hi); }
+    .chest-sub { font-size: 11.5px; color: var(--ivory-dim); }
+    .chest-grid { display: grid; grid-template-columns: repeat(5, 50px); gap: 6px; justify-content: center; }
+    .chest-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    /* 3D PLOT DRAWER (Only opens when user clicks '锻造/私库/出征' deep drawer) */
+    .plot-drawer {
+      position: fixed; top: 18px; right: 18px; bottom: 108px; width: 368px; max-width: 92vw; z-index: 28;
+      display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+      transform: translateX(28px); opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .plot-drawer.open { transform: translateX(0); opacity: 1; visibility: visible; pointer-events: auto; }
+    .pd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--bronze-dim); }
+    .pd-kicker { font-size: 11px; color: var(--gold); letter-spacing: 1px; }
+    .pd-title { font-size: 20px; font-weight: 900; color: var(--ivory); line-height: 1.2; }
+    .pd-lv-tag { font-size: 11.5px; color: var(--jade-hi); font-weight: 700; }
+    .pd-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .pd-card { padding: 10px 12px; background: rgba(16, 14, 12, 0.65); border: 1px solid var(--bronze-dim); border-left: 3px solid var(--gold); }
+    .pd-card-title { font-size: 12px; font-weight: 800; color: var(--gold-hi); margin-bottom: 4px; }
+    .pd-card-txt { font-size: 12px; color: var(--ivory-dim); line-height: 1.55; }
+    .pd-cost-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .pd-cost-pill { padding: 2px 8px; background: rgba(28, 23, 18, 0.9); border: 1px solid var(--bronze-dim); font-size: 11.5px; font-weight: 700; color: var(--gold-hi); }
+    .pd-cost-pill.short { border-color: #c44238; color: #ffaaa0; }
+    .pd-section-t { font-size: 12px; font-weight: 800; color: var(--gold-hi); padding-bottom: 4px; border-bottom: 1px solid var(--bronze-dim); margin-bottom: 6px; }
+    .pd-list { display: flex; flex-direction: column; gap: 6px; }
+    .pd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; background: rgba(16, 14, 12, 0.62); border: 1px solid var(--bronze-dim); }
+    .pd-hero-btn { width: 100%; padding: 9px 14px; font-size: 13.5px; }
+    .pd-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--bronze-dim); font-size: 11px; color: var(--ivory-dim); }
+
+    /* STRONGHOLD LEDGER MODAL ([B] — Unified 《大侠立志传》 Ink Book!) */
+    .camp-panel { width: 920px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column; }
+    .camp-body-pad { padding: 14px 20px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .camp-res-bar-clean { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+    .res-pills { display: flex; gap: 14px; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--ivory); }
+    .res-pill { display: inline-flex; align-items: center; gap: 5px; }
+    .res-pill img { width: 16px; height: 16px; }
+    .camp-cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; }
+    .camp-box { background: rgba(16, 14, 12, 0.56); border: 1px solid var(--bronze-dim); padding: 12px; }
+    .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--gold-hi); margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--bronze-dim); }
+    .stash-grid { display: grid; grid-template-columns: repeat(6, 50px); gap: 7px; max-height: 254px; overflow-y: auto; }
+    .market-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; max-height: 254px; overflow-y: auto; }
+    .mkt-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; background: rgba(24, 20, 16, 0.78); border: 1px solid var(--bronze-dim); cursor: pointer; border-radius: 2px; }
+    .mkt-row:hover { border-color: var(--gold); background: rgba(42, 34, 26, 0.9); }
+    .mkt-row img { width: 26px; height: 26px; flex-shrink: 0; }
+    .mkt-nm { font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .mkt-tag {
+      font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 2px; line-height: 1.25;
+      background: rgba(54, 152, 126, 0.22); border: 1px solid rgba(114, 224, 192, 0.45); color: #8bf0d4;
+    }
+    .mkt-tag.food { background: rgba(196, 134, 48, 0.22); border-color: rgba(242, 196, 102, 0.45); color: #f6d57c; }
+    .mkt-tag.mat { background: rgba(120, 154, 196, 0.2); border-color: rgba(142, 194, 232, 0.4); color: #a6d6f6; }
+    .mkt-pr { font-size: 11px; color: var(--gold-hi); }
+
+    .bld-grid { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+    .bld-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px; background: rgba(24, 20, 16, 0.78); border: 1px solid var(--bronze-dim); border-left: 3px solid var(--crimson); }
+    .bld-nm { font-size: 14px; font-weight: 800; color: var(--ivory); }
+    .bld-stars { font-size: 12px; color: var(--gold-hi); margin-left: 8px; }
+    .bld-eff { font-size: 11.5px; color: var(--ivory-dim); margin-top: 2px; }
+    .bld-cost { font-size: 11px; color: var(--gold); margin-top: 3px; }
+
+    .merc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; max-height: 368px; overflow-y: auto; padding-right: 4px; }
+    .merc-card { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: start; padding: 8px 10px; background: rgba(24, 20, 16, 0.78); border: 1px solid var(--bronze-dim); }
+    .merc-card.deployed { background: var(--slate-active); border-color: #8cc4db; }
+    .merc-port-frame { width: 58px; height: 58px; border: 1.5px solid var(--bronze); border-radius: 2px; overflow: hidden; background: #141210; }
+    .merc-port-frame img { width: 100%; height: 100%; display: block; }
+    .merc-body-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .merc-skill-box {
+      margin-top: 3px; padding: 6px 8px;
+      background: rgba(16, 13, 10, 0.72); border: 1px solid rgba(196, 162, 102, 0.34); border-radius: 2px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .merc-skill-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; }
+    .merc-skill-tag { font-size: 10px; padding: 1px 5px; border-radius: 2px; background: rgba(186, 146, 74, 0.2); border: 1px solid rgba(212, 174, 102, 0.45); color: var(--gold-hi); }
+    .merc-skill-desc { font-size: 10.5px; color: var(--ivory-dim); line-height: 1.45; }
+    .merc-skill-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .camp-skill-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 12px; margin-bottom: 10px;
+      background: linear-gradient(90deg, rgba(32, 25, 18, 0.92), rgba(20, 17, 14, 0.88));
+      border: 1px solid var(--bronze); border-radius: 3px;
+    }
+    .camp-skill-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .skill-equip-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      background: rgba(14, 12, 10, 0.86); border: 1px solid rgba(210, 176, 108, 0.55); border-radius: 2px;
+      font-size: 11.5px; font-weight: 800; color: var(--ivory);
+    }
+    .skill-equip-chip b { color: var(--gold-hi); font-family: var(--font-serif); }
+
+    /* 武学双技能格 ([Q] 主技 + [R] 好汉绝学) — 融入底部墨金栏 & 营地演武条 */
+    .dx-skill-group { display: flex; align-items: center; gap: 6px; }
+    .dx-skill-slot {
+      position: relative; width: 48px; height: 48px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      background: radial-gradient(circle at 50% 35%, rgba(44, 34, 24, 0.95), rgba(16, 13, 10, 0.96));
+      border: 1.5px solid #c6a058; border-radius: 3px;
+      box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 3px 10px rgba(0, 0, 0, 0.55);
+      color: var(--ivory); overflow: hidden; transition: transform 0.1s, border-color 0.12s;
+      user-select: none;
+    }
+    .dx-skill-slot:hover:not(.locked) { transform: translateY(-2px); border-color: #ffe399; }
+    .dx-skill-slot.locked { opacity: 0.48; border-color: rgba(140, 122, 92, 0.4); cursor: default; }
+    .dx-skill-slot.cooling { filter: saturate(0.45); }
+    .dx-skill-key {
+      position: absolute; top: 2px; left: 4px;
+      font-size: 10px; font-weight: 900; color: var(--gold-hi); text-shadow: 0 1px 2px #000;
+    }
+    .dx-skill-kanji {
+      font-family: var(--font-serif); font-size: 18px; font-weight: 900; line-height: 1;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+    .dx-skill-nm {
+      font-size: 9px; font-weight: 800; color: #e2d4b8; max-width: 44px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dx-skill-cd {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(10, 8, 6, 0.76); font-size: 13px; font-weight: 900; color: #ffd980;
+      font-variant-numeric: tabular-nums;
+    }
+    .dx-skill-slot.cooling .dx-skill-cd { display: flex; }
+
+    /* Cinematic Letterbox Bars for Hero-Tier Martial Ultimates (frames 3D world cleanly behind HUD!) */
+    .skill-cinema-bar {
+      position: fixed; left: 0; right: 0; height: 34px; z-index: 6;
+      background: linear-gradient(180deg, rgba(6, 5, 5, 0.94), rgba(6, 5, 5, 0.65));
+      pointer-events: none; transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      opacity: 0;
+    }
+    .skill-cinema-bar.top { top: 0; transform: translateY(-100%); }
+    .skill-cinema-bar.bot { bottom: 0; transform: translateY(100%); background: linear-gradient(0deg, rgba(6, 5, 5, 0.94), rgba(6, 5, 5, 0.65)); }
+    .skill-cinema-bar.show { opacity: 1; transform: translateY(0); }
+
+    /* Beat 3 Hold: 竖排宗师水墨书法定格 (参考《黯然悲风掌》竖排书艺, 零遮挡) */
+    .skill-callig-overlay {
+      position: fixed; right: 15.5%; top: 20%; z-index: 26;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none; opacity: 0;
+      transform: translateY(18px) scale(1.18);
+      transition: opacity 0.16s ease-out, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .skill-callig-overlay.show {
+      opacity: 1; transform: translateY(0) scale(1);
+    }
+    .skill-callig-text {
+      writing-mode: vertical-rl; text-orientation: upright;
+      font-family: "KaiTi", "STKaiti", "Noto Serif SC", "SimSun", serif;
+      font-size: 50px; font-weight: 900; letter-spacing: 8px; line-height: 1.05;
+      color: #f8f1e4;
+      text-shadow: 0 0 3px #0b0908, 0 4px 16px rgba(0, 0, 0, 0.95), 0 0 30px rgba(226, 186, 114, 0.48);
+    }
+    .skill-callig-overlay.ink-mode .skill-callig-text {
+      color: #0e0c0d;
+      text-shadow: 0 0 2px #f6f3ec, 0 0 10px rgba(248, 245, 236, 0.95), 0 0 24px rgba(248, 245, 236, 0.85);
+    }
+    .skill-callig-seal {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      background: rgba(182, 34, 24, 0.94); border: 1.5px solid #f4dfd0; border-radius: 2px;
+      font-family: var(--font-serif); font-size: 15px; font-weight: 900; color: #fff4e2;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+    }
+    .skill-callig-sub {
+      padding: 2px 8px; background: rgba(14, 12, 10, 0.72); border: 1px solid rgba(206, 174, 114, 0.45);
+      border-radius: 2px; font-size: 11px; font-weight: 800; color: #ebd7ae; letter-spacing: 1.5px;
+    }
+    .skill-callig-overlay.ink-mode .skill-callig-sub {
+      background: rgba(246, 242, 232, 0.9); border-color: #201c1a; color: #161414;
+    }
+    .bld-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+
+    .camp-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px 14px; border-top: 1px solid var(--bronze-dim); }
+
+    /* OTHER MODALS (Vault, Shop, Map, Save, Pause, Guide, F9 Dev) */
+    .modal-hdr { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px 10px; border-bottom: 1px solid var(--bronze-dim); }
+    .modal-title { font-size: 19px; font-weight: 900; color: var(--gold-hi); letter-spacing: 1.5px; }
+    .vault-panel { width: 468px; padding-bottom: 16px; }
+    .vault-body { padding: 14px 18px 0; }
+    .vault-hint-box { padding: 9px 12px; margin-bottom: 12px; font-size: 12.5px; font-weight: 700; line-height: 1.55; border-radius: 2px; }
+    .wheel-row { display: flex; justify-content: center; gap: 12px; margin: 12px 0; }
+    .wheel-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .wheel-btn { width: 46px; height: 22px; background: #2b241d; border: 1px solid var(--bronze); color: var(--gold-hi); font-weight: 800; cursor: pointer; }
+    .wheel-digit { width: 48px; height: 54px; background: #120f0c; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: var(--gold-hi); }
+
+    .shop-panel { width: 740px; max-width: 94vw; }
+    .shop-body { padding: 14px 18px 16px; }
+    .shop-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px; }
+    .shop-box { background: rgba(14, 12, 10, 0.65); border: 1px solid var(--bronze-dim); padding: 8px; max-height: 256px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .shop-item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; background: rgba(26, 22, 18, 0.85); border: 1px solid var(--bronze-dim); }
+    .shop-item-row img { width: 26px; height: 26px; }
+
+    .map-panel { padding-bottom: 12px; }
+    .map-body { padding: 12px 16px 0; }
+    #fullmap-canvas { display: block; border: 1.5px solid var(--bronze); cursor: crosshair; }
+    .map-legend { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--ivory-dim); }
+
+    .save-panel { width: 780px; max-width: 94vw; }
+    .save-slot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 18px 18px; }
+    .save-card { position: relative; padding: 13px; min-height: 218px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; background: rgba(18, 15, 13, 0.78); border: 1px solid var(--bronze-dim); transition: border-color 0.12s, background 0.12s; }
+    .save-card:hover { border-color: var(--gold); background: rgba(34, 28, 22, 0.9); }
+    .save-card.active-slot { background: var(--slate-active); border-color: #8cc4db; }
+    .save-card.empty-slot { align-items: center; justify-content: center; text-align: center; opacity: 0.78; }
+    .save-card-hdr { display: flex; justify-content: space-between; align-items: center; }
+    .save-slot-nm { font-size: 15px; font-weight: 800; color: var(--gold-hi); }
+    .save-kebab-btn { width: 24px; height: 22px; background: rgba(24, 20, 16, 0.9); border: 1px solid var(--bronze-dim); color: var(--ivory); cursor: pointer; }
+    .save-kebab-menu { position: absolute; top: 36px; right: 10px; z-index: 8; width: 130px; display: none; flex-direction: column; background: #1a1612; border: 1px solid var(--bronze); }
+    .save-kebab-menu.open { display: flex; }
+    .save-kebab-menu button { text-align: left; background: transparent; border: none; border-bottom: 1px solid var(--bronze-dim); padding: 7px 10px; color: var(--ivory); font-size: 12px; cursor: pointer; }
+    .save-kebab-menu button:hover { background: rgba(191, 162, 106, 0.18); color: var(--gold-hi); }
+    .save-kebab-menu button.danger { color: #ff8e80; }
+    .save-meta-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; font-size: 12px; color: var(--ivory-dim); }
+    .save-meta-list b { color: var(--ivory); }
+    .save-time { font-size: 11px; color: var(--ivory-muted); margin-top: auto; padding-top: 6px; border-top: 1px solid var(--bronze-dim); }
+    .save-cta-hint { font-size: 12px; font-weight: 800; color: var(--gold-hi); }
+
+    .pause-panel { width: 310px; }
+    .pause-list { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+    .pause-item { width: 100%; text-align: left; cursor: pointer; padding: 9px 14px; background: rgba(18, 15, 13, 0.72); border: 1px solid var(--bronze-dim); color: var(--ivory); font-size: 13.5px; font-weight: 700; transition: all 0.1s; }
+    .pause-item:hover, .pause-item.focused { background: linear-gradient(90deg, var(--parch-top), var(--parch-bot)); border-color: #d4b982; color: var(--parch-ink); font-weight: 900; }
+    .pause-item.danger { color: #ff9488; }
+    .pause-sep { height: 1px; background: var(--bronze-dim); margin: 3px 0; }
+
+    .guide-panel { width: 690px; max-width: 94vw; }
+    .guide-body { padding: 14px 18px 18px; }
+    .guide-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .guide-step-card { padding: 10px 12px; background: rgba(16, 14, 12, 0.65); border: 1px solid var(--bronze-dim); border-left: 3px solid var(--gold); }
+    .guide-step-num { font-size: 13px; font-weight: 800; color: var(--gold-hi); margin-bottom: 4px; }
+    .guide-step-txt { font-size: 12px; color: var(--ivory-dim); line-height: 1.6; }
+    .key-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: rgba(16, 14, 12, 0.65); border: 1px solid var(--bronze-dim); font-size: 12px; }
+
+    /* TOOLTIP, VIGNETTE, CHANNEL BAR & SUBTLE INK AUTOSAVE */
+    .ds-tooltip { position: fixed; z-index: 65; pointer-events: none; width: 276px; padding: 10px 12px; display: none; background: rgba(18, 15, 12, 0.97); border: 1px solid var(--gold); border-radius: 2px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.88); color: var(--ivory); }
+    .ds-tooltip.is-tool { border-color: #66d4b6; box-shadow: 0 0 0 1px rgba(102, 212, 182, 0.26), 0 10px 28px rgba(0, 0, 0, 0.88); }
+    .ds-tooltip.show { display: block; }
+    .ds-tooltip .tt-name { font-size: 15px; }
+    .tt-hint { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--bronze-dim); font-size: 11px; color: #ccb892; line-height: 1.45; }
+
+    /* =====================================================================
+       语义文案高亮体系 (深墨面板 .hl-*  /  暖宣纸对话与卷轴 .hl-p-*)
+       克制宋冬武侠层级：青玉工具 · 御金数值 · 翡翠功效 · 朱砂风险 · 天青地标
+       ===================================================================== */
+    .hl-tool {
+      color: #84f2d2; font-weight: 800;
+      padding: 0 3px; border-radius: 2px;
+      background: rgba(54, 156, 128, 0.20);
+      border-bottom: 1px solid rgba(132, 242, 210, 0.45);
+    }
+    .hl-num { color: #fad678; font-weight: 800; }
+    .hl-effect { color: #92eb9c; font-weight: 800; }
+    .hl-danger { color: #ff8272; font-weight: 800; }
+    .hl-place { color: #8ad2fa; font-weight: 800; }
+    .hl-key {
+      display: inline-block; padding: 0 4px; margin: 0 1px;
+      font-family: var(--font-ui); font-size: 0.92em; font-weight: 800; line-height: 1.35;
+      color: #fff2cc; background: rgba(66, 54, 38, 0.88);
+      border: 1px solid rgba(214, 176, 108, 0.65); border-radius: 2px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+    }
+
+    /* 暖宣纸底高对比语义色 (开场宣纸对话 / 奇遇宣纸卷轴 / Toast 卷轴 / 金库提示) */
+    .hl-p-tool {
+      color: #0b5d4a; font-weight: 900;
+      padding: 0 3px; border-radius: 2px;
+      background: rgba(16, 118, 92, 0.14);
+      border-bottom: 1.5px solid rgba(11, 93, 74, 0.45);
+    }
+    .hl-p-num { color: #9c5206; font-weight: 900; }
+    .hl-p-effect { color: #196b34; font-weight: 900; }
+    .hl-p-danger { color: #b01e16; font-weight: 900; }
+    .hl-p-place { color: #174c7c; font-weight: 900; }
+    .hl-p-key {
+      display: inline-block; padding: 0 4px; margin: 0 1px;
+      font-size: 0.9em; font-weight: 900; line-height: 1.3;
+      color: #f8eed8; background: #3b2d1f;
+      border: 1px solid #1e150c; border-radius: 2px;
+    }
+
+    /* 工具与物资重点效用芯片 (.dx-hl-pills) */
+    .dx-hl-pills { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 5px; }
+    .dx-hl-pill {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 2px;
+      font-size: 10.5px; font-weight: 800; line-height: 1.35; letter-spacing: 0.2px;
+    }
+    .dx-hl-pill.pill-tool { background: rgba(34, 118, 96, 0.34); border: 1px solid rgba(114, 232, 198, 0.65); color: #92f5d8; }
+    .dx-hl-pill.pill-med { background: rgba(42, 116, 62, 0.34); border: 1px solid rgba(124, 224, 146, 0.6); color: #9ef0ad; }
+    .dx-hl-pill.pill-gold { background: rgba(142, 98, 26, 0.34); border: 1px solid rgba(238, 194, 96, 0.62); color: #fce08c; }
+    .dx-hl-pill.pill-num { background: rgba(74, 62, 46, 0.45); border: 1px solid rgba(196, 168, 116, 0.48); color: #f0dfb8; }
+    .dx-hl-pill.pill-danger { background: rgba(142, 32, 24, 0.40); border: 1px solid rgba(242, 112, 98, 0.65); color: #ff9c90; }
+    .dx-hl-pill.pill-place { background: rgba(34, 82, 122, 0.34); border: 1px solid rgba(126, 196, 240, 0.58); color: #9ad8fc; }
+    .dx-hl-pill.pill-mat { background: rgba(82, 72, 54, 0.38); border: 1px solid rgba(182, 158, 114, 0.55); color: #e8d5ae; }
+    .dx-hl-pill.pill-gear { background: rgba(62, 54, 72, 0.38); border: 1px solid rgba(176, 154, 206, 0.52); color: #decafa; }
+    .dx-hl-pill.pill-food { background: rgba(126, 78, 30, 0.36); border: 1px solid rgba(236, 178, 96, 0.58); color: #fad492; }
+    .dx-hl-pill.pill-drink { background: rgba(132, 48, 28, 0.38); border: 1px solid rgba(242, 146, 98, 0.60); color: #ffb996; }
+
+    /* 江湖手札 · 工具速览卡 */
+    .guide-tool-card {
+      padding: 9px 11px; background: rgba(18, 15, 12, 0.72);
+      border: 1px solid var(--bronze-dim); border-left: 3px solid #66d4b6; border-radius: 2px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .guide-tool-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .guide-tool-nm { font-size: 13px; font-weight: 900; color: #8bf2d4; }
+    .guide-tool-txt { font-size: 11.5px; color: var(--ivory-dim); line-height: 1.55; }
+    #cursor-ghost { position: fixed; z-index: 95; pointer-events: none; display: none; transform: translate(-50%, -50%); }
+    #cursor-ghost img { width: 36px; height: 36px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.8)); }
+
+    .danger-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.25s ease; }
+    .danger-vignette.blood { background: radial-gradient(circle at center, rgba(120, 12, 12, 0) 46%, rgba(145, 16, 14, 0.36) 78%, rgba(175, 18, 14, 0.74) 100%); animation: bloodPulse 1.0s ease-in-out infinite; }
+    .danger-vignette.frost { background: radial-gradient(circle at center, rgba(64, 138, 178, 0) 50%, rgba(72, 148, 186, 0.32) 82%, rgba(92, 175, 214, 0.62) 100%); animation: bloodPulse 1.7s ease-in-out infinite; }
+    @keyframes bloodPulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+
+    .channel-bar {
+      position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 25;
+      display: none; flex-direction: column; align-items: center; gap: 5px;
+      padding: 7px 18px; min-width: 248px;
+      background: rgba(20, 17, 14, 0.92); border: 1px solid var(--gold);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8); pointer-events: none;
+    }
+    .channel-bar.show { display: flex; }
+    .channel-title { font-size: 12px; font-weight: 800; color: var(--gold-hi); }
+    .channel-track { width: 100%; height: 6px; background: #0e0b09; border: 1px solid var(--bronze-dim); }
+    .channel-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b83228, #f0be58); transition: width 0.05s linear; }
+
+    .autosave-pill {
+      position: fixed; right: 66px; top: 14px; z-index: 90;
+      display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; pointer-events: none;
+      background: rgba(20, 17, 14, 0.88); border: 1px solid var(--bronze-dim); border-radius: 2px;
+      font-size: 11px; font-weight: 700; color: var(--gold-hi);
+      opacity: 0; transform: translateY(-4px); transition: opacity 0.2s, transform 0.2s;
+    }
+    .autosave-pill::before {
+      content: "印"; display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; background: var(--crimson); border-radius: 2px;
+      color: #fff2d6; font-family: var(--font-serif); font-size: 11px; font-weight: 900;
+    }
+    .autosave-pill.show { opacity: 1; transform: translateY(0); }
+
+    /* LOADING & LIVE-3D TITLE SCREEN (《大侠立志传》水墨卷轴风!) */
+    .loading-screen {
+      position: fixed; inset: 0; z-index: 120;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 44%, #221d18 0%, #0d0b09 75%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .loading-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loading-stage { display: flex; flex-direction: column; align-items: center; gap: 15px; width: 540px; max-width: 92vw; text-align: center; }
+    .loading-seal { width: 52px; height: 52px; animation: sealSpin 12s linear infinite; }
+    @keyframes sealSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .loading-title { font-family: var(--font-serif); font-size: 34px; font-weight: 900; letter-spacing: 5px; white-space: nowrap; color: var(--gold-hi); text-shadow: 0 4px 14px #000; }
+    .loading-sub { font-size: 12.5px; color: var(--ivory-dim); letter-spacing: 1.5px; }
+    .loading-bar-wrap { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .loading-track { width: 100%; height: 6px; background: #14110e; border: 1px solid var(--bronze); border-radius: 3px; overflow: hidden; }
+    .loading-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b5362c, #f0c25c); transition: width 0.2s; }
+    .loading-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ivory-muted); }
+    .loading-tip { font-size: 12px; color: var(--ivory-dim); line-height: 1.6; border-top: 1px solid var(--bronze-dim); padding-top: 10px; }
+
+    .title-screen {
+      position: fixed; inset: 0; z-index: 80;
+      display: none; align-items: center; justify-content: flex-start;
+      padding-left: clamp(42px, 8vw, 118px);
+      background: linear-gradient(90deg, rgba(14, 12, 10, 0.90) 0%, rgba(16, 14, 12, 0.65) 38%, rgba(14, 12, 10, 0) 72%);
+    }
+    .title-screen.open { display: flex; }
+    .title-left { width: 392px; max-width: 90vw; display: flex; flex-direction: column; gap: 22px; }
+    .title-kicker { font-size: 12.5px; letter-spacing: 4px; color: var(--gold); }
+    .title-seal-row { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+    .title-main { font-family: var(--font-serif); font-size: 68px; font-weight: 900; letter-spacing: 14px; line-height: 1.05; color: #f6eedc; text-shadow: 0 5px 18px rgba(0, 0, 0, 0.85); }
+    .song-seal {
+      width: 42px; height: 42px; flex-shrink: 0; border-radius: 3px;
+      display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
+      background: var(--crimson); border: 1.5px solid #f0c988;
+      font-family: var(--font-serif); font-size: 14px; font-weight: 900; color: #fff2d6; line-height: 1; padding: 2px;
+    }
+    .title-menu { display: flex; flex-direction: column; gap: 8px; }
+    .title-menu-btn {
+      width: 100%; text-align: left; cursor: pointer; padding: 11px 18px; border-radius: 2px;
+      background: rgba(20, 17, 14, 0.78); border: 1px solid var(--bronze-dim);
+      color: var(--ivory-dim); font-family: var(--font-ui);
+      display: flex; flex-direction: column; gap: 3px; transition: all 0.12s;
+    }
+    .title-menu-btn:hover, .title-menu-btn.focused {
+      background: linear-gradient(90deg, var(--parch-top) 0%, var(--parch-bot) 100%);
+      border-color: #d4b982; color: var(--parch-ink); transform: translateX(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+    .tmb-lbl { font-size: 17px; font-weight: 900; letter-spacing: 2px; display: flex; align-items: center; gap: 10px; }
+    .tmb-tag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 2px; background: var(--crimson); color: #fff2d6; }
+    .tmb-sub { font-size: 11.5px; opacity: 0.78; }
+    .title-foot { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bronze-dim); font-size: 12px; color: var(--ivory-dim); }
+    .title-vision-sub {
+      margin-top: 8px;
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      letter-spacing: 2.5px;
+      color: #e6cfa0;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+
+    /* =====================================================================
+       《聚义》两段式浪漫主义开场：
+       1. 黑边褐墨画卷独白 (#intro-cutscene)
+       2. 3D 梁山雪夜实景宣纸对话 & 居中尖头宣纸抉择 (#camp-dialogue-overlay)
+       ===================================================================== */
+    .intro-cutscene {
+      position: fixed; inset: 0; z-index: 108;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      background: transparent; cursor: pointer; user-select: none; overflow: hidden;
+    }
+    .intro-cutscene.solid-bg { background: #060504; }
+    .intro-cutscene.open { display: flex; }
+    .cut-canvas-wrap {
+      position: relative; width: min(1040px, 88vw); aspect-ratio: 16 / 8.4;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 120vmax #060504;
+    }
+    #cutscene-canvas {
+      width: 100%; height: 100%; display: block;
+    }
+    .cut-caption-bar {
+      position: relative; z-index: 4;
+      width: min(940px, 86vw); min-height: 62px;
+      margin-top: 16px; text-align: center;
+      font-family: var(--font-ui); font-size: 18px; font-weight: 500;
+      letter-spacing: 1.8px; line-height: 1.65; color: #f4efe4;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .cut-hint-row {
+      position: absolute; bottom: 22px; right: 32px; z-index: 4;
+      display: flex; align-items: center; gap: 16px;
+      font-size: 12px; color: rgba(226, 214, 190, 0.65); letter-spacing: 1px;
+    }
+    .cut-dots { display: flex; gap: 7px; }
+    .cut-dot { width: 18px; height: 3px; background: rgba(226, 214, 190, 0.25); }
+    .cut-dot.active { background: #e8b858; width: 32px; }
+    .intro-skip-btn {
+      position: absolute; top: 20px; right: 26px; z-index: 5;
+      padding: 6px 14px; border-radius: 2px;
+      background: rgba(24, 20, 17, 0.82); border: 1px solid rgba(180, 152, 102, 0.45);
+      color: var(--ivory-dim); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .intro-skip-btn:hover { color: var(--gold-hi); border-color: var(--gold); }
+
+    /* 统一所有像素立绘采用最近邻清晰像素渲染，与 3D 像素世界浑然一体 */
+    .dx-dlg-portrait img, .enc-portrait-pop img, .dx-ally-ava img,
+    .dx-partner-box img, .dx-port-sq img, .merc-port-frame img,
+    #paperdoll-canvas {
+      image-rendering: pixelated;
+    }
+
+    /* Phase 2: 3D 实景宣纸对话 & 居中尖头宣纸选项条（带优雅进场与选项错峰动效） */
+    .camp-dialogue-overlay {
+      position: fixed; inset: 0; z-index: 102;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      padding-bottom: 32px;
+      background: linear-gradient(180deg, rgba(10, 8, 6, 0.12) 0%, rgba(10, 8, 6, 0.48) 100%);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+    .camp-dialogue-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .dx-choice-stack {
+      display: flex; flex-direction: column; gap: 11px;
+      width: min(760px, 88vw); margin-bottom: 28px;
+    }
+    .dx-choice-bar {
+      position: relative; width: 100%; padding: 12px 34px; cursor: pointer;
+      text-align: center;
+      background: linear-gradient(180deg, #f2ead4 0%, #e6dac0 100%);
+      color: #211810; border: 1.5px solid #6b583e;
+      clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
+      font-family: var(--font-ui); font-size: 14.5px; font-weight: 700;
+      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s, color 0.14s;
+      animation: choiceRise 0.26s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 65ms + 50ms) both;
+    }
+    .dx-choice-bar::before, .dx-choice-bar::after {
+      content: '✦'; position: absolute; top: 50%; transform: translateY(-50%);
+      font-size: 10px; color: #9a8056;
+    }
+    .dx-choice-bar::before { left: 14px; }
+    .dx-choice-bar::after { right: 14px; }
+    .dx-choice-bar:hover {
+      background: linear-gradient(180deg, #fff8e6 0%, #f0e2be 100%);
+      transform: scale(1.018);
+      color: #8c2218;
+    }
+    .dx-choice-bar:active { transform: scale(0.992); }
+    .dx-dlg-wrap {
+      position: relative; width: min(900px, 92vw);
+      display: flex; align-items: flex-end;
+    }
+    .dx-dlg-portrait {
+      width: 224px; height: 258px; flex-shrink: 0;
+      margin-right: -34px; margin-bottom: -14px; z-index: 4;
+    }
+    .dx-dlg-box {
+      position: relative; flex: 1; min-height: 138px;
+      padding: 26px 28px 22px 46px; cursor: pointer;
+      background: linear-gradient(180deg, #ede4cc 0%, #e1d5b8 100%);
+      border: 2px solid #5c4a34;
+      box-shadow: inset 0 0 0 2px rgba(108, 86, 56, 0.28), 0 10px 30px rgba(0, 0, 0, 0.72);
+      transform: translateY(24px) scale(0.985); opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+    .camp-dialogue-overlay.open .dx-dlg-box {
+      transform: translateY(0) scale(1); opacity: 1;
+    }
+    .dx-dlg-nameplate {
+      position: absolute; top: -18px; left: 26px;
+      padding: 4px 26px;
+      background: #7b6954; border: 1.5px solid #483b2c;
+      clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+      font-family: var(--font-serif); font-size: 14.5px; font-weight: 900;
+      color: #fff8ea; letter-spacing: 1.5px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dx-dlg-text {
+      font-family: var(--font-ui); font-size: 15.5px; font-weight: 600;
+      line-height: 1.8; color: #221a12;
+    }
+    .dx-dlg-next {
+      position: absolute; bottom: 10px; right: 18px;
+      font-size: 12px; font-weight: 800; color: #7a5c38;
+      animation: dlgBob 1s ease-in-out infinite;
+    }
+    @keyframes dlgBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+    /* Quiet 1-line Heroic Vision Anchor on Stronghold Homestead (Top-Left open space, zero overlap!) */
+    .dx-vision-ribbon {
+      position: absolute; top: 14px; left: 18px; max-width: 330px; overflow: hidden; text-overflow: ellipsis;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px; border-radius: 3px;
+      background: rgba(20, 17, 14, 0.84);
+      border: 1px solid rgba(208, 174, 108, 0.45);
+      font-size: 12px; font-weight: 700; color: #efe0be;
+      white-space: nowrap; pointer-events: auto; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+      transition: border-color 0.15s;
+    }
+    .dx-vision-ribbon:hover { border-color: #f0c975; }
+    .dx-vision-tag {
+      padding: 1px 6px; border-radius: 2px;
+      background: var(--crimson); color: #fff2d6;
+      font-family: var(--font-serif); font-size: 11px; font-weight: 900;
+    }
+    .dx-vision-ribbon.fulfilled .dx-vision-tag { background: #2d7a46; }
+
+    /* F9 R&D CONSOLE */
+    .dev-console {
+      position: fixed; right: 16px; top: 16px; bottom: 72px; width: 392px; z-index: 55;
+      display: none; flex-direction: column; pointer-events: auto; font-size: 12px;
+    }
+    .dev-console.open { display: flex; }
+    .dev-tabs { display: flex; gap: 5px; padding: 8px 12px 4px; }
+    .dev-tabs button { flex: 1; padding: 5px 6px; font-size: 11.5px; }
+    .dev-tabs button.active { background: linear-gradient(180deg, var(--parch-top), var(--parch-bot)); color: var(--parch-ink); border-color: #d4b982; }
+    .dev-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
+    .dev-sec { background: rgba(14, 12, 10, 0.65); border: 1px solid var(--bronze-dim); padding: 8px 10px; }
+    .dev-sec-t { font-size: 12px; font-weight: 800; color: var(--gold-hi); margin-bottom: 6px; }
+    .dev-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; color: var(--ivory-dim); }
+    .dev-grid-2 b { color: var(--ivory); }
+    .dev-row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px solid rgba(156, 131, 84, 0.16); color: var(--ivory); }
+    .dev-muted { color: var(--ivory-muted); font-size: 11px; }
+    .dev-select { width: 100%; background: #14110e; color: var(--ivory); border: 1px solid var(--bronze); padding: 5px 7px; font-family: var(--font-ui); font-size: 12px; }
+    .dev-loot-row { display: flex; align-items: center; gap: 7px; }
+    .dev-loot-row img { width: 20px; height: 20px; }
+    .dev-bar { height: 4px; background: #0e0b09; margin-top: 2px; }
+    .dev-bar > div { height: 100%; }
+    .dev-slider-row { display: grid; grid-template-columns: 112px 1fr 40px; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--ivory-dim); }
+    .dev-slider-row input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+    .dev-slider-row b { text-align: right; color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+    .dev-sb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .hidden-meta { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <div id="world-labels"></div>
+  <div id="camp-facility-pins"></div>
+  <div id="float-texts"></div>
+  <div id="danger-vignette" class="danger-vignette"></div>
+  <div id="channel-bar" class="channel-bar">
+    <div id="channel-title" class="channel-title">包扎止血中...</div>
+    <div class="channel-track"><div id="channel-fill" class="channel-fill"></div></div>
+  </div>
+  <div id="toast" class="toast"><div class="toast-scroll-inner" id="toast-txt"></div></div>
+  <div id="ds-tooltip" class="ds-tooltip"></div>
+  <div id="cursor-ghost"><img id="cursor-ghost-img" class="px-icon" alt="" /></div>
+
+  <!-- =====================================================================
+       CONCEPT 1: 《大侠立志传》通透墨韵局内 HUD
+       ===================================================================== -->
+  <div class="hud" id="hud">
+    <!-- Top-Left Sleek Translucent Status Ribbon -->
+    <div class="dx-top-strip" id="dx-top-strip">
+      <div class="ds-badge calm" id="badge-hp" title="气血（吃肉强体 · 伤药止血）">
+        <div class="dx-vital-ico" style="border-color:#c44238"><img id="ico-hp" class="px-icon" alt="" /></div>
+        <div class="dx-vital-body">
+          <div class="dx-vital-top"><span id="hp-status-word">生龙活虎</span><span><b id="num-hp" style="color:#ff9e90">100</b><span class="badge-arrow" id="arr-hp"></span></span></div>
+          <div class="dx-vital-bar"><div class="hp-ghost" id="hp-ghost" style="width:100%"></div><div class="badge-liquid liq-hp" id="liq-hp" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="ds-badge calm" id="badge-warmth" title="暖意（饮酒驱寒 · 烤火回温）">
+        <div class="dx-vital-ico" style="border-color:#b88635"><img id="ico-wm" class="px-icon" alt="" /></div>
+        <div class="dx-vital-body">
+          <div class="dx-vital-top"><span id="wm-status-word">暖意尚足</span><span><b id="num-warmth" style="color:#f2cf78">88</b><span class="badge-arrow" id="arr-warmth"></span></span></div>
+          <div class="dx-vital-bar"><div class="badge-liquid liq-wm" id="liq-warmth" style="width:88%"></div></div>
+        </div>
+      </div>
+
+      <div class="ds-badge" id="stam-track-wrap" title="体力">
+        <div class="dx-vital-body" style="min-width:64px">
+          <div class="dx-vital-top"><span id="stam-status-word" style="color:var(--ivory-dim)">步履轻健</span></div>
+          <div class="dx-vital-bar" style="width:68px"><div class="stam-fill" id="bar-stam" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="dx-coin-chip">
+        <img id="hud-ico-silver" class="px-icon" alt="" />
+        <span id="hud-loot-val">携宝 0 银</span>
+      </div>
+      <span class="dx-loc-chip" id="hud-poi">沧州雪原</span>
+    </div>
+
+    <!-- Top-Left Deployed Companions + Compact Status Seals -->
+    <div class="dx-tl-sub" id="dx-tl-sub">
+      <div class="guide-pill done" id="guide-tracker" style="display:none">
+        <div class="gp-title" id="gt-step-name"></div>
+        <div class="gp-sub" id="gt-step-hint"></div>
+      </div>
+      <div class="dx-ally-strip" id="ally-hud-strip"></div>
+      <div class="status-ribbons" id="status-tags"></div>
+    </div>
+
+    <!-- Top-Center Crisis Banners -->
+    <div class="top-center">
+      <div class="security-bar" id="security-bar"><span id="security-txt">店内护院正在拿人！</span></div>
+      <div class="wanted-bar" id="wanted-bar">
+        <span class="wanted-lbl">◈ 官府海捕</span>
+        <div class="wanted-stars" id="wanted-stars"></div>
+        <span class="wanted-sub" id="wanted-sub">警力合围中</span>
+      </div>
+      <div class="extract-banner" id="extract-banner">
+        <div class="extract-title" id="extract-title">岸火已燃 · 坚守撤离</div>
+        <div class="extract-track"><div class="extract-fill" id="extract-fill"></div></div>
+      </div>
+      <div class="raid-urgent-banner" id="raid-urgent-banner">
+        <span id="raid-urgent-lbl">暴雪即将封山 · 速赴撤离点</span>
+        <span class="raid-urgent-time" id="raid-urgent-time">00:45</span>
+      </div>
+    </div>
+
+    <!-- Top-Right: Circular 12-Shichen Blizzard Ring Fused with Live Rotating Minimap -->
+    <div class="tr-cluster" id="tr-cluster">
+      <button class="dx-orbit-btn" id="btn-toggle-help" style="top:54px;left:4px" title="江湖手札 (H)">录</button>
+      <span class="hidden-meta" id="hud-bag-badge">0</span>
+
+      <div class="dx-shichen-ring-wrap" id="minimap-box" title="点击展开沧州大舆图 (M)">
+        <div class="minimap-lens"><canvas id="minimap-canvas"></canvas></div>
+        <svg class="dx-shichen-svg" viewBox="0 0 144 144">
+          <circle cx="72" cy="72" r="70" fill="none" stroke="#1b1714" stroke-width="4" />
+          <circle cx="72" cy="72" r="61" fill="none" stroke="#e5d7b8" stroke-width="14" />
+          <circle cx="72" cy="72" r="68.5" fill="none" stroke="#b5975c" stroke-width="1.8" />
+          <circle cx="72" cy="72" r="54" fill="none" stroke="#6b5432" stroke-width="1.4" />
+          <!-- Blizzard Lockout Progress Arc -->
+          <circle id="blizzard-arc" cx="72" cy="72" r="68.5" fill="none" stroke="#c94032" stroke-width="3.2" stroke-dasharray="430" stroke-dashoffset="430" transform="rotate(-90 72 72)" />
+          <g fill="#2b2014" font-size="8.5" font-weight="800" text-anchor="middle" dominant-baseline="middle">
+            <text x="72" y="12">子</text><text x="102" y="20">丑</text><text x="124" y="42">寅</text>
+            <text x="132" y="72">卯</text><text x="124" y="102">辰</text><text x="102" y="124">巳</text>
+            <text x="72" y="132">午</text><text x="42" y="124">未</text><text x="20" y="102">申</text>
+            <text x="12" y="72">酉</text><text x="20" y="42">戌</text><text x="42" y="20">亥</text>
+          </g>
+          <g id="clock-hand" transform="rotate(0 72 72)"><circle cx="72" cy="4" r="3" fill="#e64838" stroke="#fff2cc" stroke-width="1" /></g>
+        </svg>
+      </div>
+
+      <div class="raid-lockout-pill" id="raid-lockout-row" title="封关倒计时 · 超时未撤将迷失雪原">
+        <span id="hud-lockout-lbl">暴雪封山</span>
+        <span id="hud-countdown" style="color:#f5c066;font-variant-numeric:tabular-nums">09:00</span>
+      </div>
+      <div class="convoy-pill" id="convoy-pill"><span>纲</span><span id="convoy-status-txt">生辰纲行进中</span></div>
+      <span class="hidden-meta" id="hud-phase">残阳</span>
+      <span class="hidden-meta" id="hud-clock">06:30</span>
+
+      <button class="dx-diamond-map" id="btn-open-map" title="舆图 (M)">
+        <div class="dx-diamond-inner"><span>舆图</span></div>
+      </button>
+    </div>
+
+    <!-- Bottom-Left Event Feed + Circular Menu -->
+    <div class="dx-bl-log" id="event-log"></div>
+    <button class="dx-menu-circle" id="btn-raid-menu" title="系统菜单 (Esc)"><i></i><i></i><i></i></button>
+
+    <!-- Bottom-Center: Winged Xuan-Paper Action Plaque + Sleek Translucent Extraction Belt -->
+    <div class="ds-inv-bar" id="ds-inv-bar">
+      <div class="dx-wing-bar">
+        <button class="dx-wing-btn dx-wing-left" id="btn-toggle-stealth" title="猫腰潜行 (C)">潜行 <span style="font-size:10.5px;opacity:0.7">C</span></button>
+        <div class="dx-center-emblem" id="btn-wing-bag" title="打开披挂行囊 (I)"><span>行囊<br/><b id="wing-bag-cnt">0/16</b></span></div>
+        <button class="dx-wing-btn dx-wing-right" id="btn-wing-gear" title="查看归舟披挂与战备">披挂 <span style="font-size:10.5px;opacity:0.7">G</span></button>
+      </div>
+
+      <div class="dx-belt-dock">
+        <div class="dx-skill-group" id="ds-skill-slots"></div>
+        <div class="bar-sep"></div>
+        <div class="bar-group" id="ds-belt-slots"></div>
+        <div class="bar-sep"></div>
+        <div class="bar-group" id="ds-secure-slot-wrap"></div>
+      </div>
+      <div class="hidden-meta" id="ds-equip-slots"></div>
+      <img class="hidden-meta" id="tab-ico-map" alt="" />
+      <img class="hidden-meta" id="tab-ico-bag" alt="" />
+      <img class="hidden-meta" id="tab-ico-stealth" alt="" />
+      <img class="hidden-meta" id="tab-ico-dev" alt="" />
+      <img class="hidden-meta" id="tab-ico-help" alt="" />
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CONCEPT 3: 3D 梁山聚义寨家园 (《大侠立志传》通透全景 + 底部阶梯墨带!)
+       ===================================================================== -->
+  <div class="camp-hud" id="camp-hud">
+    <div class="dx-home-top-plaque">
+      <span class="dx-home-name">梁山聚义寨</span>
+      <div class="dx-home-res">
+        <span><img id="chud-ico-silver" class="px-icon" alt="" />纹银 <b id="chud-silver">360</b></span>
+        <span><img id="chud-ico-timber" class="px-icon" alt="" />杉木 <b id="chud-timber">3</b></span>
+        <span><img id="chud-ico-iron" class="px-icon" alt="" />精铁 <b id="chud-iron">2</b></span>
+        <span><img id="chud-ico-herb" class="px-icon" alt="" />草药 <b id="chud-herb">2</b></span>
+        <span style="color:#8ff0b0;padding-left:6px;border-left:1px solid rgba(191,162,106,0.35)">流民 <b id="chud-refugees" style="color:#a4ffbf">3/6</b></span>
+      </div>
+    </div>
+
+    <div class="dx-vision-ribbon" id="camp-vision-pill" title="点击查看北宋山河大舆图与愿景">
+      <span class="dx-vision-tag" id="camp-vision-tag">大义</span>
+      <span id="camp-vision-txt">搜沧州官银建材，兴建「聚义忠义堂 Lv.1」</span>
+    </div>
+
+    <button class="brush-close-btn" id="btn-chud-menu" style="position:absolute;top:14px;right:18px;pointer-events:auto" title="系统菜单 (Esc)"></button>
+
+    <button class="dx-market-ghost-btn" id="btn-chud-blackmarket" title="前往主城东侧独立场景【梁山鬼市 · 暗坊】">赴黑市 ▸</button>
+    <button class="dx-depart-plaque" id="btn-chud-depart" title="打开北宋山河大舆图出征 (G)">踏雪出征 ▸</button>
+
+    <div class="dx-home-bottom">
+      <div class="dx-home-dock-left" id="camp-dock-bld"></div>
+      <div class="dx-home-dock-right">
+        <div class="dx-partner-strip">
+          <div class="dx-partner-lbl" id="chud-mercs-pill">梁山好汉（点击切换随行）</div>
+          <div class="dx-partner-row" id="camp-dock-mercs"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="dx-skill-group" id="camp-skill-slots" title="山寨演武试招 (Q / R)"></div>
+          <button class="ds-btn" id="btn-chud-manage">私库 [B]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE 3D BLACK MARKET HUD (梁山鬼市 · 暗坊) -->
+  <div class="bm-hud" id="bm-hud">
+    <button class="bm-back-btn" id="btn-bm-back" title="返回梁山聚义寨">◂ 返回梁山寨</button>
+    <div class="dx-home-top-plaque">
+      <span class="dx-home-name" style="color:#b8ffee">梁山鬼市</span>
+      <div class="dx-home-res">
+        <span><img id="bm-ico-silver" class="px-icon" alt="" />纹银 <b id="bm-silver">360</b></span>
+        <span style="padding-left:8px;border-left:1px solid rgba(191,162,106,0.35)">私库 <b id="bm-stash-cnt" style="color:#9ef5dc">0/25</b></span>
+        <span style="color:#d4c29a">销赃 <b id="bm-sell-mult" style="color:#f5d078">100%</b></span>
+      </div>
+    </div>
+    <button class="brush-close-btn" id="btn-bm-menu" style="position:absolute;top:14px;right:18px;pointer-events:auto" title="系统菜单 (Esc)"></button>
+    <button class="bm-stash-btn" id="btn-bm-stash" title="查看梁山私库 (B)">私库 [B]</button>
+  </div>
+
+  <!-- 3D BUILDING DETAIL DRAWER (Single-Purpose Building Upgrade / Merc / Forge Drawer) -->
+  <aside class="plot-drawer dx-book" id="plot-drawer">
+    <div class="pd-head">
+      <div>
+        <div class="pd-kicker" id="pd-kicker">梁山据点</div>
+        <div class="pd-title" id="pd-title">汤隆铁匠炉</div>
+        <span class="pd-lv-tag" id="pd-lv-tag">已落成 · 2级</span>
+      </div>
+      <button class="brush-close-btn" id="btn-close-pd" title="关闭 (Esc)"></button>
+    </div>
+    <div class="pd-body" id="pd-body"></div>
+    <div class="pd-foot">
+      <span id="pd-foot-tip"></span>
+    </div>
+  </aside>
+
+  <!-- REALTIME CHEST LOOTING TRAY -->
+  <div class="chest-win dx-book" id="loot-drawer">
+    <div class="chest-hdr">
+      <div><div class="chest-title" id="ld-title">木箱</div><div class="chest-sub">[F] 全收</div></div>
+      <button class="ghost-btn" id="btn-close-ld">合盖</button>
+    </div>
+    <div class="chest-grid" id="ld-grid"></div>
+    <div class="chest-foot">
+      <span class="chest-sub" id="ld-status">搜寻中</span>
+      <button class="ds-btn parch" id="btn-take-all" style="padding:5px 14px">全收 [F]</button>
+    </div>
+  </div>
+
+  <!-- SONG BRASS-WHEEL VAULT KEYPAD -->
+  <div class="modal-bg" id="vault-modal">
+    <div class="vault-panel dx-book">
+      <div class="modal-hdr">
+        <div class="modal-title" id="vault-title">重锁金库</div>
+        <button class="brush-close-btn" id="btn-close-vault" title="离开 (Esc)"></button>
+      </div>
+      <div class="vault-body">
+        <div class="vault-hint-box dx-parch" id="vault-hint"></div>
+        <div class="wheel-row" id="vault-wheels"></div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="ds-btn moss" id="btn-vault-try" style="flex:1">无声旋开机关</button>
+          <button class="ds-btn crimson" id="btn-vault-smash" style="flex:1">暴力砸锁 (+2★)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-WORLD SHOPKEEPER TRADE & ROBBERY MODAL -->
+  <div class="modal-bg" id="shop-modal">
+    <div class="shop-panel dx-book">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" id="shop-title">官道商铺</div>
+          <div class="chest-sub" id="shop-sub">和平销赃买卖</div>
+        </div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <span id="shop-silver-lbl" style="font-size:13.5px;font-weight:800;color:var(--gold-hi)">纹银 0</span>
+          <button class="brush-close-btn" id="btn-close-shop" title="离开 (Esc)"></button>
+        </div>
+      </div>
+      <div class="shop-body">
+        <div class="shop-cols">
+          <div>
+            <div class="sec-hdr"><span>出售随身物资</span><button class="ds-btn parch" id="btn-sell-treasures" style="padding:3px 10px;font-size:11px">一键卖奇珍</button></div>
+            <div class="shop-box" id="shop-sell-list"></div>
+          </div>
+          <div>
+            <div class="sec-hdr"><span>补给货架</span><span>现银交易</span></div>
+            <div class="shop-box" id="shop-buy-list"></div>
+          </div>
+        </div>
+        <div id="shop-rob-bar" style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--bronze-dim)">
+          <span style="font-size:12px;color:var(--ivory-dim)">强抢将惊动护院与官府</span>
+          <button class="ds-btn crimson" id="btn-rob-shop">强抢钱柜</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CONCEPT 2: 《大侠立志传》墨韵双栏披挂与行囊 ([I])
+       ===================================================================== -->
+  <div class="modal-bg" id="inv-modal">
+    <div class="inv-panel dx-book">
+      <div class="dx-top-tabs-bar" id="inv-top-tabs">
+        <div class="dx-tab-group">
+          <button class="tab-link" data-inv-tab="gear">披挂</button>
+          <button class="tab-link active" data-inv-tab="bag">行囊</button>
+        </div>
+        <button class="brush-close-btn" id="btn-close-inv" style="margin-bottom:4px" title="合囊 (I/Esc)"></button>
+      </div>
+
+      <div class="dx-book-body">
+        <!-- Left Roster Column (梁山同行) -->
+        <div class="dx-roster-col" id="inv-roster-col"></div>
+
+        <!-- Main Inner Panel -->
+        <div class="dx-inner-frame">
+          <!-- TAB: 行囊 (Unified Bag + Belt [1-4] + Secure Pouch + Quick Gear + Drag & Drop!) -->
+          <div id="inv-pane-bag" style="display:flex;flex-direction:column;flex:1;min-height:0">
+            <div class="dx-subcats">
+              <div class="dx-subcat-list" id="inv-cat-tabs">
+                <button class="dx-subcat active" data-inv-cat="all">全部</button>
+                <button class="dx-subcat" data-inv-cat="gear">兵刃甲胄</button>
+                <button class="dx-subcat" data-inv-cat="supply">酒肉伤药</button>
+                <button class="dx-subcat" data-inv-cat="treasure">奇珍重宝</button>
+                <button class="dx-subcat" data-inv-cat="material">建寨建材</button>
+                <button class="dx-subcat" data-inv-cat="tactical">江湖奇物</button>
+              </div>
+              <button class="ghost-btn" id="btn-inv-sort" style="font-size:11.5px">整理</button>
+            </div>
+
+            <div class="dx-inv-split">
+              <div class="dx-inv-left-col">
+                <div class="inv-grid-big" id="inv-bag-grid"></div>
+                <div class="dx-belt-panel">
+                  <div class="dx-belt-hdr">
+                    <span>腰带 [1-4]</span>
+                    <span style="color:#e89a8c">贴身暗袋</span>
+                  </div>
+                  <div class="dx-belt-unified-row">
+                    <div class="bar-group" id="inv-inline-belt" style="gap:8px"></div>
+                    <div class="dx-belt-vsep"></div>
+                    <div class="bar-group" id="inv-inline-secure" style="gap:8px"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dx-inv-right-col">
+                <div class="dx-quick-equip-row" id="inv-quick-equip"></div>
+                <div class="inspect-parch" id="inv-inspect">
+                  <div class="tt-desc">择物查验 · 拖拽互换</div>
+                </div>
+                <div class="dx-drop-trash" id="inv-drop-trash" data-slot-src="trash">拖至此处丢弃</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB: 披挂 (白衣游侠·归舟 像素立绘 + 当前披挂 + 1-4 腰带) -->
+          <div class="dx-gear-view" id="inv-pane-gear">
+            <div class="dx-doll-box">
+              <canvas id="paperdoll-canvas" width="260" height="346"></canvas>
+              <div style="font-size:12px;color:var(--gold-hi);font-weight:800" id="inv-cold-stat">御寒 0% · 减伤 0%</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div>
+                <div class="sec-hdr"><span>当前披挂</span><span id="inv-atk-lbl" style="color:var(--ivory-dim)">武力 1.0x</span></div>
+                <div style="display:flex;gap:10px" id="inv-equip-row"></div>
+              </div>
+              <div>
+                <div class="sec-hdr"><span>腰带 [1-4]</span></div>
+                <div style="display:flex;gap:8px" id="inv-belt-row"></div>
+              </div>
+              <div>
+                <div class="sec-hdr"><span>习得武学（点击配至 Q / R）</span></div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px" id="inv-skill-row"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean Bottom Status Strip -->
+          <div class="dx-inner-foot">
+            <span id="inv-bag-title">粗布大包袱 0/16</span>
+            <span style="font-size:11px;color:var(--ivory-muted)">拖拽互换 · 悬停按 1-4 绑腰带 · Shift+点击快转 · 右键使用/收回</span>
+            <span id="inv-bag-val" style="color:var(--gold-hi);font-weight:800">携宝 0 银</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL SONG PARCHMENT MAP -->
+  <div class="modal-bg" id="fullmap-modal">
+    <div class="map-panel dx-book">
+      <div class="modal-hdr">
+        <div class="modal-title" id="fullmap-title">沧州舆图</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="ghost-btn" id="btn-clear-wp">清标</button>
+          <button class="brush-close-btn" id="btn-close-map" title="收卷 (M/Esc)"></button>
+        </div>
+      </div>
+      <div class="map-body">
+        <canvas id="fullmap-canvas"></canvas>
+        <div class="map-legend">
+          <span>金门=前门 · 青门=后门 · 左键标点</span>
+          <span>「撤」为撤离点</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENCOUNTER DIALOGUE (《逸剑风云决》透明破框 + 底部菱形收口大立绘 + 暖宣纸卷轴!) -->
+  <div class="enc-dock" id="enc-dock">
+    <div class="enc-portrait-pop ws-portrait-frame is-legacy-px" id="enc-portrait-frame">
+      <div class="ws-portrait-clip"><img id="enc-portrait-img" alt="" /></div>
+      <svg class="ws-diamond-cradle" viewBox="0 0 200 230" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="wsGoldV1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#c8a866" stop-opacity="0.08" />
+            <stop offset="45%" stop-color="#e8c87e" stop-opacity="0.88" />
+            <stop offset="100%" stop-color="#f7e3a8" stop-opacity="0.98" />
+          </linearGradient>
+        </defs>
+        <polyline points="2,134 93,227 107,227 198,134" fill="none" stroke="url(#wsGoldV1)" stroke-width="2.4" stroke-linejoin="round" />
+        <polyline points="12,140 95,221 105,221 188,140" fill="none" stroke="#8a6c3e" stroke-opacity="0.52" stroke-width="1" />
+        <polygon points="100,221 106,227 100,233 94,227" fill="#f2d488" stroke="#483620" stroke-width="1.2" />
+      </svg>
+    </div>
+    <div class="enc-scroll-card">
+      <div class="enc-nameplate" id="enc-title">风雪偶遇</div>
+      <button class="brush-close-btn" id="btn-close-enc" style="position:absolute;top:8px;right:10px" title="告辞 (Esc)"></button>
+      <div class="enc-story" id="enc-story"></div>
+      <div class="enc-choices" id="enc-choices"></div>
+      <div class="enc-res" id="enc-result" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- F9 R&D LIVE BALANCE & TELEMETRY CONSOLE -->
+  <div class="dev-console dx-book" id="dev-console">
+    <div class="modal-hdr" style="padding:10px 14px 8px">
+      <div class="modal-title" style="font-size:16px">研发平衡台 (F9)</div>
+      <button class="brush-close-btn" id="btn-close-dev" title="收起"></button>
+    </div>
+    <div class="dev-tabs" id="dev-tabs">
+      <button class="ds-btn active" data-dev-tab="telemetry">监视</button>
+      <button class="ds-btn" data-dev-tab="loot">掉率</button>
+      <button class="ds-btn" data-dev-tab="tuning">滑块</button>
+      <button class="ds-btn" data-dev-tab="sandbox">沙盒</button>
+    </div>
+    <div class="dev-body" id="dev-body"></div>
+  </div>
+
+  <!-- SUBTLE CRIMSON WAX SEAL AUTOSAVE -->
+  <div class="autosave-pill" id="autosave-pill">已自动存档</div>
+
+  <!-- LOADING CURTAIN -->
+  <div class="loading-screen" id="loading-screen">
+    <div class="loading-stage">
+      <svg class="loading-seal" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="28" fill="none" stroke="#c9a35a" stroke-width="1.8" stroke-dasharray="5 3" />
+        <polygon points="32,6 37,27 58,32 37,37 32,58 27,37 6,32 27,27" fill="#dfb866" stroke="#14100c" stroke-width="1.6" />
+        <circle cx="32" cy="32" r="6" fill="#b5362c" stroke="#f5e6c4" stroke-width="1.4" />
+      </svg>
+      <div>
+        <div class="loading-title" id="loading-title">聚义</div>
+        <div class="loading-sub" id="loading-sub" style="margin-top:6px">沧州风雪</div>
+      </div>
+      <div class="loading-bar-wrap">
+        <div class="loading-track"><div class="loading-fill" id="loading-fill"></div></div>
+        <div class="loading-meta"><span id="loading-step">载入中</span><span id="loading-pct">0%</span></div>
+      </div>
+      <div class="loading-tip" id="loading-tip" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- LIVE-3D TITLE SCREEN -->
+  <div class="title-screen" id="title-screen">
+    <div class="title-left">
+      <div>
+        <div class="title-seal-row">
+          <div class="title-main">聚义</div>
+          <div class="song-seal"><span>梁</span><span>山</span><span>泊</span><span>印</span></div>
+        </div>
+        <div class="title-vision-sub">风雪一灯 · 筑寨聚义 · 护此间苍生</div>
+      </div>
+
+      <div class="title-menu" id="title-menu">
+        <button class="title-menu-btn focused" id="btn-title-continue" style="display:none">
+          <span class="tmb-lbl"><span>继续江湖</span><span class="tmb-tag">ENTER</span></span>
+          <span class="tmb-sub" id="title-continue-sub">存档一</span>
+        </button>
+        <button class="title-menu-btn" id="btn-title-new">
+          <span class="tmb-lbl"><span>全新入伙</span></span>
+        </button>
+        <button class="title-menu-btn" id="btn-title-saves">
+          <span class="tmb-lbl"><span>聚义存档</span></span>
+        </button>
+        <button class="title-menu-btn" id="btn-title-guide">
+          <span class="tmb-lbl"><span>江湖手札</span></span>
+        </button>
+      </div>
+
+      <div class="title-foot">
+        <button class="ghost-btn" id="btn-title-intro">前尘序幕</button>
+        <span>·</span>
+        <button class="ghost-btn" id="btn-title-mute">音效：开</button>
+        <span>·</span>
+        <button class="ghost-btn" id="btn-title-dev">平衡 [F9]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 1: 《大侠立志传》黑边复古褐墨手绘画卷独白 -->
+  <div class="intro-cutscene" id="intro-cutscene">
+    <button class="intro-skip-btn" id="btn-cut-skip">跳过独白 (Esc)</button>
+    <div class="cut-canvas-wrap">
+      <canvas id="cutscene-canvas" width="960" height="504"></canvas>
+    </div>
+    <div class="cut-caption-bar" id="cut-caption"></div>
+    <div class="cut-hint-row">
+      <div class="cut-dots" id="cut-dots"></div>
+      <span>点击画面 / 空格 继续 ▸</span>
+    </div>
+  </div>
+
+  <!-- PHASE 2: 3D 梁山雪夜实景宣纸对话 & 居中尖头宣纸抉择 -->
+  <div class="camp-dialogue-overlay" id="camp-dialogue-overlay">
+    <div class="dx-choice-stack" id="camp-dlg-choices" style="display:none"></div>
+    <div class="dx-dlg-wrap">
+      <div class="dx-dlg-portrait ws-portrait-frame is-legacy-px" id="camp-dlg-portrait-frame">
+        <div class="ws-portrait-clip"><img id="camp-dlg-portrait" alt="" /></div>
+        <svg class="ws-diamond-cradle" viewBox="0 0 200 230" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="wsGoldV2" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#c8a866" stop-opacity="0.08" />
+              <stop offset="45%" stop-color="#e8c87e" stop-opacity="0.88" />
+              <stop offset="100%" stop-color="#f7e3a8" stop-opacity="0.98" />
+            </linearGradient>
+          </defs>
+          <polyline points="2,134 93,227 107,227 198,134" fill="none" stroke="url(#wsGoldV2)" stroke-width="2.4" stroke-linejoin="round" />
+          <polyline points="12,140 95,221 105,221 188,140" fill="none" stroke="#8a6c3e" stroke-opacity="0.52" stroke-width="1" />
+          <polygon points="100,221 106,227 100,233 94,227" fill="#f2d488" stroke="#483620" stroke-width="1.2" />
+        </svg>
+      </div>
+      <div class="dx-dlg-box" id="camp-dlg-box">
+        <div class="dx-dlg-nameplate" id="camp-dlg-speaker">旱地忽律 · 朱贵</div>
+        <div class="dx-dlg-text" id="camp-dlg-text"></div>
+        <div class="dx-dlg-next" id="camp-dlg-next">点击继续 ▾</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-SLOT SAVE MANAGER -->
+  <div class="modal-bg save-modal-bg" id="save-modal">
+    <div class="save-panel dx-book">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">聚义存档</div>
+          <div class="chest-sub" id="save-modal-sub">点击载入 · 右上「···」管理</div>
+        </div>
+        <button class="brush-close-btn" id="btn-close-saves" title="返回 (Esc)"></button>
+      </div>
+      <div class="save-slot-grid" id="save-slot-list"></div>
+      <input type="file" id="save-import-file" accept=".json,application/json" style="display:none" />
+    </div>
+  </div>
+
+  <!-- PAUSE / SYSTEM MENU -->
+  <div class="modal-bg pause-modal-bg" id="pause-modal">
+    <div class="pause-panel dx-book">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" style="font-size:18px">系统菜单</div>
+          <div class="chest-sub" id="pause-sub">存档一 · 梁山聚义寨</div>
+        </div>
+        <button class="brush-close-btn" id="btn-close-pause-x" title="继续"></button>
+      </div>
+      <div class="pause-list" id="pause-list">
+        <button class="pause-item focused" id="btn-pause-resume">继续江湖</button>
+        <button class="pause-item" id="btn-pause-saves">聚义存档名录</button>
+        <button class="pause-item" id="btn-pause-guide">江湖手札</button>
+        <button class="pause-item" id="btn-pause-intro">重温开场序幕</button>
+        <button class="pause-item" id="btn-pause-mute">全部声音：开启</button>
+        <button class="pause-item" id="btn-pause-bgm">江湖配乐：开启</button>
+        <button class="pause-item" id="btn-pause-dev">研发平衡台 (F9)</button>
+        <div class="pause-sep"></div>
+        <button class="pause-item danger" id="btn-pause-abort" style="display:none">放弃本局并退回山寨</button>
+        <button class="pause-item" id="btn-pause-title">返回标题界面</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-TAB HANDBOOK -->
+  <div class="modal-bg guide-modal-bg" id="guide-modal">
+    <div class="guide-panel dx-book">
+      <div class="dx-top-tabs-bar compact">
+        <div class="dx-tab-group" id="guide-tabs">
+          <button class="tab-link active" data-guide-tab="loop">核心循环</button>
+          <button class="tab-link" data-guide-tab="tools">江湖工具</button>
+          <button class="tab-link" data-guide-tab="keys">按键操作</button>
+          <button class="tab-link" data-guide-tab="heist">商铺劫案</button>
+        </div>
+        <button class="brush-close-btn" id="btn-close-guide" style="margin-bottom:4px" title="收卷 (Esc)"></button>
+      </div>
+      <div class="guide-body">
+        <div id="guide-tab-loop" class="guide-grid-2">
+          <div class="guide-step-card"><div class="guide-step-num">壹 · 全景 3D 梁山建寨</div><div class="guide-step-txt">点击各建筑上方朱红飞签（或走近按 <span class="hl-key">[E]</span>），在底部阶梯墨带一键升级，<span class="hl-effect">3D 建筑立刻拔地而起</span>；兴建 <span class="hl-place">聚义忠义堂</span> 即可招揽五虎并请教绝学。</div></div>
+          <div class="guide-step-card"><div class="guide-step-num">贰 · 踏雪出征搜打撤</div><div class="guide-step-txt">点右下 <span class="hl-num">踏雪出征 ▸</span>（或按 <span class="hl-key">[G]</span>）入荒，善用 <span class="hl-tool">蒙汗药酒</span>、<span class="hl-tool">轰天雷</span> 等工具智取，带回 <span class="hl-tool">杉木 / 精铁 / 草药</span> 与 <span class="hl-danger">大件重宝</span>。</div></div>
+          <div class="guide-step-card"><div class="guide-step-num">叁 · 撤离带回 / 破损修缮</div><div class="guide-step-txt">循罗盘红菱「撤」点火坚守（持 <span class="hl-tool">穿云响箭</span> <span class="hl-effect">坚守减半</span>）；<span class="hl-danger">战死</span>仅保 <span class="hl-tool">贴身暗袋</span> 重宝，主披挂 <span class="hl-danger">破损</span> 回寨修缮。</div></div>
+          <div class="guide-step-card"><div class="guide-step-num">肆 · 好汉绝学与平衡台</div><div class="guide-step-txt">按 <span class="hl-key">[Q]</span> / <span class="hl-key">[R]</span> 施放武学绝学（向好汉请教或携其撤离 <span class="hl-effect">免费顿悟</span>）；按 <span class="hl-key">[F9]</span> 可随时开启研发平衡与一键试招沙盒。</div></div>
+        </div>
+        <div id="guide-tab-tools" class="guide-grid-2" style="display:none">
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">蒙汗药酒</span><span class="dx-hl-pill pill-tool">0 警报迷倒 7秒</span></div>
+            <div class="guide-tool-txt">腰带 <span class="hl-key">[1-4]</span> 施放，无声迷倒 <span class="hl-num">6 米</span> 内未警觉守卫（<span class="hl-effect">背刺必秒</span>）；黄泥冈更可在 <span class="hl-place">白胜酒担</span> 下药智取 <span class="hl-place">生辰纲</span>！</div>
+          </div>
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">轰天雷</span><span class="dx-hl-pill pill-danger">直接炸开金库</span></div>
+            <div class="guide-tool-txt">腰带 <span class="hl-key">[1-4]</span> 向前投掷爆燃火雷，大范围击飞官军，更可 <span class="hl-effect">直接炸开上锁金库</span>（无需寻找 <span class="hl-tool">四位密押</span>）！</div>
+          </div>
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">暗道铁钥</span><span class="dx-hl-pill pill-tool">开中央密道撤离</span></div>
+            <div class="guide-tool-txt">携于行囊即可开启地图中央 <span class="hl-place">时迁暗桩密道</span> 捷径撤离，身怀 <span class="hl-danger">大件重宝</span> 时 <span class="hl-effect">免去远端血战</span>！</div>
+          </div>
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">穿云响箭</span><span class="dx-hl-pill pill-gold">撤离坚守减半</span></div>
+            <div class="guide-tool-txt">任意撤离点点火时自动燃放，将 <span class="hl-num">15 秒</span> 坚守阻击倒计时立刻压缩至 <span class="hl-num">7 秒</span>，大幅降低合围风险！</div>
+          </div>
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">蒙眼石灰包</span><span class="dx-hl-pill pill-tool">群盲硬直 3.6秒</span></div>
+            <div class="guide-tool-txt">腰带 <span class="hl-key">[1-4]</span> 迎面扬灰，令 <span class="hl-num">6.8 米</span> 内官军与 <span class="hl-danger">官府警力</span> 全体 <span class="hl-effect">致盲硬直 3.6 秒</span>，从容脱身或反杀！</div>
+          </div>
+          <div class="guide-tool-card">
+            <div class="guide-tool-top"><span class="guide-tool-nm">沧州官道残图</span><span class="dx-hl-pill pill-place">全图迷雾散尽</span></div>
+            <div class="guide-tool-txt">展开后 <span class="hl-effect">全图迷雾散尽</span>，直接显露所有金库、秘箱、<span class="hl-place">青蓝后门</span> 与暗道方位，省去盲搜失温！</div>
+          </div>
+        </div>
+        <div id="guide-tab-keys" class="guide-grid-2" style="display:none">
+          <div class="key-row"><span>移动 / 疾跑</span><span><kbd class="ui-kbd">WASD</kbd> + <kbd class="ui-kbd">Shift</kbd></span></div>
+          <div class="key-row"><span>猫腰潜行 (真背刺)</span><span><kbd class="ui-kbd">C</kbd></span></div>
+          <div class="key-row"><span>挥斩 / 格挡弹反</span><span><kbd class="ui-kbd">左键</kbd> · <kbd class="ui-kbd">右键</kbd></span></div>
+          <div class="key-row"><span>武学绝学 (主技 / 好汉绝学)</span><span><kbd class="ui-kbd">Q</kbd> · <kbd class="ui-kbd">R</kbd></span></div>
+          <div class="key-row"><span>翻滚闪避 / 旋转视角</span><span><kbd class="ui-kbd">Space</kbd> · <kbd class="ui-kbd">中键拖拽</kbd></span></div>
+          <div class="key-row"><span>互动 / 制伏 / 全拿</span><span><kbd class="ui-kbd">E</kbd> · <kbd class="ui-kbd">F</kbd></span></div>
+          <div class="key-row"><span>腰带工具与补给</span><span><kbd class="ui-kbd">1-4</kbd></span></div>
+          <div class="key-row"><span>大舆图 / 行囊 / 名册 / 出征</span><span><kbd class="ui-kbd">M</kbd> · <kbd class="ui-kbd">I</kbd> · <kbd class="ui-kbd">B</kbd> · <kbd class="ui-kbd">G</kbd></span></div>
+        </div>
+        <div id="guide-tab-heist" class="guide-grid-2" style="display:none">
+          <div class="guide-step-card" style="border-left-color:var(--azure)"><div class="guide-step-num">潜行后门 · 0 警力无声盗宝</div><div class="guide-step-txt"><span class="hl-place">梁府当铺</span>、<span class="hl-place">大名府税库</span> 与 <span class="hl-place">山神庙</span> 均设罗盘 <span class="hl-place">青蓝后门</span>。绕后摸 <span class="hl-tool">密押账册</span> 取 <span class="hl-num">4 位</span> 暗码，<span class="hl-effect">0 警力</span> 旋开金库；或携 <span class="hl-tool">轰天雷</span> 直接爆破！</div></div>
+          <div class="guide-step-card" style="border-left-color:var(--crimson-hi)"><div class="guide-step-num">前门强抢 · 掌柜奔逃与制伏</div><div class="guide-step-txt"><span class="hl-danger">强抢</span> 当铺/税库时掌柜会奔逃 <span class="hl-danger">鸣锣告官</span>，追上按 <span class="hl-key">[E]</span> 或挥刃制伏可逼出 <span class="hl-tool">四位密押</span> 并掐断警报；野店孙二哥则会 <span class="hl-danger">抄刀反杀</span>！</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-BLEED NORTHERN SONG GRAND CAMPAIGN MAP (92%+ 山河留白 · 无后台条 · 无滚动条) -->
+  <div class="modal-bg" id="depart-modal">
+    <div class="depart-panel">
+      <canvas id="campaign-map-canvas"></canvas>
+      <button class="cm-vision-crest" id="btn-cm-vision" title="查看梁山终极愿景">
+        <span>替天行道</span>
+        <span class="cm-crest-track"><span class="cm-crest-fill" id="cm-crest-fill" style="width:12%"></span></span>
+        <span class="cm-crest-pct" id="cm-crest-pct">12%</span>
+      </button>
+      <button class="brush-close-btn cm-close-btn" id="btn-close-depart" title="返回山寨 (Esc)"></button>
+      <div class="cm-float-card" id="cm-float-card"></div>
+    </div>
+  </div>
+
+  <!-- CLEAN SINGLE-PURPOSE STRONGHOLD STASH MODAL ([B] — 仅私库与出征勾选) -->
+  <div class="modal-bg" id="stash-modal">
+    <div class="stash-panel dx-book">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" style="font-size:18px">梁山私库</div>
+          <div class="chest-sub" id="stash-sub">左键勾选出征带出 · 奇珍请赴东坡黑市销赃</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span id="stash-cap-lbl" style="font-size:12.5px;font-weight:800;color:var(--gold-hi)">0/25 件</span>
+          <button class="brush-close-btn" id="btn-close-stash" title="关闭 (B/Esc)"></button>
+        </div>
+      </div>
+      <div class="stash-body">
+        <div style="display:flex;flex-direction:column;gap:8px;min-height:0">
+          <div class="sec-hdr"><span>库存物资</span><span id="stash-carry-cnt" style="color:var(--jade-hi)">已选带出 0 件</span></div>
+          <div class="stash-grid-clean" id="stash-grid"></div>
+        </div>
+        <div class="stash-loadout-col">
+          <div class="sec-hdr"><span>下次出征披挂预览</span></div>
+          <div class="stash-prep-row" id="stash-loadout-preview"></div>
+          <div class="inspect-parch" id="stash-inspect" style="padding-top:4px">
+            <div class="tt-desc">点击私库格可勾选出征带出；破损装备可在此或铁匠炉修缮。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SINGLE-PURPOSE BLACK MARKET VENDOR MODAL -->
+  <div class="modal-bg" id="bm-vendor-modal">
+    <div class="bm-vendor-panel dx-book">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" id="bm-v-title" style="font-size:18px">鬼市商摊</div>
+          <div class="chest-sub" id="bm-v-sub">黑市暗坊交易</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span id="bm-v-silver" style="font-size:13.5px;font-weight:800;color:var(--gold-hi)">纹银 360</span>
+          <button class="brush-close-btn" id="btn-close-bm-vendor" title="离开 (Esc)"></button>
+        </div>
+      </div>
+      <div class="bm-vendor-body" id="bm-vendor-body"></div>
+    </div>
+  </div>
+
+  <!-- CLEAN SONG-INK RAID SETTLEMENT MODAL (胜败清晰核对：暗袋保底 / 战利入库 / 遗落风雪) -->
+  <div class="modal-bg" id="raid-result-modal">
+    <div class="raid-res-panel dx-book">
+      <div class="raid-res-head">
+        <div class="raid-res-seal fail" id="rr-seal">败</div>
+        <div style="flex:1;min-width:0">
+          <div class="modal-title" id="rr-title" style="font-size:19px">突围失利</div>
+          <div class="chest-sub" id="rr-sub" style="margin-top:2px"></div>
+        </div>
+      </div>
+      <div class="raid-res-body" id="rr-body"></div>
+      <div class="raid-res-foot" id="rr-foot"></div>
+    </div>
+  </div>
+
+  <!-- Hero Ultimate Cinema Letterbox Bars -->
+  <div class="skill-cinema-bar top" id="skill-cinema-top" aria-hidden="true"></div>
+  <div class="skill-cinema-bar bot" id="skill-cinema-bot" aria-hidden="true"></div>
+
+  <!-- Beat 3 Hold: Vertical Brush Calligraphy Skill Stamp -->
+  <div class="skill-callig-overlay" id="skill-callig-overlay" aria-hidden="true">
+    <div class="skill-callig-text" id="skill-callig-text">醉打伏虎</div>
+    <div class="skill-callig-seal" id="skill-callig-seal">虎</div>
+    <div class="skill-callig-sub" id="skill-callig-sub">行者 · 武松绝学</div>
+  </div>
+
+  /*__GAME_SCRIPT__*/
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "shuihu-extraction",
+  "version": "1.0.0",
+  "description": "水浒·劫纲搜打撤 — t3ssel8r 3D像素风 MiniDAYZ 生存夺宝撤离游戏",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node dev/serve.mjs",
+    "deploy": "node build.mjs && npx -y wrangler pages deploy dist/pages --project-name juyi-demo"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.180.0"
+  }
+}

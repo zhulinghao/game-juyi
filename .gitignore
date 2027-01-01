@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+
+# Local QA captures & throwaway verification scripts
+dev/shots/
+dev/portraits_hd/
+dev/shot_*.png
+dev/ref_*.png
+dev/bg_*.png
+dev/concept_*.png
+dev/concepts_daxia.html
+dev/portraitAssets_painterly_backup.js
+dev/capture*.mjs
+dev/verify*.mjs
+dev/render_concepts.mjs
+dev/wandering_sword_portrait_prompts.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
