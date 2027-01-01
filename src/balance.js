@@ -4,7 +4,7 @@
  * 可通过 F9 研发平衡台实时拖动热调、即时生效、持久化本地或一键导出 JSON。
  */
 
-const BALANCE_STORAGE_KEY = 'shuihu_dev_balance_v5'
+const BALANCE_STORAGE_KEY = 'shuihu_dev_balance_v6'
 
 export const DIFFICULTY_PRESETS = {
   standard: {
@@ -78,19 +78,19 @@ export const DEFAULT_BALANCE = {
     witnessWantedGain: 1,
   },
   loot: {
-    globalCountMult: 1.1,
-    materialWeightMult: 1.1,
-    treasureWeightMult: 1.0,
-    rareWeightMult: 1.0,
-    foodMedWeightMult: 0.9,
+    globalCountMult: 0.82,
+    materialWeightMult: 1.0,
+    treasureWeightMult: 0.78,
+    rareWeightMult: 0.75,
+    foodMedWeightMult: 0.92,
   },
   economy: {
-    sellPriceMult: 0.84,
+    sellPriceMult: 0.62,
     buyPriceMult: 1.0,
     buildCostMult: 1.0,
     forgeCostMult: 1.0,
     mercHireCostMult: 1.0,
-    repairCostRatio: 0.35,  // 破损主装备修缮费占比
+    repairCostRatio: 0.38,  // 破损主装备修缮费占比
   },
   rules: {
     hardcoreLoseGear: false, // 默认 B（高压护心流）：战利品全失、主装备破损带回需修缮；可一键切极硬核全掉

@@ -1263,10 +1263,15 @@ export function buildExtractionWorld(scene, globalUniforms, textures, seed = 202
     const y = getTerrainHeight(x, z) + yOffset
     const g = new THREE.Group()
     g.position.set(x, y, z)
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.68, 0.65), mats.plainWood)
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.68), mats.plainWood)
     desk.position.y = 0.34; g.add(desk)
-    const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.28), mats.paperGlow)
-    scroll.position.set(0, 0.72, 0); scroll.rotation.y = 0.3; g.add(scroll)
+    const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.32), mats.paperGlow)
+    scroll.position.set(0, 0.73, 0); scroll.rotation.y = 0.3; g.add(scroll)
+    const beaconMat = createPixelMaterial(globalUniforms, {
+      color: '#7ef5dc', emissive: '#38e8c6', emissiveIntensity: 1.65, edgeProfile: 0.0, receiveShadow: 0.0,
+    })
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), beaconMat)
+    beacon.position.set(0, 1.55, 0); g.add(beacon)
     scene.add(g)
     codeNotes.push({
       id: `note_${vaultId}`,
@@ -1276,6 +1281,7 @@ export function buildExtractionWorld(scene, globalUniforms, textures, seed = 202
       x, y: y + 0.72, z,
       collected: false,
       scrollMesh: scroll,
+      beaconMesh: beacon,
     })
   }
 
@@ -1819,7 +1825,14 @@ export function buildExtractionWorld(scene, globalUniforms, textures, seed = 202
     }
     for (const n of codeNotes) {
       n.scrollMesh.visible = !n.collected
-      if (!n.collected) n.scrollMesh.position.y = 0.72 + Math.sin(time * 3.0 + n.x) * 0.04
+      if (n.beaconMesh) n.beaconMesh.visible = !n.collected
+      if (!n.collected) {
+        n.scrollMesh.position.y = 0.73 + Math.sin(time * 3.0 + n.x) * 0.04
+        if (n.beaconMesh) {
+          n.beaconMesh.position.y = 1.55 + Math.sin(time * 3.4 + n.z) * 0.16
+          n.beaconMesh.rotation.y = time * 2.1
+        }
+      }
     }
     for (const b of buildings) {
       const inside =

@@ -29,6 +29,8 @@ export class MapAndLabelUI {
     this.fullOpen = false
     this.mapRevealed = false
     this.waypoint = null
+    this.trackedVaultIds = new Set()
+    this.knownVaultIds = new Set()
     this.floatItems = []
     this.interactKeyLabel = 'E'
 
@@ -463,15 +465,21 @@ export class MapAndLabelUI {
       if (isGold) { ctx.fillStyle = c.locked ? '#9c241b' : '#fff3b8'; ctx.fillRect(lx - 1.2, ly - 1.0, 2.4, 2.0) }
     }
 
-    // Hidden Back-Door Code Notes (visible when close OR 28m if Shi Qian is deployed!)
+    // Hidden Back-Door Code Notes (vivid pulsing cyan-gold '密' badge when nearby OR tracked from inspecting its vault!)
     if (world.codeNotes) {
-      const detectR = hasShiqian ? 32 : 16
+      const detectR = hasShiqian ? 36 : 22
       for (const n of world.codeNotes) {
         if (n.collected) continue
-        if (!this.mapRevealed && Math.hypot(n.x - hero.pos.x, n.z - hero.pos.z) > detectR) continue
+        const isTracked = this.trackedVaultIds.has(n.vaultId)
+        if (!this.mapRevealed && !isTracked && Math.hypot(n.x - hero.pos.x, n.z - hero.pos.z) > detectR) continue
         const nx = n.x * scale, ny = n.z * scale
-        ctx.fillStyle = '#fff0b8'; ctx.strokeStyle = '#8c281e'; ctx.lineWidth = 1.4
-        ctx.fillRect(nx - 3, ny - 3.5, 6, 7); ctx.strokeRect(nx - 3, ny - 3.5, 6, 7)
+        ctx.fillStyle = isTracked ? 'rgba(104, 245, 218, 0.35)' : 'rgba(104, 245, 218, 0.18)'
+        ctx.beginPath(); ctx.arc(nx, ny, isTracked ? 8.5 : 6.2, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#183630'; ctx.strokeStyle = '#7ef5dc'; ctx.lineWidth = 1.6
+        ctx.fillRect(nx - 5, ny - 5.5, 10, 11); ctx.strokeRect(nx - 5, ny - 5.5, 10, 11)
+        ctx.fillStyle = '#e8fff8'; ctx.font = 'bold 8px "Microsoft YaHei", sans-serif'
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+        ctx.fillText('密', nx, ny + 0.5)
       }
     }
 
@@ -813,15 +821,22 @@ export class MapAndLabelUI {
       }
     }
 
-    // Back-Door Code Notes on Full Map
+    // Back-Door Code Notes on Full Map (always visible once explored, revealed, OR tracked from inspecting its locked vault!)
     if (world.codeNotes) {
       for (const n of world.codeNotes) {
         if (n.collected) continue
-        if (!this.mapRevealed && !this.isExplored(n.x, n.z)) continue
+        const isTracked = this.trackedVaultIds.has(n.vaultId)
+        if (!this.mapRevealed && !isTracked && !this.isExplored(n.x, n.z)) continue
         const nx = toX(n.x), ny = toY(n.z)
-        ctx.fillStyle = '#fff0b8'; ctx.strokeStyle = '#8c281e'; ctx.lineWidth = 1.4
-        ctx.fillRect(nx - 3.5, ny - 4.5, 7, 9)
-        ctx.strokeRect(nx - 3.5, ny - 4.5, 7, 9)
+        ctx.fillStyle = isTracked ? 'rgba(104, 245, 218, 0.34)' : 'rgba(104, 245, 218, 0.16)'
+        ctx.beginPath(); ctx.arc(nx, ny, isTracked ? 12 : 9, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = '#153832'; ctx.strokeStyle = '#84f5df'; ctx.lineWidth = 1.8
+        ctx.fillRect(nx - 7, ny - 7, 14, 14)
+        ctx.strokeRect(nx - 7, ny - 7, 14, 14)
+        drawInkText(ctx, '密', nx, ny + 0.5, '#e6fff8', 'bold 10px "Microsoft YaHei", sans-serif', 'center', '#0c201c', 2.4)
+        if (isTracked) {
+          drawInkText(ctx, n.title, nx, ny - 15, '#7ef5dc', 'bold 11px "Microsoft YaHei", sans-serif', 'center', 'rgba(14, 18, 16, 0.92)', 3.2)
+        }
       }
     }
 
@@ -911,6 +926,23 @@ export class MapAndLabelUI {
         if (!p || p.x < 60 || p.x > W - 60 || p.y < 60 || p.y > H - 90) continue
         htmlParts.push(
           `<div class="wtut-sign" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px;--tut-acc:${s.accent}"><div class="wtut-title">${s.title}</div><div class="wtut-sub">${s.sub}</div></div>`,
+        )
+      }
+    }
+
+    // Crisp World-Space Code Note Clue Tags (so hidden vault passwords are NEVER abstract or invisible!)
+    if (this.activeCodeNotes && this.activeCodeNotes.length) {
+      for (const n of this.activeCodeNotes) {
+        if (n.collected) continue
+        const dist = Math.hypot(n.x - hero.pos.x, n.z - hero.pos.z)
+        const isTracked = this.trackedVaultIds.has(n.vaultId)
+        if (!isTracked && dist > 16) continue
+        if (isTracked && dist > 38) continue
+        if (activeInteract?.type === 'codeNote' && activeInteract.target?.id === n.id) continue
+        const p = toScreen(n.x, n.y + 1.25, n.z)
+        if (!p) continue
+        htmlParts.push(
+          `<div class="wclue-pill${isTracked ? ' is-tracked' : ''}" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px"><span class="wclue-seal">密</span><span>${n.title} · ${Math.round(dist)}m</span></div>`,
         )
       }
     }

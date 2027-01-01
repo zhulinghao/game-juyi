@@ -166,7 +166,7 @@ export function getCampaignNodeById(id) {
 
 export function computeGrandVision(save) {
   const totalCampLv = getCampTotalLevel(save.camp)
-  const campCap = 18
+  const campCap = 30
   const refugees = save.refugeeCount || 3
   const refCap = getRefugeeCapacity(save.camp)
   const mercs = (save.hiredMercs || []).length
@@ -174,7 +174,7 @@ export function computeGrandVision(save) {
   const unlockedMaps = MAIN_STAGE_MAP_LIST.filter((m) => isMapUnlocked(m.id, save)).length
 
   const campRatio = Math.min(1, totalCampLv / campCap)
-  const refRatio = Math.min(1, refugees / 24)
+  const refRatio = Math.min(1, refugees / 36)
   const mercRatio = Math.min(1, mercs / totalMercs)
   const mapRatio = Math.min(1, unlockedMaps / MAIN_STAGE_MAP_LIST.length)
   const pct = Math.min(100, Math.round(campRatio * 26 + refRatio * 18 + mercRatio * 22 + mapRatio * 24 + Math.min(1, (save.extractCount || 0) / 5) * 10))

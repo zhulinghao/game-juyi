@@ -37,7 +37,7 @@ export const SKILLS = {
     ownerMercId: 'shixiu',
     ownerLabel: '拼命三郎 · 石秀绝学',
     tier: 'hero',
-    learnCost: 60,
+    learnCost: 140,
     cooldown: 20.0,
     staminaCost: 28,
     range: 5.4,
@@ -58,7 +58,7 @@ export const SKILLS = {
     ownerMercId: 'shiqian',
     ownerLabel: '鼓上蚤 · 时迁绝学',
     tier: 'hero',
-    learnCost: 60,
+    learnCost: 160,
     cooldown: 18.0,
     staminaCost: 24,
     range: 6.2,
@@ -79,18 +79,18 @@ export const SKILLS = {
     ownerMercId: 'huarong',
     ownerLabel: '小李广 · 花荣绝学',
     tier: 'hero',
-    learnCost: 80,
-    cooldown: 24.0,
-    staminaCost: 30,
-    range: 16.5,
-    damageMult: 2.35,
-    poiseDmg: 96,
+    learnCost: 200,
+    cooldown: 28.0,
+    staminaCost: 36,
+    range: 12.5,
+    damageMult: 1.65,
+    poiseDmg: 58,
     audioStyle: 'star',
     badgeColor: '#a6d2ff',
     accentHex: '#88c0ff',
     iconChar: '星',
-    shortTag: '仰射 · 天降七星',
-    desc: '花荣神臂雕弓绝境：退步仰天引弓唤起【北斗七星苍穹阵】，穿云响箭破空后，七道星光箭矛依次自天顶贯落锁杀敌群！',
+    shortTag: '仰射 · 星雨压制',
+    desc: '花荣神臂雕弓绝技：退步仰天引弓唤起【北斗七星苍穹阵】，三矢破空后七道星光箭雨依次贯落压制敌阵。',
   },
   likui_whirlwind_axe: {
     id: 'likui_whirlwind_axe',
@@ -100,7 +100,7 @@ export const SKILLS = {
     ownerMercId: 'likui',
     ownerLabel: '黑旋风 · 李逵绝学',
     tier: 'hero',
-    learnCost: 80,
+    learnCost: 220,
     cooldown: 22.0,
     staminaCost: 30,
     range: 5.8,
@@ -121,7 +121,7 @@ export const SKILLS = {
     ownerMercId: 'wusong',
     ownerLabel: '行者 · 武松绝学',
     tier: 'hero',
-    learnCost: 90,
+    learnCost: 240,
     cooldown: 26.0,
     staminaCost: 30,
     range: 6.8,
@@ -1103,7 +1103,8 @@ export class SkillManager {
     const lowHpBonus = (isHero && def.id === 'shixiu_triple_cleave')
       ? (1 + 0.55 * Math.max(0, 1 - caster.hp / Math.max(1, caster.maxHp)))
       : 1.0
-    const skillDmg = Math.max(6, Math.round(baseWeaponDmg * def.damageMult * (cfg.dmgFrac || 1.0) * lowHpBonus))
+    const allyScale = isHero ? 1.0 : 0.62
+    const skillDmg = Math.max(5, Math.round(baseWeaponDmg * def.damageMult * (cfg.dmgFrac || 1.0) * lowHpBonus * allyScale))
     const originX = cfg.centerX !== undefined ? cfg.centerX : caster.pos.x
     const originZ = cfg.centerZ !== undefined ? cfg.centerZ : caster.pos.z
     const range = cfg.range || def.range
@@ -1235,11 +1236,13 @@ export class SkillManager {
     } else if (kind === 'huarong_flare') {
       this.audio.playBowShot()
       this.audio.playSkillBurst('star')
-      this.effects.spawnSparks(caster.pos.x, caster.pos.y + 2.2, caster.pos.z, 18, '#fff6cc', '#98c4ff')
+      this.effects.spawnSparks(caster.pos.x, caster.pos.y + 2.2, caster.pos.z, 16, '#fff6cc', '#98c4ff')
       if (arrowSys) {
-        for (const ang of [-0.42, -0.21, 0, 0.21, 0.42]) {
+        const fan = isHero ? [-0.26, 0, 0.26] : [-0.18, 0.18]
+        const arrowDmg = isHero ? 12 : 8
+        for (const ang of fan) {
           const dir = new THREE.Vector3(Math.sin(opts.yaw + ang), 0, Math.cos(opts.yaw + ang)).normalize()
-          arrowSys.spawnArrow(new THREE.Vector3(caster.pos.x, caster.pos.y + 1.45, caster.pos.z), dir, 22, 'ally', caster.pos)
+          arrowSys.spawnArrow(new THREE.Vector3(caster.pos.x, caster.pos.y + 1.45, caster.pos.z), dir, arrowDmg, 'ally', caster.pos, isHero ? null : caster)
         }
       }
     } else if (kind.startsWith('huarong_star_')) {
@@ -1248,27 +1251,25 @@ export class SkillManager {
       this.audio.playBowShot()
       if (spObj) {
         spObj.impactT = inst.t
-        // Auto-lock onto living enemies inside the 16m forward corridor when available!
-        const liveInZone = (enemies || []).filter((e) => !e.dead && !(e.neutralShopGuard && !e.shopHostile) && Math.hypot(e.pos.x - opts.origin.x, e.pos.z - opts.origin.z) < 16.5)
+        // Auto-lock onto living enemies inside 12.5m forward corridor!
+        const liveInZone = (enemies || []).filter((e) => !e.dead && !(e.neutralShopGuard && !e.shopHostile) && Math.hypot(e.pos.x - opts.origin.x, e.pos.z - opts.origin.z) < 12.5)
         if (liveInZone.length > 0) {
           const pick = liveInZone[idx % liveInZone.length]
           const rx = pick.pos.x - opts.origin.x, rz = pick.pos.z - opts.origin.z
           const cy = Math.cos(opts.yaw), sy = Math.sin(opts.yaw)
-          // Exact inverse of group.rotation.y = yaw (local +Z = (sin, cos), local +X = (cos, -sin))
-          spObj.lx = rx * cy - rz * sy + (Math.random() - 0.5) * 0.45
-          spObj.lz = rx * sy + rz * cy + (Math.random() - 0.5) * 0.45
+          spObj.lx = rx * cy - rz * sy + (Math.random() - 0.5) * 0.65
+          spObj.lz = rx * sy + rz * cy + (Math.random() - 0.5) * 0.65
           spObj.mesh.position.set(spObj.lx, 0, spObj.lz)
         }
-        // Compute exact world impact position of this star spear!
         const cy = Math.cos(opts.yaw), sy = Math.sin(opts.yaw)
         const wx = opts.origin.x + spObj.lx * cy + spObj.lz * sy
         const wz = opts.origin.z - spObj.lx * sy + spObj.lz * cy
         const wy = world && world.getTerrainHeight ? world.getTerrainHeight(wx, wz) : opts.groundY
-        this.effects.spawnSparks(wx, wy + 0.6, wz, 14, '#ffffff', '#88c4ff')
-        if (isHero && callbacks.onHitStop && idx === 3) callbacks.onHitStop(0.045, 0.24)
+        this.effects.spawnSparks(wx, wy + 0.6, wz, 12, '#ffffff', '#88c4ff')
+        if (isHero && callbacks.onHitStop && idx === 3) callbacks.onHitStop(0.036, 0.20)
         this._dealAreaDamage(inst, {
-          centerX: wx, centerZ: wz, range: 3.1, circle: true,
-          dmgFrac: 0.34, poiseFrac: 0.30, heavy: idx >= 5, knockback: 0.7, breakJars: idx === 0,
+          centerX: wx, centerZ: wz, range: 2.3, circle: true,
+          dmgFrac: 0.22, poiseFrac: 0.22, heavy: idx >= 6, knockback: 0.45, breakJars: idx === 0,
         })
       }
     } else if (kind.startsWith('likui_spin_')) {

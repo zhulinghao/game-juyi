@@ -299,28 +299,30 @@ export function buildStrongholdWorld(scene, globalUniforms, textures, campState 
       board.position.set(cx + 1.4, by + 1.25, cz + 1.4); pg.add(board)
       pCol.push({ x: cx, z: cz, r: 2.2 })
     } else if (id === 'watchtower') {
-      // Watchtower grows vertically from wooden lookout -> two-tier tiled tower -> fortified stone beacon citadel!
-      const baseW = 3.6 + lv * 0.6
-      const h = 2.6 + lv * 1.45
-      const body = new THREE.Mesh(new THREE.BoxGeometry(baseW, h, baseW), lv >= 3 ? mats.stone : mats.wood)
+      // Watchtower grows vertically across Lv.1 -> Lv.5!
+      const tier = Math.min(5, lv)
+      const baseW = 3.5 + tier * 0.48
+      const h = 2.6 + tier * 1.15
+      const body = new THREE.Mesh(new THREE.BoxGeometry(baseW, h, baseW), tier >= 3 ? mats.stone : mats.wood)
       body.position.set(cx, by + h * 0.5, cz); pg.add(body)
       pBox.push({ minX: cx - baseW * 0.5, maxX: cx + baseW * 0.5, minZ: cz - baseW * 0.5, maxZ: cz + baseW * 0.5 })
       const deck = new THREE.Mesh(new THREE.BoxGeometry(baseW + 1.1, 0.24, baseW + 1.1), mats.plainWood)
       deck.position.set(cx, by + h + 0.12, cz); pg.add(deck)
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 0.18), lv >= 3 ? mats.crimsonWood : mats.wood)
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 0.18), tier >= 3 ? mats.crimsonWood : mats.wood)
           post.position.set(cx + sx * (baseW * 0.48), by + h + 1.0, cz + sz * (baseW * 0.48)); pg.add(post)
         }
       }
-      if (lv >= 2) {
+      if (tier >= 2) {
         const roof = new THREE.Mesh(new THREE.ConeGeometry(baseW * 0.92, 1.75, 4), mats.roof)
         roof.position.set(cx, by + h + 2.6, cz); roof.rotation.y = Math.PI * 0.25; pg.add(roof)
       }
-      const fire = buildHearthBrazier(mats, 0.75 + lv * 0.12, true)
+      const fire = buildHearthBrazier(mats, 0.75 + Math.min(3, tier) * 0.12, true)
       fire.group.position.set(cx, by + h + 0.24, cz); pg.add(fire.group)
       pHearths.push({ x: cx, y: by + h + 1.1, z: cz, scale: 0.9, lit: true, ...fire })
-      if (lv >= 3) addFlagPost(pg, cx + baseW * 0.62, cz + baseW * 0.4, true)
+      if (tier >= 3) addFlagPost(pg, cx + baseW * 0.62, cz + baseW * 0.4, true)
+      if (tier >= 4) addFlagPost(pg, cx - baseW * 0.62, cz + baseW * 0.4, true)
     } else if (id === 'refugee') {
       // 《聚义》梁山难民营: Lv.1 防风草棚粥灶(默认) -> Lv.2 暖棚粥坊 -> Lv.3 护民义仓坊!
       if (lv === 1) {
@@ -397,14 +399,19 @@ export function buildStrongholdWorld(scene, globalUniforms, textures, campState 
         if (lv >= 3) addFlagPost(pg, cx - bw * 0.5 - 1.0, cz + bd * 0.35, true)
       }
     } else {
-      // Enterable Song Architecture evolving across Lv 1 -> Lv 2 -> Lv 3!
+      // Enterable Song Architecture evolving across Lv 1 -> Lv 5!
+      const dimIdx = Math.max(0, Math.min(2, lv - 1))
       const dims = {
-        hall: [[9.4, 7.2, 3.1], [11.4, 8.6, 3.4], [13.6, 9.8, 3.8]][lv - 1],
-        smith: [[8.2, 6.6, 2.9], [9.6, 7.6, 3.2], [11.2, 8.6, 3.5]][lv - 1],
-        clinic: [[8.0, 6.6, 2.9], [9.6, 7.6, 3.2], [11.0, 8.4, 3.5]][lv - 1],
-        tavern: [[8.8, 7.0, 3.0], [10.4, 8.0, 3.2], [12.0, 9.0, 3.5]][lv - 1],
+        hall: [[9.4, 7.2, 3.1], [11.4, 8.6, 3.4], [13.6, 9.8, 3.8]][dimIdx],
+        smith: [[8.2, 6.6, 2.9], [9.6, 7.6, 3.2], [11.2, 8.6, 3.5]][dimIdx],
+        clinic: [[8.0, 6.6, 2.9], [9.6, 7.6, 3.2], [11.0, 8.4, 3.5]][dimIdx],
+        tavern: [[8.8, 7.0, 3.0], [10.4, 8.0, 3.2], [12.0, 9.0, 3.5]][dimIdx],
       }[id]
-      const [bw, bd, bh] = dims
+      const [baseBw, baseBd, baseBh] = dims
+      const extraLv = Math.max(0, lv - 3)
+      const bw = baseBw + extraLv * 0.75
+      const bd = baseBd + extraLv * 0.45
+      const bh = baseBh + extraLv * 0.28
       const doorSide = id === 'smith' ? 'east' : id === 'clinic' ? 'west' : 'south'
       const wallMat = (id === 'hall' || id === 'clinic') && lv >= 2 ? mats.shrineWall : id === 'smith' && lv >= 2 ? mats.stone : mats.wood
       const roofCol = lv >= 3 ? '#46546a' : lv === 2 ? '#5d6b7e' : '#747e8c'
@@ -445,13 +452,20 @@ export function buildStrongholdWorld(scene, globalUniforms, textures, campState 
         }
       }
 
-      // Flanking lanterns for Lv.2+
+      // Flanking lanterns for Lv.2+ & Grand Gold Ridge Banner on Lv.4–5!
       if (lv >= 2) {
         const lp = buildRedLanternPost(mats, 3.0)
         const lx = cx + (doorSide === 'east' ? bw * 0.5 + 1.2 : doorSide === 'west' ? -bw * 0.5 - 1.2 : -2.6)
         const lz = cz + (doorSide === 'south' ? bd * 0.5 + 1.2 : 2.2)
         lp.group.position.set(lx, getCampTerrainHeight(lx, lz), lz); pg.add(lp.group)
         pLanterns.push({ x: lx, y: getCampTerrainHeight(lx, lz) + 2.5, z: lz, pivot: lp.lanternPivot })
+      }
+      if (lv >= 4) {
+        addFlagPost(pg, cx + bw * 0.5 + 0.9, cz + bd * 0.45, true)
+      }
+      if (lv >= 5) {
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.42, 0.34, 0.34), mats.gold)
+        crown.position.set(cx, by + bh + 1.92, cz); pg.add(crown)
       }
     }
 

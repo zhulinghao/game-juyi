@@ -5,6 +5,7 @@ dist/
 # Local QA captures & throwaway verification scripts
 dev/shots/
 dev/portraits_hd/
+dev/opening_cg/
 dev/shot_*.png
 dev/ref_*.png
 dev/bg_*.png

@@ -10,7 +10,7 @@ import {
 } from './campaignMap.js'
 import { buildMapWorld } from './worldMaps.js'
 import {
-  OPENING_CUTSCENES, CAMP_OPENING_SCRIPT, drawSepiaCutsceneFrame,
+  OPENING_CUTSCENES, CAMP_OPENING_SCRIPT, getOpeningCgSrc, drawOpeningAtmosphere,
 } from './openingSystem.js'
 import {
   ITEMS, RARITY, MARKET_STOCK, createItemInstance, getItemDef,
@@ -631,7 +631,8 @@ function boot() {
   }
 
   function getMaxStashCap() {
-    return (save.camp?.hall || 0) >= 2 ? 30 : 25
+    const hLv = save.camp?.hall || 0
+    return hLv >= 4 ? 36 : hLv >= 2 ? 30 : 25
   }
 
   function getBlackMarketSellMult() {
@@ -686,11 +687,11 @@ function boot() {
   }
 
   function getWatchtowerWaveSlow() {
-    return [1.0, 1.2, 1.35, 1.55][save.camp?.watchtower || 0] || 1.0
+    return [1.0, 1.15, 1.25, 1.38, 1.52, 1.68][Math.min(5, save.camp?.watchtower || 0)] || 1.0
   }
 
   function getWatchtowerDecaySpeed() {
-    return [1.0, 1.0, 1.3, 1.45][save.camp?.watchtower || 0] || 1.0
+    return [1.0, 1.0, 1.2, 1.3, 1.42, 1.55][Math.min(5, save.camp?.watchtower || 0)] || 1.0
   }
 
   function renderCampHomesteadDock() {
@@ -702,7 +703,7 @@ function boot() {
     const canAfford = cost && save.totalSilver >= cost.silver && save.mats.timber >= cost.timber && save.mats.iron >= cost.iron && save.mats.herb >= cost.herb
     const effTxt = isMax ? bDef.levels[lv - 1].effect : `Lv.${lv + 1}：${cost.effect}`
     const costStr = isMax
-      ? '已落成顶阶 ★★★'
+      ? '已落成顶阶 ★★★★★'
       : [`银 ${save.totalSilver}/${cost.silver}`, cost.timber ? `木 ${save.mats.timber}/${cost.timber}` : '', cost.iron ? `铁 ${save.mats.iron}/${cost.iron}` : '', cost.herb ? `药 ${save.mats.herb}/${cost.herb}` : ''].filter(Boolean).join(' · ')
     const subActionLbl = bDef.id === 'smith' ? '锻造修缮' : bDef.id === 'hall' ? '招贤调遣' : bDef.id === 'tavern' ? '酒肆详情' : bDef.id === 'refugee' ? '庇护与赠礼' : '建筑详情'
 
@@ -1137,16 +1138,16 @@ function boot() {
           .filter((e) => e.tutorialZone === 4)
           .every((e) => !e.dead && e.alertState !== 'combat')
         if (extra === 'silent' && guardsUndisturbed) {
-          raidSilver += 150
+          raidSilver += 60
           renderBottomBar()
-          mapUI.spawnFloatingText(hero.pos, '无声智取 +150 银!', '#88f5c8')
+          mapUI.spawnFloatingText(hero.pos, '无声智取 +60 银!', '#88f5c8')
           showCeremonyBanner({
             seal: '智',
             title: '无声智取 · 官亭金库',
-            sub: '避开正门双兵无声开库 · 额外赏 150 盘缠',
+            sub: '避开正门双兵无声开库 · 额外赏 60 盘缠',
             tone: 'jade',
           })
-          showToast('【无声智取】成功绕开正门守卫无声开库！额外赏 150 盘缠 · 北渡水门大开！', 4.2)
+          showToast('【无声智取】成功绕开正门守卫无声开库！额外赏 60 盘缠 · 北渡水门大开！', 4.2)
         } else if (extra === 'loud') {
           showCeremonyBanner({
             seal: '破',
@@ -1402,7 +1403,7 @@ function boot() {
       const cn = ['一', '二', '三'][prefId - 1] || prefId
       contBtn.style.display = 'flex'
       document.getElementById('title-continue-sub').textContent =
-        `存档${cn} · ${d.totalSilver} 银 · 建设 ${getCampTotalLevel(d.camp)}/15 阶 · 生还 ${d.extractCount} 次`
+        `存档${cn} · ${d.totalSilver} 银 · 建设 ${getCampTotalLevel(d.camp)}/30 阶 · 生还 ${d.extractCount} 次`
     } else {
       contBtn.style.display = 'none'
     }
@@ -1430,22 +1431,145 @@ function boot() {
   }
 
   // =========================================================================
-  // 浪漫主义两段式开场（无尬抄天赋页）：
-  //   阶段一：黑边宽银幕水墨画卷独白 (#intro-cutscene)
-  //   阶段二：3D 梁山雪夜实景宣纸对话 + 居中尖头宣纸抉择 (#camp-dialogue-overlay)
+  // 电影级五幕宋韵水墨开场（逐帧参考《逸剑风云决》）：
+  //   阶段一：全幅 CG 居中无边框独白 → 纯黑地名过场卡 → 宽银幕 Ken Burns CG (#intro-cutscene)
+  //   阶段二：无缝淡入 3D 梁山雪夜实景 + 半透暗墨撕边破框大立绘对话 (#camp-dialogue-overlay)
   // =========================================================================
   const cutsceneEl = document.getElementById('intro-cutscene')
   const cutsceneCanvas = document.getElementById('cutscene-canvas')
+  const cutCgA = document.getElementById('cut-cg-a')
+  const cutCgB = document.getElementById('cut-cg-b')
+  const cutPrologueStack = document.getElementById('cut-prologue-stack')
+  const cutCaptionEl = document.getElementById('cut-caption')
+  const cutSealEl = document.getElementById('cut-seal')
+  const cutAutoBtn = document.getElementById('btn-cut-auto')
   const campDlgEl = document.getElementById('camp-dialogue-overlay')
 
+  let cutActiveLayer = 0
+  let cutRevealTimers = []
+  let cutAutoTimer = null
+  let cutAutoPlay = false
+  let cutAllLinesShown = true
+
+  function clearCutsceneTimers() {
+    cutRevealTimers.forEach((id) => clearTimeout(id))
+    cutRevealTimers = []
+    if (cutAutoTimer) { clearTimeout(cutAutoTimer); cutAutoTimer = null }
+  }
+
+  function revealAllCutsceneLinesNow() {
+    clearCutsceneTimers()
+    cutsceneEl?.querySelectorAll('.cut-pl-line, .cut-cap-line').forEach((el) => el.classList.add('shown'))
+    cutAllLinesShown = true
+    scheduleCutsceneAutoAdvance()
+  }
+
+  function scheduleCutsceneAutoAdvance() {
+    if (cutAutoTimer) { clearTimeout(cutAutoTimer); cutAutoTimer = null }
+    if (!cutsceneOpen || !cutAutoPlay) return
+    const beat = OPENING_CUTSCENES[cutsceneIdx]
+    const delay = beat?.mode === 'intertitle' ? 2600 : 3200
+    cutAutoTimer = setTimeout(() => {
+      if (cutsceneOpen && cutAutoPlay) advanceCutscene(true)
+    }, delay)
+  }
+
+  function syncCutAutoBtn() {
+    if (!cutAutoBtn) return
+    cutAutoBtn.textContent = cutAutoPlay ? '[自动播放：开]' : '[自动播放：关]'
+    cutAutoBtn.classList.toggle('is-on', cutAutoPlay)
+  }
+
   function renderCutsceneUI() {
-    const f = OPENING_CUTSCENES[cutsceneIdx] || OPENING_CUTSCENES[0]
-    cutsceneEl?.classList.toggle('solid-bg', cutsceneIdx > 0)
-    document.getElementById('cut-caption').innerHTML = highlightText(f.caption, 'dark')
+    clearCutsceneTimers()
+    const beat = OPENING_CUTSCENES[cutsceneIdx] || OPENING_CUTSCENES[0]
+    if (cutsceneEl) cutsceneEl.dataset.mode = beat.mode || 'cinema'
+
+    // Crossfade widescreen CG layers with smooth GPU Ken Burns pan & zoom
+    const src = getOpeningCgSrc(beat.cgKey)
+    const nextIdx = cutActiveLayer === 0 ? 1 : 0
+    const nextImg = nextIdx === 0 ? cutCgA : cutCgB
+    const prevImg = nextIdx === 0 ? cutCgB : cutCgA
+    if (src && nextImg) {
+      const kb = beat.kenBurns || { s0: 1.02, s1: 1.08, x0: 0, x1: 0, y0: 0, y1: 0 }
+      nextImg.style.transition = 'opacity 0.85s ease'
+      nextImg.style.transform = `translate(${kb.x0}%, ${kb.y0}%) scale(${kb.s0})`
+      nextImg.src = src
+      nextImg.classList.add('active')
+      if (prevImg) prevImg.classList.remove('active')
+      cutActiveLayer = nextIdx
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          nextImg.style.transition = 'opacity 0.85s ease, transform 12s ease-out'
+          nextImg.style.transform = `translate(${kb.x1}%, ${kb.y1}%) scale(${kb.s1})`
+        })
+      })
+    } else {
+      cutCgA?.classList.remove('active')
+      cutCgB?.classList.remove('active')
+    }
+
+    // Seal stamp (only shown in open upper-right sky on cinema beats)
+    if (cutSealEl) {
+      if (beat.seal && beat.mode === 'cinema') {
+        cutSealEl.innerHTML = Array.from(beat.seal).map((ch) => `<span>${ch}</span>`).join('')
+        cutSealEl.classList.add('has-seal')
+      } else {
+        cutSealEl.classList.remove('has-seal')
+      }
+    }
+
+    // Render beat-specific typography (pure classical ivory prose, zero neon chips or opaque boxes!)
+    cutAllLinesShown = false
+    if (beat.mode === 'prologue' && cutPrologueStack) {
+      const lines = beat.lines || []
+      cutPrologueStack.innerHTML = lines.map((line) => `<div class="cut-pl-line">${line}</div>`).join('')
+      const nodes = Array.from(cutPrologueStack.querySelectorAll('.cut-pl-line'))
+      nodes.forEach((node, idx) => {
+        const tid = setTimeout(() => {
+          node.classList.add('shown')
+          if (idx === nodes.length - 1) {
+            cutAllLinesShown = true
+            scheduleCutsceneAutoAdvance()
+          }
+        }, 220 + idx * 620)
+        cutRevealTimers.push(tid)
+      })
+    } else if (beat.mode === 'intertitle') {
+      const card = document.getElementById('cut-intertitle-card')
+      if (card) {
+        card.innerHTML = `
+          <div class="cut-inter-main">
+            <span class="cut-inter-dash"></span>
+            <span id="cut-inter-loc">${beat.location || '北宋宣和 · 水泊梁山'}</span>
+            <span class="cut-inter-dash"></span>
+          </div>
+          <div class="cut-inter-sub" id="cut-inter-sub">${beat.subLocation || '大雪夜 · 聚义坡'}</div>
+        `
+      }
+      cutAllLinesShown = true
+      scheduleCutsceneAutoAdvance()
+    } else if (cutCaptionEl) {
+      const lines = beat.captionLines || [beat.caption || '']
+      cutCaptionEl.innerHTML = lines.map((line) => `<div class="cut-cap-line">${line}</div>`).join('')
+      const nodes = Array.from(cutCaptionEl.querySelectorAll('.cut-cap-line'))
+      nodes.forEach((node, idx) => {
+        const tid = setTimeout(() => {
+          node.classList.add('shown')
+          if (idx === nodes.length - 1) {
+            cutAllLinesShown = true
+            scheduleCutsceneAutoAdvance()
+          }
+        }, 280 + idx * 540)
+        cutRevealTimers.push(tid)
+      })
+    }
+
     document.getElementById('cut-dots').innerHTML = OPENING_CUTSCENES.map((_, i) =>
       `<span class="cut-dot${i === cutsceneIdx ? ' active' : ''}"></span>`,
     ).join('')
-    drawSepiaCutsceneFrame(cutsceneCanvas, cutsceneIdx, simTime, getCharacterPixelPortrait)
+    syncCutAutoBtn()
+    drawOpeningAtmosphere(cutsceneCanvas, cutsceneIdx, simTime)
   }
 
   function openIntroPrologue(onDone = null) {
@@ -1460,16 +1584,22 @@ function boot() {
 
   function finishCutscene() {
     if (!cutsceneOpen) return
+    clearCutsceneTimers()
     cutsceneOpen = false
-    cutsceneEl?.classList.remove('open')
     const cb = cutsceneOnDone
     cutsceneOnDone = null
-    syncHudForSceneMode()
     if (cb) cb()
+    // Fade out cutscene overlay smoothly AFTER 3D camp & dialogue are ready beneath it (zero loading cut!)
+    cutsceneEl?.classList.remove('open')
+    syncHudForSceneMode()
   }
 
-  function advanceCutscene() {
+  function advanceCutscene(fromAuto = false) {
     if (!cutsceneOpen) return
+    if (!fromAuto && !cutAllLinesShown) {
+      revealAllCutsceneLinesNow()
+      return
+    }
     if (cutsceneIdx < OPENING_CUTSCENES.length - 1) {
       cutsceneIdx++
       audio.playSearchTick()
@@ -1482,6 +1612,13 @@ function boot() {
 
   cutsceneEl?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-cut-skip')) { finishCutscene(); return }
+    if (e.target.closest('#btn-cut-auto')) {
+      cutAutoPlay = !cutAutoPlay
+      syncCutAutoBtn()
+      if (cutAutoPlay && cutAllLinesShown) scheduleCutsceneAutoAdvance()
+      else if (!cutAutoPlay && cutAutoTimer) { clearTimeout(cutAutoTimer); cutAutoTimer = null }
+      return
+    }
     advanceCutscene()
   })
 
@@ -1575,12 +1712,12 @@ function boot() {
     const txtEl = document.getElementById('camp-dlg-text')
     const choiceStack = document.getElementById('camp-dlg-choices')
     const nextHint = document.getElementById('camp-dlg-next')
-    const richHtml = highlightText(step.text, 'parch')
+    const richHtml = highlightText(step.text, 'dark')
 
     if (step.choices && step.choices.length) {
       choiceStack.style.display = 'flex'
       choiceStack.innerHTML = step.choices.map((c, idx) =>
-        `<button class="dx-choice-bar" style="--i:${idx}" data-camp-gift="${c.id}">${highlightText(c.label, 'parch')}</button>`,
+        `<button class="dx-choice-bar" style="--i:${idx}" data-camp-gift="${c.id}">${highlightText(c.label, 'dark')}</button>`,
       ).join('')
       nextHint.style.display = 'none'
       startRichTypewriter(txtEl, richHtml, { speedMs: 16 })
@@ -1642,18 +1779,17 @@ function boot() {
     if (!btn) return
     const gid = btn.dataset.campGift
     if (gid === 'gift_build') {
-      save.mats.timber += 3; save.mats.herb += 2; save.mats.iron += 1
-      showToast('得动身礼：杉木 +3 · 草药 +2 · 精铁 +1（即刻可兴建忠义堂！）', 3.4)
+      save.mats.timber += 2; save.mats.herb += 1
+      showToast('得动身礼：杉木 +2 · 草药 +1（还差少许银两与建材即可兴建忠义堂！）', 3.4)
     } else if (gid === 'gift_silver') {
-      save.totalSilver += 220
-      showToast('得动身礼：梁山启动纹银 +220！', 3.2)
+      save.totalSilver += 110
+      showToast('得动身礼：梁山启动纹银 +110！', 3.2)
     } else if (gid === 'gift_combat') {
-      const b1 = createItemInstance('sabre', 0, 1)
+      const b1 = createItemInstance('staff', 1, 1)
       const w1 = createItemInstance('sleepWine', 0, 1)
-      const w2 = createItemInstance('sleepWine', 0, 1)
-      save.stash.push(b1, w1, w2)
-      carryFromStash.push(b1.uid, w1.uid, w2.uid)
-      showToast('得动身礼：寒铁朴刀 + 蒙汗药酒×2（已备妥带入首局！）', 3.4)
+      save.stash.push(b1, w1)
+      carryFromStash.push(b1.uid, w1.uid)
+      showToast('得动身礼：粗铁哨棒 +1 与 蒙汗药酒×1（已备妥带入首局！）', 3.4)
     }
     save.openingGiftDone = true
     persistSave(save, true, '✓ 梁山立誓已存档')
@@ -1668,18 +1804,23 @@ function boot() {
     titleOpen = false
     titleScreenEl.classList.remove('open')
     closeSaveModal(); closePauseModal(); closeGuideModal()
-    const enterCampFlow = () => {
+    const enterCampFlow = (seamless = false) => {
       save.introSeen = true
       persistSave(save, false)
-      runSceneTransition('聚义', '梁山聚义寨', () => {
+      const launchCamp = () => {
         enterStrongholdCamp(null, '梁山名册', '', false)
         if (!save.openingGiftDone) openCampOpeningDialogue()
-      })
+      }
+      if (seamless) {
+        launchCamp()
+      } else {
+        runSceneTransition('聚义', '梁山聚义寨', launchCamp)
+      }
     }
     if (isFresh || !save.introSeen) {
-      openIntroPrologue(enterCampFlow)
+      openIntroPrologue(() => enterCampFlow(true))
     } else {
-      enterCampFlow()
+      enterCampFlow(false)
     }
   }
 
@@ -1760,8 +1901,8 @@ function boot() {
           ${menuHtml}
           <div style="font-size:22px;font-weight:900;color:var(--gold-hi)">${data.totalSilver} <span style="font-size:12px;color:var(--ivory-dim)">银</span></div>
           <div class="save-meta-list">
-            <span>梁山建设</span><b>${bLv} / 15 阶</b>
-            <span>梁山好汉</span><b>${data.hiredMercs.length} / 4 人</b>
+            <span>梁山建设</span><b>${bLv} / 30 阶</b>
+            <span>梁山好汉</span><b>${data.hiredMercs.length} / 5 人</b>
             <span>生还撤离</span><b>${data.extractCount} 次</b>
             <span>游玩时长</span><b>${formatPlayTime(data.playSeconds || 0)}</b>
           </div>
@@ -2800,31 +2941,158 @@ function boot() {
   }
 
   // =========================================================================
-  // SONG BRASS-WHEEL VAULT KEYPAD MODAL
+  // SONG BRASS-WHEEL VAULT KEYPAD MODAL (3 Crystal-Clear Breach Paths!)
   // =========================================================================
+  function getCompassDirectionCN(dx, dz) {
+    // World coordinates: -Z = 北, +Z = 南, +X = 东, -X = 西
+    const ang = Math.atan2(dx, -dz) // 0=北, PI/2=东, PI=南, -PI/2=西
+    const dirs = ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北']
+    const idx = Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8
+    return dirs[idx]
+  }
+
+  function findCodeNoteForVault(vaultId) {
+    return (world?.codeNotes || []).find((n) => n.vaultId === vaultId && !n.collected) || null
+  }
+
   function openVaultModal(container) {
     setHeldCursor(null)
     closeLiveLoot(); closeInventory(); closeEncounterDock(); closeShopModal()
     mapUI.toggleFullMap(false)
     activeVault = container
     const hasCode = knownCodes.has(container.vaultId)
+    if (!hasCode && container.vaultId) {
+      mapUI.trackedVaultIds.add(container.vaultId)
+    }
     vaultDigits = hasCode ? container.vaultCode.split('').map(Number) : [1, 1, 1, 1]
 
     document.getElementById('vault-title').textContent = `${container.vaultTitle} · 机关铜轮`
     const hintEl = document.getElementById('vault-hint')
-    if (hasCode) {
-      hintEl.innerHTML = highlightText(`【四位铜轮密押：${container.vaultCode}】 · 已自动对齐铜轮，可 0 警力无声开启！`, 'parch')
-    } else {
-      hintEl.innerHTML = highlightText(`尚缺四位密押 · 绕青蓝后门寻《密押账册》，或用【轰天雷】爆破；暴力砸锁将招来 +${BALANCE.wanted.forcedLockWantedGain}★ 警力！`, 'parch')
-    }
-    document.getElementById('btn-vault-smash').textContent = activeMapDef?.isTutorial
+    const wheelsEl = document.getElementById('vault-wheels')
+    const methodsEl = document.getElementById('vault-methods')
+    const codeActsEl = document.getElementById('vault-code-actions')
+    const smashLabel = activeMapDef?.isTutorial
       ? '暴力砸锁（惊动正门守库兵）'
       : `暴力砸锁 (+${BALANCE.wanted.forcedLockWantedGain}★警力)`
-    renderVaultWheels()
+    document.getElementById('btn-vault-smash').textContent = smashLabel
+
+    if (hasCode) {
+      hintEl.innerHTML = highlightText(`【四位铜轮密押：${container.vaultCode}】 · 密押已备齐并自动对齐，点击下方即可 0 警报无声开启！`, 'parch')
+      if (wheelsEl) wheelsEl.style.display = 'flex'
+      if (methodsEl) { methodsEl.style.display = 'none'; methodsEl.innerHTML = '' }
+      if (codeActsEl) codeActsEl.style.display = 'flex'
+      renderVaultWheels()
+    } else {
+      const note = findCodeNoteForVault(container.vaultId)
+      const fireBombFound = findCarryItemById('fireBomb')
+      const bombQty = fireBombFound ? (fireBombFound.arr[fireBombFound.idx]?.qty || 1) : 0
+      let noteDesc = '在附近屋舍外侧后墙或青蓝后门寻《密押账册》，拿到后再回此箱自动对码。'
+      if (note) {
+        const dx = note.x - hero.pos.x, dz = note.z - hero.pos.z
+        const dist = Math.max(1, Math.round(Math.hypot(dx, dz)))
+        const dir = getCompassDirectionCN(dx, dz)
+        noteDesc = `已感应【${note.title}】位于 <b>${dir}约 ${dist} 米</b> 案几处（小地图与地面已标出青玉「密」印）！`
+      }
+      hintEl.innerHTML = highlightText('此金库已落铜轮暗锁，无需猜密码——请从以下三种方式任选其一破开：', 'parch')
+      if (wheelsEl) wheelsEl.style.display = 'none'
+      if (codeActsEl) codeActsEl.style.display = 'none'
+      if (methodsEl) {
+        methodsEl.style.display = 'flex'
+        methodsEl.innerHTML = `
+          <div class="vault-method-card">
+            <div class="vault-method-info">
+              <div class="vault-method-title" style="color:#84f5df">法一 · 窃取密押（0 警报无声开库）</div>
+              <div class="vault-method-sub">${noteDesc}</div>
+            </div>
+            <button class="ds-btn parch" data-vault-act="track" style="flex-shrink:0">${note ? '追踪密押 ▸' : '明白'}</button>
+          </div>
+          <div class="vault-method-card bomb">
+            <div class="vault-method-info">
+              <div class="vault-method-title" style="color:#fad478">法二 · 轰天雷爆破（免密押立刻炸开）</div>
+              <div class="vault-method-sub">${bombQty > 0 ? `随身携有【轰天雷 ×${bombQty}】，可当场引爆直接炸开金库（会惊动附近守卫）` : '当前未携带【轰天雷】（行囊木箱/黑市可得）'}</div>
+            </div>
+            <button class="ds-btn" data-vault-act="bomb" ${bombQty > 0 ? '' : 'disabled'} style="flex-shrink:0;opacity:${bombQty > 0 ? 1 : 0.45}">引爆炸库</button>
+          </div>
+          <div class="vault-method-card smash">
+            <div class="vault-method-info">
+              <div class="vault-method-title" style="color:#ff9488">法三 · 暴力硬砸（立刻开启 · 触发警报）</div>
+              <div class="vault-method-sub">${activeMapDef?.isTutorial ? '强行撬碎铜锁立刻搜刮，但会立刻惊动门口守库兵！' : `强行撬碎铜锁立刻搜刮，但会触发 +${BALANCE.wanted.forcedLockWantedGain}★ 官府警力围剿！`}</div>
+            </div>
+            <button class="ds-btn crimson" data-vault-act="smash" style="flex-shrink:0">暴力砸锁</button>
+          </div>
+        `
+      }
+    }
     vaultModal.classList.add('open')
+    if (audio.playScrollOpen) audio.playScrollOpen()
   }
 
   function closeVaultModal() { activeVault = null; vaultModal.classList.remove('open') }
+
+  function executeVaultSmash() {
+    if (!activeVault) return
+    const target = activeVault
+    target.locked = false; closeVaultModal(); audio.playImpact(0.55)
+    effects.spawnSparks(target.x, target.y + 0.8, target.z, 26, '#ffe082', '#ff5428')
+    shakeMag = Math.max(shakeMag, 0.42)
+    const zone = getShopZoneAt(target.x, target.z)
+    if (zone) {
+      triggerShopSecurity(zone.shopId, `暴力砸开${target.vaultTitle}`, true)
+    } else if (activeMapDef?.isTutorial) {
+      for (const e of enemies) if (!e.dead && e.tutorialZone === 4) e.alertTo(hero.pos, true)
+      markTutorialStep('vaultOpened', 'loud')
+    } else {
+      for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - target.x, e.pos.z - target.z) < 34) e.alertTo(hero.pos, true)
+      addWanted(BALANCE.wanted.forcedLockWantedGain, `暴力砸开${target.vaultTitle}`)
+      spawnPoliceWave()
+    }
+    openLiveLoot(target)
+  }
+
+  function executeVaultFireBomb() {
+    if (!activeVault) return
+    const found = findCarryItemById('fireBomb')
+    if (!found) { showToast('未携带【轰天雷】！'); return }
+    const target = activeVault
+    consumeOneFromArr(found.arr, found.idx)
+    renderBottomBar()
+    target.locked = false
+    closeVaultModal()
+    const hitCnt = detonateFireBlast(target.x, target.y, target.z, 5.4, 74, '轰天雷')
+    const zone = getShopZoneAt(target.x, target.z)
+    if (zone) {
+      triggerShopSecurity(zone.shopId, `轰天雷炸开${target.vaultTitle}`, true)
+    } else if (activeMapDef?.isTutorial) {
+      for (const e of enemies) if (!e.dead && e.tutorialZone === 4) e.alertTo(hero.pos, true)
+      markTutorialStep('vaultOpened', 'loud')
+    } else {
+      addWanted(BALANCE.wanted.forcedLockWantedGain, `轰天雷炸开${target.vaultTitle}`)
+    }
+    showToast(`轰天雷直接炸开【${target.vaultTitle}】${hitCnt > 0 ? `并震创 ${hitCnt} 敌` : ''}！`, 3.4)
+    openLiveLoot(target)
+  }
+
+  document.getElementById('vault-methods')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-vault-act]')
+    if (!btn || !activeVault) return
+    const act = btn.dataset.vaultAct
+    if (act === 'track') {
+      const note = findCodeNoteForVault(activeVault.vaultId)
+      closeVaultModal()
+      if (note) {
+        mapUI.trackedVaultIds.add(note.vaultId)
+        mapUI.waypoint = { x: note.x, z: note.z }
+        const dist = Math.max(1, Math.round(Math.hypot(note.x - hero.pos.x, note.z - hero.pos.z)))
+        const dir = getCompassDirectionCN(note.x - hero.pos.x, note.z - hero.pos.z)
+        audio.playChime(659.25)
+        showToast(`已标出【${note.title}】方位（${dir} ${dist} 米）！循青玉「密」印前往拿码再回来开箱`, 4.5)
+      }
+    } else if (act === 'bomb') {
+      executeVaultFireBomb()
+    } else if (act === 'smash') {
+      executeVaultSmash()
+    }
+  })
 
   function renderVaultWheels() {
     document.getElementById('vault-wheels').innerHTML = vaultDigits.map((d, idx) => `
@@ -2861,25 +3129,7 @@ function boot() {
       showToast('铜轮卡滞，密押不对！请绕后门寻密押账册，或暴力砸锁', 2.6)
     }
   })
-  document.getElementById('btn-vault-smash').addEventListener('click', () => {
-    if (!activeVault) return
-    const target = activeVault
-    target.locked = false; closeVaultModal(); audio.playImpact(0.55)
-    effects.spawnSparks(target.x, target.y + 0.8, target.z, 26, '#ffe082', '#ff5428')
-    shakeMag = Math.max(shakeMag, 0.42)
-    const zone = getShopZoneAt(target.x, target.z)
-    if (zone) {
-      triggerShopSecurity(zone.shopId, `暴力砸开${target.vaultTitle}`, true)
-    } else if (activeMapDef?.isTutorial) {
-      for (const e of enemies) if (!e.dead && e.tutorialZone === 4) e.alertTo(hero.pos, true)
-      markTutorialStep('vaultOpened', 'loud')
-    } else {
-      for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - target.x, e.pos.z - target.z) < 34) e.alertTo(hero.pos, true)
-      addWanted(BALANCE.wanted.forcedLockWantedGain, `暴力砸开${target.vaultTitle}`)
-      spawnPoliceWave()
-    }
-    openLiveLoot(target)
-  })
+  document.getElementById('btn-vault-smash').addEventListener('click', executeVaultSmash)
 
   // =========================================================================
   // IN-WORLD SHOPKEEPER TRADE & GTA LOUD ROBBERY MODAL
@@ -2898,7 +3148,8 @@ function boot() {
   function renderShopModal() {
     if (!activeShop) return
     const sellMult = getSellPriceMultiplier(save.camp)
-    const buyMult = BALANCE.economy.buyPriceMult
+    const tavernBuyDisc = (save.camp?.tavern || 0) >= 4 ? 0.88 : (save.camp?.tavern || 0) >= 2 ? 0.95 : 1.0
+    const buyMult = BALANCE.economy.buyPriceMult * tavernBuyDisc
     document.getElementById('shop-title').textContent = activeShop.shopTitle
     document.getElementById('shop-sub').textContent = `销赃倍率 ${(sellMult * 100).toFixed(0)}% · 仅用随身盘缠`
     document.getElementById('shop-silver-lbl').textContent = `随身盘缠 ${raidSilver} 银`
@@ -3955,7 +4206,8 @@ function boot() {
     }
 
     const stock = activeBmVendorId === 'armory' ? BM_ARMORY_STOCK : BM_PROVISIONS_STOCK
-    const buyMult = BALANCE.economy.buyPriceMult
+    const tavernBuyDisc = (save.camp?.tavern || 0) >= 4 ? 0.88 : (save.camp?.tavern || 0) >= 2 ? 0.95 : 1.0
+    const buyMult = BALANCE.economy.buyPriceMult * tavernBuyDisc
     const maxCap = getMaxStashCap()
     document.getElementById('bm-v-sub').textContent = activeBmVendorId === 'armory'
       ? '破局奇物工具与精良兵刃冬甲 · 购入直入梁山私库并勾选带出'
@@ -4101,7 +4353,8 @@ function boot() {
 
   function getItemRepairCost(inst) {
     const def = getItemDef(inst)
-    return Math.max(30, Math.round((def ? def.value : 100) * BALANCE.economy.repairCostRatio))
+    const smithDiscount = (save.camp?.smith || 0) >= 4 ? 0.5 : 1.0
+    return Math.max(25, Math.round((def ? def.value : 100) * BALANCE.economy.repairCostRatio * smithDiscount))
   }
 
   function repairStashItem(idx) {
@@ -4133,7 +4386,7 @@ function boot() {
     }
     const smithLv = save.camp.smith || 0
     const curLv = inst.forgeLevel || 0
-    if (curLv >= smithLv || curLv >= 3) return false
+    if (curLv >= smithLv || curLv >= 5) return false
     const rawCost = getForgeCost(curLv)
     const ironCost = smithLv >= 2 ? Math.max(1, rawCost.iron - 1) : rawCost.iron
     if (save.totalSilver < rawCost.silver || save.mats.iron < ironCost) {
@@ -4246,7 +4499,7 @@ function boot() {
         ` : ''}
       </div>
       <button class="ds-btn ${isMax ? '' : canAfford ? 'crimson' : ''} pd-hero-btn" data-pd-build="${bDef.id}" ${isMax || !canAfford ? 'disabled' : ''}>
-        ${isMax ? '已落成顶阶 ★★★' : lv === 0 ? `兴建 ${bDef.name} Lv.1` : `扩建升至 Lv.${lv + 1}`}
+        ${isMax ? '已落成顶阶 ★★★★★' : lv === 0 ? `兴建 ${bDef.name} Lv.1` : `扩建升至 Lv.${lv + 1}`}
       </button>
     `
   }
@@ -5103,13 +5356,15 @@ function boot() {
     hero.spawnAt(activeMapDef.playerSpawn.x, activeMapDef.playerSpawn.z, hFn)
     hero.facing = Math.PI * 0.92
 
-    const clinicLv = save.camp?.clinic || 0
-    const refugeeLv = Math.max(1, save.camp?.refugee || 1)
-    hero.maxHp = BALANCE.hero.baseMaxHp + ([0, 18, 38, 60][clinicLv] || 0) + (refugeeLv >= 3 ? 15 : 0)
+    const clinicLv = Math.min(5, save.camp?.clinic || 0)
+    const refugeeLv = Math.max(1, Math.min(5, save.camp?.refugee || 1))
+    const smithLv = Math.min(5, save.camp?.smith || 0)
+    hero.maxHp = BALANCE.hero.baseMaxHp + ([0, 12, 26, 42, 62, 85][clinicLv] || 0) + ([0, 0, 0, 14, 26, 40][refugeeLv] || 0)
     hero.hp = hero.maxHp
     if (refugeeLv >= 2) hero.warmth = 100
-    if ((save.camp?.smith || 0) >= 3) {
-      hero.activeBuff = { id: 'smithEdge', name: '神兵锋锐', duration: 90, remaining: 90, dmgMult: 1.15, speedMult: 1.04 }
+    if (smithLv >= 3) {
+      const dmgB = smithLv >= 5 ? 1.14 : 1.06
+      hero.activeBuff = { id: 'smithEdge', name: smithLv >= 5 ? '神兵极锋' : '神兵锋锐', duration: 90, remaining: 90, dmgMult: dmgB, speedMult: 1.04 }
     }
     prevHp = hero.hp; prevWarmth = hero.warmth
 
@@ -5175,7 +5430,8 @@ function boot() {
     for (const enc of encounters) enc.npcObj = buildEncounterNpc(scene, globalUniforms, enc, hFn)
 
     const maxMerc = getMaxDeployableMercs(save.camp)
-    const hallBoost = (save.camp?.hall || 0) >= 3 ? 1.25 : 1.0
+    const hallLv = save.camp?.hall || 0
+    const hallBoost = hallLv >= 5 ? 1.35 : hallLv >= 4 ? 1.26 : hallLv >= 3 ? 1.18 : 1.0
     allies = []
     save.deployedMercs.slice(0, maxMerc).forEach((mId, idx) => {
       const mSpec = MERCENARIES.find((m) => m.id === mId)
@@ -5197,8 +5453,8 @@ function boot() {
       backpack: createItemInstance('sackPack'),
     }
     belt = [
-      mkFree('bing', refugeeLv >= 1 ? 2 : 1),
-      mkFree(clinicLv >= 2 ? 'salve' : 'bandage', refugeeLv >= 2 && clinicLv < 2 ? 2 : 1),
+      mkFree('bing', refugeeLv >= 5 ? 3 : refugeeLv >= 1 ? 2 : 1),
+      mkFree(clinicLv >= 5 ? 'elixir' : clinicLv >= 2 ? 'salve' : 'bandage', refugeeLv >= 2 && clinicLv < 2 ? 2 : 1),
       mkFree('lime', 1),
       (save.camp?.smith || 0) >= 2 ? mkFree('fireBomb', 1) : null,
     ]
@@ -5246,16 +5502,21 @@ function boot() {
     }
 
     syncHeroGear()
-    if (refugeeLv >= 3) hero.coldResist = Math.min(0.85, hero.coldResist + 0.22)
+    const refColdBonus = [0, 0, 0, 0.16, 0.28, 0.38][refugeeLv] || 0
+    const clinicColdBonus = clinicLv >= 4 ? 0.12 : 0
+    if (refColdBonus + clinicColdBonus > 0) hero.coldResist = Math.min(0.88, hero.coldResist + refColdBonus + clinicColdBonus)
     raidTime = 0; raidKills = 0; raidEncountersDone = 0
     wantedStars = 0; wantedWaveTimer = 14; wantedCooldownTimer = 0; wantedCombatEscCd = 0
     pendingShopAlarm = null; alertedShops.clear()
     updateWantedHUD(false); updateSecurityBanner()
 
     knownCodes = new Set()
-    const tavernLv = activeMapDef.isTutorial ? 0 : (save.camp?.tavern || 0)
+    mapUI.trackedVaultIds.clear()
+    mapUI.activeCodeNotes = world.codeNotes || []
+    const tavernLv = activeMapDef.isTutorial ? 0 : Math.min(5, save.camp?.tavern || 0)
+    const revealVaultCnt = [0, 1, 1, 2, 2, 3][tavernLv] || 0
     const allVaultOrder = activeMapDef.vaultOrder || ['silk', 'tax', 'shrine']
-    for (let i = 0; i < Math.min(allVaultOrder.length, tavernLv); i++) knownCodes.add(allVaultOrder[i])
+    for (let i = 0; i < Math.min(allVaultOrder.length, revealVaultCnt); i++) knownCodes.add(allVaultOrder[i])
 
     stealthToggle = false; liveLoot = null; extracting = null; moodOverride = null
     activeVault = null; activeShop = null
@@ -5288,7 +5549,8 @@ function boot() {
     audio.unlock()
     const targetMap = getMapById(mapId || save.selectedMapId || 'cangzhou')
     save.selectedMapId = targetMap.id
-    if ((save.camp?.hall || 0) >= 3) { save.totalSilver += 120 }
+    const hallLvStart = save.camp?.hall || 0
+    if (hallLvStart >= 3) { save.totalSilver += hallLvStart >= 5 ? 180 : 90 }
     save.raidCount = (save.raidCount || 0) + 1
     markGuideStep('departRaid')
     persistSave(save, false)
@@ -5398,10 +5660,9 @@ function boot() {
         save.tutorialDone = true
         save.selectedMapId = 'cangzhou'
         if (firstClear) {
-          save.totalSilver += 150
-          save.mats.timber += 2
-          save.mats.iron += 1
-          notes.push({ color: '#96f5da', html: '✦ 首通【雪径试剑】教学演武：赏纹银 +150 · 杉木 +2 · 精铁 +1，沧州大荒已备妥！' })
+          save.totalSilver += 90
+          save.mats.timber += 1
+          notes.push({ color: '#96f5da', html: '✦ 首通【雪径试剑】教学演武：赏纹银 +90 · 杉木 +1，沧州大荒已备妥！' })
         } else {
           notes.push({ color: '#96f5da', html: '✦ 【雪径试剑】演武圆满归寨，随行战利品悉数入库！' })
         }
@@ -5418,11 +5679,11 @@ function boot() {
         const settled = Math.min(rCap - beforeCnt, raidRescuedRefugees)
         save.refugeeCount = Math.min(rCap, beforeCnt + raidRescuedRefugees)
         save.totalRescued = (save.totalRescued || 0) + raidRescuedRefugees
-        const rSilver = raidRescuedRefugees * (rLv >= 3 ? 65 : rLv >= 2 ? 50 : 40)
+        const rSilver = raidRescuedRefugees * ([25, 25, 35, 42, 50, 60][Math.min(5, rLv)] || 25)
         save.totalSilver += rSilver
         const bonusParts = [`+${rSilver} 银谢礼`]
-        if (rLv >= 2) { save.mats.timber += 1; save.mats.herb += 1; bonusParts.push('杉木+1 · 草药+1') }
-        if (rLv >= 3) {
+        if (rLv >= 3) { save.mats.timber += 1; save.mats.herb += 1; bonusParts.push('杉木+1 · 草药+1') }
+        if (rLv >= 4) {
           const tPool = ['sleepWine', 'signalArrow', 'ironKey', 'fireBomb']
           const giftId = tPool[Math.floor(Math.random() * tPool.length)]
           pushItemToStash(createItemInstance(giftId), { allowOverflow: true })
@@ -5872,6 +6133,13 @@ function boot() {
   }
 
   function triggerContextInteract() {
+    if (hero && world) {
+      activeInteract = sceneMode === 'camp'
+        ? findNearestCampInteraction()
+        : sceneMode === 'blackmarket'
+          ? findNearestBlackMarketInteraction()
+          : findNearestRaidInteraction()
+    }
     if (!activeInteract) return
     if (sceneMode === 'camp') {
       if (activeInteract.type === 'campGate') openDepartModal()
@@ -5902,10 +6170,18 @@ function boot() {
     if (activeInteract.type === 'codeNote') {
       const note = activeInteract.target
       note.collected = true; knownCodes.add(note.vaultId); audio.playChime(659.25)
+      mapUI.trackedVaultIds.delete(note.vaultId)
+      const matchVault = (world?.lootContainers || []).find((c) => c.vaultId === note.vaultId && c.locked)
+      if (matchVault) {
+        mapUI.waypoint = { x: matchVault.x, z: matchVault.z }
+      }
       markGuideStep('heistInteract')
       markTutorialStep('codeStolen')
       mapUI.spawnFloatingText(hero.pos, `窃得暗码 ${note.code}`, '#f2cf78')
-      showToast(`窃得【${note.title}】：四位铜轮密押为 ${note.code}！现可绕北后门无声开启对应金库！`, 4.4)
+      const vaultBackTip = matchVault
+        ? `已标出回【${matchVault.vaultTitle}】路线，靠近按 [E] 一键无声解锁！`
+        : '现可无声开启对应金库！'
+      showToast(`窃得【${note.title}】：四位铜轮密押 ${note.code}！${vaultBackTip}`, 4.6)
     } else if (activeInteract.type === 'shop') {
       markGuideStep('heistInteract')
       const shop = activeInteract.target
@@ -6245,9 +6521,15 @@ function boot() {
         worldPos: new THREE.Vector3(world.wineStand.x, world.wineStand.y + 1.85, world.wineStand.z),
       }
     }
+    // Pick whichever nearby interactive object (codeNote, vault/loot, shopkeeper, encounter) is closest to the hero!
+    let bestObj = null
+    let bestDist = Infinity
     for (const n of world.codeNotes) {
-      if (!n.collected && Math.hypot(hero.pos.x - n.x, hero.pos.z - n.z) <= 2.95) {
-        return { type: 'codeNote', target: n, shortLabel: `密押 · ${n.title}`, worldPos: new THREE.Vector3(n.x, n.y + 0.9, n.z) }
+      if (n.collected) continue
+      const d = Math.hypot(hero.pos.x - n.x, hero.pos.z - n.z)
+      if (d <= 2.95 && d < bestDist) {
+        bestDist = d
+        bestObj = { type: 'codeNote', target: n, shortLabel: `密押 · ${n.title}`, worldPos: new THREE.Vector3(n.x, n.y + 0.9, n.z) }
       }
     }
     for (const s of world.shopkeepers) {
@@ -6255,13 +6537,11 @@ function boot() {
       if (npc && npc.hidden) continue
       const sx = npc ? npc.pos.x : s.x
       const sz = npc ? npc.pos.z : s.z
-      if (Math.hypot(hero.pos.x - sx, hero.pos.z - sz) <= 3.4) {
-        const stLbl = npc && npc.state === 'flee_bell'
-          ? `制伏 · ${s.name}`
-          : npc && npc.state === 'cower'
-            ? `${s.name}`
-            : `${s.name}`
-        return {
+      const d = Math.hypot(hero.pos.x - sx, hero.pos.z - sz)
+      if (d <= 3.4 && d < bestDist) {
+        bestDist = d
+        const stLbl = npc && npc.state === 'flee_bell' ? `制伏 · ${s.name}` : `${s.name}`
+        bestObj = {
           type: 'shop', target: s,
           shortLabel: stLbl,
           worldPos: new THREE.Vector3(sx, (npc ? npc.pos.y : getRaidHeight(sx, sz) + (s.yOffset || 0)) + 2.55, sz),
@@ -6270,28 +6550,30 @@ function boot() {
     }
     for (const enc of encounters) {
       if (enc.npcObj && enc.npcObj.hidden) continue
+      if (enc.resolved) continue
       const ex = enc.npcObj ? enc.npcObj.pos.x : enc.x
       const ez = enc.npcObj ? enc.npcObj.pos.z : enc.z
-      if (!enc.resolved && Math.hypot(hero.pos.x - ex, hero.pos.z - ez) <= 3.3) {
-        return { type: 'encounter', target: enc, shortLabel: `${enc.npcName}`, worldPos: new THREE.Vector3(ex, (enc.npcObj ? enc.npcObj.pos.y : getRaidHeight(ex, ez) + (enc.yOffset || 0)) + 2.55, ez) }
+      const d = Math.hypot(hero.pos.x - ex, hero.pos.z - ez)
+      if (d <= 3.3 && d < bestDist) {
+        bestDist = d
+        bestObj = { type: 'encounter', target: enc, shortLabel: `${enc.npcName}`, worldPos: new THREE.Vector3(ex, (enc.npcObj ? enc.npcObj.pos.y : getRaidHeight(ex, ez) + (enc.yOffset || 0)) + 2.55, ez) }
       }
     }
-    let bestC = null, bestD = 3.1
     for (const c of world.lootContainers) {
       if (c.items.length === 0) continue
       const d = Math.hypot(hero.pos.x - c.x, hero.pos.z - c.z)
-      if (d < bestD) { bestD = d; bestC = c }
-    }
-    if (bestC) {
-      return {
-        type: bestC.locked ? 'vault' : 'loot', target: bestC,
-        shortLabel: bestC.locked
-          ? `金库 · ${bestC.vaultTitle}`
-          : bestC.isShopDisplay ? `窃取 · ${bestC.name}` : `${bestC.name}`,
-        worldPos: new THREE.Vector3(bestC.x, bestC.y + 1.4, bestC.z),
+      if (d <= 3.1 && d < bestDist) {
+        bestDist = d
+        bestObj = {
+          type: c.locked ? 'vault' : 'loot', target: c,
+          shortLabel: c.locked
+            ? `金库 · ${c.vaultTitle}`
+            : c.isShopDisplay ? `窃取 · ${c.name}` : `${c.name}`,
+          worldPos: new THREE.Vector3(c.x, c.y + 1.4, c.z),
+        }
       }
     }
-    return null
+    return bestObj
   }
 
   function getCurrentAreaName() {
@@ -6398,10 +6680,11 @@ function boot() {
     getWuxiaCursors: () => WUXIA_CURSORS,
     openIntroPrologue,
     openCampOpeningDialogue,
-    setCutsceneIdx(idx) {
+    setCutsceneIdx(idx, instant = false) {
       if (!cutsceneOpen) openIntroPrologue(null)
       cutsceneIdx = Math.max(0, Math.min(OPENING_CUTSCENES.length - 1, idx))
       renderCutsceneUI()
+      if (instant) revealAllCutsceneLinesNow()
     },
     selectMap(mapId) {
       save.selectedMapId = getMapById(mapId).id
@@ -6491,7 +6774,7 @@ function boot() {
       return true
     },
     upgradeRefugeeDemo(targetLv = 3) {
-      save.camp.refugee = Math.max(1, Math.min(3, targetLv))
+      save.camp.refugee = Math.max(1, Math.min(5, targetLv))
       save.refugeeCount = Math.min(getRefugeeCapacity(save.camp), targetLv >= 3 ? 11 : targetLv >= 2 ? 7 : 3)
       save.totalRescued = Math.max(save.totalRescued || 0, targetLv >= 3 ? 8 : 4)
       save.refugeeGiftPending = true
@@ -6544,6 +6827,8 @@ function boot() {
     heroRef() { return hero },
     alliesRef() { return allies },
     enemiesRef() { return enemies },
+    worldRef() { return world },
+    mapUiRef() { return mapUI },
     audioRef() { return audio },
     skillMgrRef() { return skillMgr },
     setCarrySilver(n) { carrySilver = Math.max(0, Math.min(save.totalSilver || 0, Number(n) || 0)); return carrySilver },
@@ -6958,7 +7243,7 @@ function boot() {
         prevHp = hero.hp; prevWarmth = hero.warmth
         hero.update(dt, moveInput, sprinting, crouching, world, enemies, callbacks, liveMood)
 
-        const wtVision = [1.0, 1.25, 1.5, 1.65][save.camp?.watchtower || 0] || 1.0
+        const wtVision = [1.0, 1.15, 1.30, 1.45, 1.60, 1.75][Math.min(5, save.camp?.watchtower || 0)] || 1.0
         mapUI.explore(hero.pos.x, hero.pos.z, (liveMood.id === 'blizzardNight' ? 18 : 24) * wtVision)
 
         const worldDt = dt * (skillMgr ? skillMgr.cinema.worldTimeScale : 1.0)
@@ -7244,7 +7529,7 @@ function boot() {
     const sPitch = skillMgr ? skillMgr.cinema.pitchDelta : 0
     pixelRenderer.updateCamera(camTarget, camYaw, camPitch + sPitch, Math.max(6.8, camZoom + sZoom), shakeOffset)
     pixelRenderer.render(scene, camTarget, world.waterMeshes)
-    if (cutsceneOpen) drawSepiaCutsceneFrame(cutsceneCanvas, cutsceneIdx, simTime, getCharacterPixelPortrait)
+    if (cutsceneOpen) drawOpeningAtmosphere(cutsceneCanvas, cutsceneIdx, simTime)
 
     if (!titleOpen) {
       const shownInteract = isBlockingModalOpen() ? null : activeInteract

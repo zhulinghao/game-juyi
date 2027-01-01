@@ -217,42 +217,42 @@ export const ITEMS = {
     desc: '超大容量行军大背囊，足足 28 格搜空整座当铺！',
   },
 
-  // === 夺宝奇珍 (Extraction Loot — 含高价「大件重宝」负重逃亡体验!) ===
+  // === 夺宝奇珍 (Extraction Loot — 克制估值曲线，拉长建寨与好汉成长节奏!) ===
   silverBit: {
-    id: 'silverBit', name: '散碎纹银', type: 'treasure', rarity: 'common', value: 130,
-    desc: '官差与流寇随身碎银（估值 130 银）。',
+    id: 'silverBit', name: '散碎纹银', type: 'treasure', rarity: 'common', value: 85,
+    desc: '官差与流寇随身碎银（估值 85 银）。',
   },
   ingot: {
-    id: 'ingot', name: '五十两官银锭', type: 'treasure', rarity: 'uncommon', value: 360,
-    desc: '大名府官印足色银锭（估值 360 银）。',
+    id: 'ingot', name: '五十两官银锭', type: 'treasure', rarity: 'uncommon', value: 220,
+    desc: '大名府官印足色银锭（估值 220 银）。',
   },
   jadePendant: {
-    id: 'jadePendant', name: '羊脂双鱼玉佩', type: 'treasure', rarity: 'rare', value: 580,
-    desc: '达官贴身白玉佩（估值 580 银）。',
+    id: 'jadePendant', name: '羊脂双鱼玉佩', type: 'treasure', rarity: 'rare', value: 360,
+    desc: '达官贴身白玉佩（估值 360 银）。',
   },
   porcelain: {
-    id: 'porcelain', name: '官窑青花玉壶春', type: 'treasure', rarity: 'rare', value: 820,
-    desc: '御窑稀世青花名瓷（估值 820 银）。',
+    id: 'porcelain', name: '官窑青花玉壶春', type: 'treasure', rarity: 'rare', value: 520,
+    desc: '御窑稀世青花名瓷（估值 520 银）。',
   },
   secretLetter: {
-    id: 'secretLetter', name: '高俅生辰纲密函', type: 'treasure', rarity: 'epic', value: 1240,
-    desc: '火漆封口的贪腐罪证密信（估值 1,240 银）。',
+    id: 'secretLetter', name: '高俅生辰纲密函', type: 'treasure', rarity: 'epic', value: 780,
+    desc: '火漆封口的贪腐罪证密信（估值 780 银）。',
   },
   jadeGuanyin: {
-    id: 'jadeGuanyin', name: '蔡京寿礼玉观音', type: 'treasure', rarity: 'epic', value: 1560, isHeavy: true,
-    desc: '【大件重宝】当铺镇店玉佛！怀揣时移速微降、脚步声加重，带回价值连城（1,560 银）。',
+    id: 'jadeGuanyin', name: '蔡京寿礼玉观音', type: 'treasure', rarity: 'epic', value: 1050, isHeavy: true,
+    desc: '【大件重宝】当铺镇店玉佛！怀揣时移速微降、脚步声加重，带回价值连城（1,050 银）。',
   },
   goldChalice: {
-    id: 'goldChalice', name: '赤金蟠龙酒爵', type: 'treasure', rarity: 'epic', value: 1680,
-    desc: '生辰纲御赐赤金贡爵（估值 1,680 银）。',
+    id: 'goldChalice', name: '赤金蟠龙酒爵', type: 'treasure', rarity: 'epic', value: 1180,
+    desc: '生辰纲御赐赤金贡爵（估值 1,180 银）。',
   },
   goldBox: {
-    id: 'goldBox', name: '生辰纲十万贯金匣', type: 'treasure', rarity: 'legendary', value: 2780, isHeavy: true,
-    desc: '【大件重宝】生辰纲头号金匣！沉重显眼，建议尽快杀向撤离点或锁入暗袋（2,780 银）。',
+    id: 'goldBox', name: '生辰纲十万贯金匣', type: 'treasure', rarity: 'legendary', value: 1850, isHeavy: true,
+    desc: '【大件重宝】生辰纲头号金匣！沉重显眼，建议尽快杀向撤离点或锁入暗袋（1,850 银）。',
   },
   heavenSeal: {
-    id: 'heavenSeal', name: '镇岳玉印', type: 'treasure', rarity: 'legendary', value: 3680, isHeavy: true,
-    desc: '【大件重宝】大名府税库密藏传说玉印，怀揣有负重压迫感，估值 3,680 银！',
+    id: 'heavenSeal', name: '镇岳玉印', type: 'treasure', rarity: 'legendary', value: 2400, isHeavy: true,
+    desc: '【大件重宝】大名府税库密藏传说玉印，怀揣有负重压迫感，估值 2,400 银！',
   },
 }
 
@@ -325,15 +325,15 @@ export function getItemDef(instOrId) {
   if (lv <= 0 && !instOrId.damaged) return base
   const out = { ...base, name: `${dmgPrefix}${base.name}${lv > 0 ? ` +${lv}` : ''}`, forgeLevel: lv, damaged: Boolean(instOrId.damaged) }
   if (base.type === 'weapon') {
-    out.dmgMult = Number((base.dmgMult * (1 + lv * 0.14)).toFixed(2))
-    out.value = Math.round(base.value * (1 + lv * 0.35))
+    out.dmgMult = Number((base.dmgMult * (1 + lv * 0.12)).toFixed(2))
+    out.value = Math.round(base.value * (1 + lv * 0.30))
   } else if (base.type === 'armor') {
-    out.dmgReduce = Math.min(0.72, Number((base.dmgReduce + lv * 0.06).toFixed(2)))
-    out.coldResist = Math.min(0.85, Number(((base.coldResist || 0) + lv * 0.08).toFixed(2)))
-    out.value = Math.round(base.value * (1 + lv * 0.35))
+    out.dmgReduce = Math.min(0.74, Number((base.dmgReduce + lv * 0.045).toFixed(2)))
+    out.coldResist = Math.min(0.88, Number(((base.coldResist || 0) + lv * 0.06).toFixed(2)))
+    out.value = Math.round(base.value * (1 + lv * 0.30))
   } else if (base.type === 'backpack') {
-    out.slots = Math.min(32, base.slots + lv * 2)
-    out.value = Math.round(base.value * (1 + lv * 0.35))
+    out.slots = Math.min(36, base.slots + lv * 2)
+    out.value = Math.round(base.value * (1 + lv * 0.30))
   }
   return out
 }

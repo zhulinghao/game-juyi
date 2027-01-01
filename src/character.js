@@ -2594,13 +2594,24 @@ export class EnemyAgent {
       }
     }
 
-    // Check if an active Mercenary Ally is closer and fighting us!
-    let closestAlly = null, closestAllyD = 9.0
+    if (this.aggroAllyTimer > 0) {
+      this.aggroAllyTimer = Math.max(0, this.aggroAllyTimer - dt)
+      if (this.aggroAllyTimer <= 0 || !this.aggroAlly || this.aggroAlly.downed) this.aggroAlly = null
+    }
+    // Check if an active Mercenary Ally (including ranged archers shooting us!) draws our aggro!
+    let closestAlly = null, closestAllyD = 12.5
     if (this.alertState === 'combat' && allies && allies.length) {
-      for (const al of allies) {
-        if (al.downed) continue
-        const da = Math.hypot(al.pos.x - this.pos.x, al.pos.z - this.pos.z)
-        if (da < closestAllyD && da < distHero * 0.85) { closestAllyD = da; closestAlly = al }
+      if (this.aggroAlly && !this.aggroAlly.downed) {
+        const dAggro = Math.hypot(this.aggroAlly.pos.x - this.pos.x, this.aggroAlly.pos.z - this.pos.z)
+        if (dAggro < 15.5) { closestAlly = this.aggroAlly; closestAllyD = dAggro }
+      }
+      if (!closestAlly) {
+        for (const al of allies) {
+          if (al.downed) continue
+          const da = Math.hypot(al.pos.x - this.pos.x, al.pos.z - this.pos.z)
+          const bias = al.ranged ? 1.05 : 0.88
+          if (da < closestAllyD && da < distHero * bias) { closestAllyD = da; closestAlly = al }
+        }
       }
     }
 
@@ -3237,14 +3248,14 @@ export class ArrowSystem {
     this.geo = new THREE.BoxGeometry(0.08, 0.08, 0.95)
   }
 
-  spawnArrow(origin, dir, damage, team, shooterPos) {
+  spawnArrow(origin, dir, damage, team, shooterPos, shooterAlly = null) {
     const mesh = new THREE.Mesh(this.geo, team === 'ally' ? this.allyMat : this.enemyMat)
     mesh.position.copy(origin)
     mesh.rotation.y = Math.atan2(dir.x, dir.z)
     this.scene.add(mesh)
     this.arrows.push({
       mesh, pos: origin.clone(), dir: dir.clone().normalize(),
-      damage, team, shooterPos: shooterPos.clone(), life: 0, maxLife: 1.8,
+      damage, team, shooterPos: shooterPos.clone(), shooterAlly, life: 0, maxLife: 1.8,
     })
   }
 
@@ -3290,9 +3301,15 @@ export class ArrowSystem {
         }
       } else if (!remove && a.team === 'ally') {
         for (const en of enemies) {
-          if (!en.dead && segDistSq(prevX, prevZ, a.pos.x, a.pos.z, en.pos.x, en.pos.z) < 0.72 * 0.72) {
+          if (!en.dead && segDistSq(prevX, prevZ, a.pos.x, a.pos.z, en.pos.x, en.pos.z) < 0.54 * 0.54) {
             const killed = en.takeDamage(a.damage, a.shooterPos, false)
-            this.effects.spawnSparks(en.pos.x, en.pos.y + 1.35, en.pos.z, 12, '#a8f0b8', '#ffe48a')
+            if (!killed && a.shooterAlly && !a.shooterAlly.downed) {
+              // Ranged ally shots draw real counter-aggro so Hua Rong isn't untouchable!
+              en.aggroAlly = a.shooterAlly
+              en.aggroAllyTimer = 5.5
+              en.alertTo(a.shooterAlly.pos, true)
+            }
+            this.effects.spawnSparks(en.pos.x, en.pos.y + 1.35, en.pos.z, 10, '#a8f0b8', '#ffe48a')
             if (callbacks.onFloatingText) callbacks.onFloatingText(en.pos, `${a.damage}`, '#a8f0b8')
             if (killed && callbacks.onEnemyKilled) callbacks.onEnemyKilled(en, false)
             remove = true; break
@@ -3381,12 +3398,12 @@ export class MercenaryAlly {
     this.hitFlash = Math.max(0, this.hitFlash - dt * 6)
     this.rig.setHitFlash(this.hitFlash)
 
-    // Pick closest active hostile enemy within 15m of hero! (NEVER attack peaceful in-store guards!)
-    let target = null, bestD = this.ranged ? 17.5 : 13.5
+    // Pick closest active hostile enemy within honest engagement range! (NEVER attack peaceful in-store guards!)
+    let target = null, bestD = this.ranged ? 12.2 : 12.8
     for (const en of enemies) {
       if (en.dead) continue
       if (en.neutralShopGuard && !en.shopHostile) continue
-      const isHostile = en.alertState === 'combat' || en.isPolice || (!hero.stealth && Math.hypot(en.pos.x - hero.pos.x, en.pos.z - hero.pos.z) < 8.5)
+      const isHostile = en.alertState === 'combat' || en.isPolice || (!hero.stealth && Math.hypot(en.pos.x - hero.pos.x, en.pos.z - hero.pos.z) < 7.8)
       if (!isHostile) continue
       const d = Math.hypot(en.pos.x - this.pos.x, en.pos.z - this.pos.z)
       if (d < bestD) { bestD = d; target = en }
@@ -3395,14 +3412,14 @@ export class MercenaryAlly {
     this.inCombat = Boolean(target)
     // Gentle companion recovery when warming beside a lit hearth out of combat!
     if (!this.inCombat && hero.nearFire && this.hp < this.maxHp) {
-      this.hp = Math.min(this.maxHp, this.hp + 6.5 * dt)
+      this.hp = Math.min(this.maxHp, this.hp + 5.5 * dt)
     }
-    const desiredRange = this.ranged ? 11.0 : 2.1
+    const desiredRange = this.ranged ? 8.2 : 2.1
     if (target) {
       const dx = target.pos.x - this.pos.x, dz = target.pos.z - this.pos.z
       const d = Math.hypot(dx, dz)
       this.facing = Math.atan2(dx, dz)
-      const skillRange = this.ranged ? 13.5 : this.id === 'wusong' ? 5.8 : 4.8
+      const skillRange = this.ranged ? 10.8 : this.id === 'wusong' ? 5.6 : 4.8
       if (skillMgr && this.spec.skillId && this.skillCd <= 0 && d <= skillRange) {
         const castOk = skillMgr.castSkill(this.spec.skillId, {
           caster: this, isHero: false,
@@ -3410,23 +3427,25 @@ export class MercenaryAlly {
           world, enemies, arrowSys, callbacks,
         })
         if (castOk) {
-          this.skillCd = this.ranged ? 11.5 : 9.8
+          this.skillCd = this.ranged ? 22.0 : 15.0
           this.swingTimer = 0.45
-          this.attackCd = Math.max(this.attackCd, 1.1)
+          this.attackCd = Math.max(this.attackCd, this.ranged ? 1.85 : 1.15)
         }
       } else if (d <= desiredRange && this.attackCd <= 0) {
         this.swingTimer = 0.34
-        this.attackCd = this.ranged ? 1.55 : 0.92
+        // Ranged marksman has honest draw cadence (2.35s) and loses rhythm under close pressure (<3.6m)!
+        this.attackCd = this.ranged ? (d < 3.6 ? 2.85 : 2.35) : 0.96
         if (this.ranged && this.audio.playBowShot) this.audio.playBowShot()
         else this.audio.playWhoosh(1.05)
         if (this.ranged && arrowSys) {
           arrowSys.spawnArrow(
             new THREE.Vector3(this.pos.x, this.pos.y + 1.45, this.pos.z),
             new THREE.Vector3(dx, 0, dz).normalize(),
-            this.damage, 'ally', this.pos,
+            this.damage, 'ally', this.pos, this,
           )
         } else {
           const killed = target.takeDamage(this.damage, this.pos, this.id === 'likui')
+          if (!killed) { target.aggroAlly = this; target.aggroAllyTimer = 4.0 }
           this.effects.spawnSparks(target.pos.x, target.pos.y + 1.35, target.pos.z, 12, '#ffe08a', '#ff7832')
           if (callbacks.onFloatingText) callbacks.onFloatingText(target.pos, `${this.damage}`, '#a8e8a8')
           if (killed && callbacks.onEnemyKilled) callbacks.onEnemyKilled(target, false)

@@ -14,12 +14,14 @@ export const CAMP_BUILDINGS = [
     short: '难民营',
     plotX: 0.72,
     plotY: 0.36,
-    maxLv: 3,
+    maxLv: 5,
     defaultLv: 1,
     levels: [
-      { silver: 0, timber: 0, iron: 0, herb: 0, effect: '默认落成 · 收容上限 6 名流民 · 每次出征赠热炊饼×1 · 救民归寨每户 +40 银谢礼' },
-      { silver: 150, timber: 2, iron: 0, herb: 1, effect: '扩建暖棚粥坊 · 收容上限 12 名流民 · 出征加赠止血麻布×1且暖意 100 · 救民反哺建材' },
-      { silver: 420, timber: 4, iron: 1, herb: 3, effect: '落成护民义仓 · 收容上限 24 名流民 · 气血上限 +15、失温减缓 22% · 归寨百姓献破局工具' },
+      { silver: 0, timber: 0, iron: 0, herb: 0, effect: '默认落成 · 收容上限 6 名流民 · 每次出征赠热炊饼×1 · 救民归寨每户 +25 银谢礼' },
+      { silver: 260, timber: 3, iron: 0, herb: 2, effect: '扩建暖棚粥坊 · 收容上限 10 名流民 · 出征加赠止血麻布×1且暖意 100 · 救民 +35 银' },
+      { silver: 680, timber: 6, iron: 2, herb: 4, effect: '落成护民义仓 · 收容上限 16 名流民 · 气血上限 +14、失温减缓 16% · 救民反哺建材' },
+      { silver: 1450, timber: 10, iron: 4, herb: 7, effect: '大兴济民坊 · 收容上限 24 名流民 · 气血上限 +26、失温减缓 28% · 百姓偶献奇物' },
+      { silver: 2800, timber: 15, iron: 7, herb: 11, effect: '万民安居义寨 · 收容上限 36 名流民 · 气血上限 +40、失温减缓 38% · 每局赠干粮伤药' },
     ],
   },
   {
@@ -28,11 +30,14 @@ export const CAMP_BUILDINGS = [
     short: '忠义堂',
     plotX: 0.52,
     plotY: 0.42,
-    maxLv: 3,
+    maxLv: 5,
+    defaultLv: 0,
     levels: [
-      { silver: 140, timber: 2, iron: 0, herb: 0, effect: '解锁佣兵与图二《大名府夜市》· 带 1 名好汉' },
-      { silver: 380, timber: 4, iron: 2, herb: 0, effect: '解锁图三《黄泥冈生辰纲》· 带 2 名好汉 · 私库 30 格' },
-      { silver: 780, timber: 6, iron: 4, herb: 2, effect: '好汉全员攻血 +25% · 每日领聚义军饷' },
+      { silver: 260, timber: 3, iron: 1, herb: 0, effect: '解锁招揽好汉与图二《大名府夜市》· 可带 1 名好汉出征' },
+      { silver: 680, timber: 6, iron: 3, herb: 0, effect: '解锁图三《黄泥冈生辰纲》· 可带 2 名好汉 · 暗袋扩至 2 格 · 私库 30 格' },
+      { silver: 1380, timber: 10, iron: 6, herb: 3, effect: '好汉全员攻血 +18% · 每次归寨领聚义军饷 +90 银' },
+      { silver: 2450, timber: 14, iron: 9, herb: 5, effect: '可带 3 名好汉同行 · 私库扩至 36 格 · 好汉全员攻血 +26%' },
+      { silver: 4100, timber: 20, iron: 14, herb: 8, effect: '聚义大纛满成 · 好汉全员攻血 +35% · 归寨领聚义军饷 +180 银' },
     ],
   },
   {
@@ -41,11 +46,14 @@ export const CAMP_BUILDINGS = [
     short: '铁匠炉',
     plotX: 0.28,
     plotY: 0.54,
-    maxLv: 3,
+    maxLv: 5,
+    defaultLv: 0,
     levels: [
-      { silver: 160, timber: 1, iron: 2, herb: 0, effect: '解锁装备锻造至 +1（兵刃/冬甲/行囊）' },
-      { silver: 420, timber: 2, iron: 4, herb: 0, effect: '解锁装备锻造至 +2 · 强化耗铁减少' },
-      { silver: 860, timber: 3, iron: 6, herb: 0, effect: '解锁神兵锻造至 +3 · 出征附带免费磨刀锋锐' },
+      { silver: 280, timber: 2, iron: 3, herb: 0, effect: '解锁装备锻造至 +1（兵刃/冬甲/行囊）' },
+      { silver: 720, timber: 4, iron: 6, herb: 0, effect: '解锁装备锻造至 +2 · 锻造精铁消耗减 1' },
+      { silver: 1480, timber: 7, iron: 10, herb: 0, effect: '解锁精兵锻造至 +3 · 出征兵刃附带锋锐 +6%' },
+      { silver: 2550, timber: 10, iron: 14, herb: 0, effect: '解锁名兵锻造至 +4 · 破损装备修缮费减半' },
+      { silver: 4200, timber: 14, iron: 20, herb: 0, effect: '解锁传说神兵锻造至 +5 · 出征兵刃附带锋锐 +14%' },
     ],
   },
   {
@@ -54,11 +62,14 @@ export const CAMP_BUILDINGS = [
     short: '安氏医馆',
     plotX: 0.75,
     plotY: 0.68,
-    maxLv: 3,
+    maxLv: 5,
+    defaultLv: 0,
     levels: [
-      { silver: 150, timber: 2, iron: 0, herb: 2, effect: '气血上限 +18 · 出征加赠止血麻布' },
-      { silver: 360, timber: 3, iron: 1, herb: 4, effect: '气血上限 +38 · 出征免费配白玉金疮药' },
-      { silver: 740, timber: 4, iron: 2, herb: 6, effect: '气血上限 +60 · 失温与流血抗性大增' },
+      { silver: 250, timber: 3, iron: 0, herb: 3, effect: '气血上限 +12 · 出征加赠止血麻布' },
+      { silver: 640, timber: 5, iron: 2, herb: 6, effect: '气血上限 +26 · 出征免费配白玉金疮药' },
+      { silver: 1320, timber: 8, iron: 3, herb: 10, effect: '气血上限 +42 · 流血与寒潮抗性提升' },
+      { silver: 2300, timber: 12, iron: 5, herb: 14, effect: '气血上限 +62 · 寒冬御寒再增 12%' },
+      { silver: 3800, timber: 16, iron: 8, herb: 20, effect: '气血上限 +85 · 出征附带九转还魂丹' },
     ],
   },
   {
@@ -67,11 +78,14 @@ export const CAMP_BUILDINGS = [
     short: '朱贵酒肆',
     plotX: 0.14,
     plotY: 0.78,
-    maxLv: 3,
+    maxLv: 5,
+    defaultLv: 0,
     levels: [
-      { silver: 160, timber: 2, iron: 0, herb: 1, effect: '销赃卖价 +15% · 开局探明 1 处宝库暗码' },
-      { silver: 400, timber: 4, iron: 1, herb: 2, effect: '销赃卖价 +28% · 开局探明 2 处宝库暗码' },
-      { silver: 820, timber: 5, iron: 2, herb: 3, effect: '销赃卖价 +42% · 探明全部 3 处官库暗码！' },
+      { silver: 260, timber: 3, iron: 0, herb: 2, effect: '销赃卖价 +6% · 开局探明 1 处官库暗码' },
+      { silver: 660, timber: 6, iron: 2, herb: 4, effect: '销赃卖价 +12% · 黑市进货享 95 折' },
+      { silver: 1360, timber: 9, iron: 4, herb: 6, effect: '销赃卖价 +18% · 开局探明 2 处官库暗码' },
+      { silver: 2350, timber: 13, iron: 6, herb: 9, effect: '销赃卖价 +25% · 黑市进货享 88 折' },
+      { silver: 3900, timber: 18, iron: 9, herb: 13, effect: '销赃卖价 +32% · 开局探明全部 3 处官库暗码！' },
     ],
   },
   {
@@ -80,11 +94,14 @@ export const CAMP_BUILDINGS = [
     short: '瞭望哨塔',
     plotX: 0.88,
     plotY: 0.42,
-    maxLv: 3,
+    maxLv: 5,
+    defaultLv: 0,
     levels: [
-      { silver: 130, timber: 2, iron: 1, herb: 0, effect: '探索视野 +25% · 官府警力增援延迟 +20%' },
-      { silver: 340, timber: 4, iron: 2, herb: 0, effect: '探索视野 +50% · 官府通缉消星提速 +30%' },
-      { silver: 700, timber: 6, iron: 3, herb: 0, effect: '开局标明三处劫案据点 · 警力延迟 +55%' },
+      { silver: 240, timber: 3, iron: 2, herb: 0, effect: '探索视野 +15% · 官府警力增援延迟 +15%' },
+      { silver: 600, timber: 6, iron: 4, herb: 0, effect: '探索视野 +30% · 中央密道免铁钥直通 · 消星提速 +20%' },
+      { silver: 1250, timber: 9, iron: 6, herb: 0, effect: '探索视野 +45% · 开局标明三处劫案据点 · 警力延迟 +35%' },
+      { silver: 2200, timber: 13, iron: 9, herb: 0, effect: '探索视野 +60% · 警力增援延迟 +50% · 消星提速 +40%' },
+      { silver: 3650, timber: 18, iron: 13, herb: 0, effect: '全境烽火满成 · 探索视野 +75% · 警力增援延迟 +65%' },
     ],
   },
 ]
@@ -96,7 +113,7 @@ export const MERCENARIES = [
     title: '拼命三郎',
     role: '贴身近卫',
     skillId: 'shixiu_triple_cleave',
-    hireCost: 220,
+    hireCost: 360,
     hp: 135,
     damage: 24,
     speed: 6.2,
@@ -112,7 +129,7 @@ export const MERCENARIES = [
     title: '鼓上蚤',
     role: '潜行摸金',
     skillId: 'shiqian_shadow_step',
-    hireCost: 260,
+    hireCost: 440,
     hp: 95,
     damage: 19,
     speed: 6.9,
@@ -122,23 +139,23 @@ export const MERCENARIES = [
     lootBonus: 0.20,
     color: '#4a5040',
     cloak: '#2a2e26',
-    desc: '感应 28 米密押、翻箱提速 40%、奇珍 +20% 赏银；绝学【踏雪无痕影】迷烟致盲并疾隐。',
+    desc: '感应 36 米密押、翻箱提速 40%、奇珍 +20% 赏银；绝学【踏雪无痕影】迷烟致盲并疾隐。',
   },
   {
     id: 'huarong',
     name: '花荣',
     title: '小李广',
-    role: '远程神箭',
+    role: '脆皮神箭',
     skillId: 'huarong_star_volley',
-    hireCost: 340,
-    hp: 115,
-    damage: 28,
-    speed: 6.0,
+    hireCost: 560,
+    hp: 76,
+    damage: 17,
+    speed: 5.4,
     weapon: 'bow',
     ranged: true,
     color: '#6b1e24',
     cloak: '#262932',
-    desc: '百步穿杨的神箭好汉！远程狙杀弓弩手；绝学【穿杨七星箭】唤起北斗星阵五箭贯射。',
+    desc: '中远程游击射手，身板较脆须避敌贴身；绝学【穿杨七星箭】唤起北斗星阵压制敌群。',
   },
   {
     id: 'wusong',
@@ -146,7 +163,7 @@ export const MERCENARIES = [
     title: '行者',
     role: '伏虎破阵',
     skillId: 'wusong_tiger_palm',
-    hireCost: 380,
+    hireCost: 680,
     hp: 175,
     damage: 32,
     speed: 6.4,
@@ -162,7 +179,7 @@ export const MERCENARIES = [
     title: '黑旋风',
     role: '狂战破阵',
     skillId: 'likui_whirlwind_axe',
-    hireCost: 420,
+    hireCost: 780,
     hp: 210,
     damage: 34,
     speed: 5.8,
@@ -190,28 +207,28 @@ export function getScaledBuildCost(bDef, nextLvIdx, traits = []) {
 
 export function getForgeCost(currentLv) {
   const m = BALANCE.economy.forgeCostMult
-  const baseSilver = [120, 280, 560][currentLv] || 999
-  const baseIron = [1, 2, 4][currentLv] || 9
+  const baseSilver = [180, 420, 820, 1450, 2300][currentLv] || 3200
+  const baseIron = [2, 4, 6, 9, 13][currentLv] || 16
   return {
-    silver: Math.max(20, Math.round(baseSilver * m)),
+    silver: Math.max(30, Math.round(baseSilver * m)),
     iron: Math.max(1, Math.round(baseIron * m)),
   }
 }
 
 export function getMaxDeployableMercs(camp) {
   const hLv = camp?.hall || 0
-  return hLv >= 2 ? 2 : hLv >= 1 ? 1 : 0
+  return hLv >= 4 ? 3 : hLv >= 2 ? 2 : hLv >= 1 ? 1 : 0
 }
 
 export function getRefugeeCapacity(camp) {
-  const rLv = Math.max(1, camp?.refugee || 1)
-  return rLv >= 3 ? 24 : rLv >= 2 ? 12 : 6
+  const rLv = Math.max(1, Math.min(5, camp?.refugee || 1))
+  return [6, 6, 10, 16, 24, 36][rLv] || 6
 }
 
 export function getSellPriceMultiplier(camp, traits = []) {
-  const tLv = camp?.tavern || 0
-  const bonus = tLv === 3 ? 0.42 : tLv === 2 ? 0.28 : tLv === 1 ? 0.15 : 0
-  const traitBonus = Array.isArray(traits) && traits.includes('fortune') ? 0.15 : 0
+  const tLv = Math.max(0, Math.min(5, camp?.tavern || 0))
+  const bonus = [0, 0.06, 0.12, 0.18, 0.25, 0.32][tLv] || 0
+  const traitBonus = Array.isArray(traits) && traits.includes('fortune') ? 0.10 : 0
   return BALANCE.economy.sellPriceMult + bonus + traitBonus
 }
 
