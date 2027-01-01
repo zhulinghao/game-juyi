@@ -903,6 +903,18 @@ export class MapAndLabelUI {
     }
 
     const htmlParts = []
+    // Diegetic Stage-Scoped World-Space Tutorial Floor Markers (zero clutter — only current stage!)
+    if (this.tutorialWorldSigns && this.tutorialWorldSigns.length) {
+      for (const s of this.tutorialWorldSigns) {
+        if (!s.mesh?.visible) continue
+        const p = toScreen(s.x, s.y, s.z)
+        if (!p || p.x < 60 || p.x > W - 60 || p.y < 60 || p.y > H - 90) continue
+        htmlParts.push(
+          `<div class="wtut-sign" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px;--tut-acc:${s.accent}"><div class="wtut-title">${s.title}</div><div class="wtut-sub">${s.sub}</div></div>`,
+        )
+      }
+    }
+
     if (activeInteract && activeInteract.worldPos) {
       const p = toScreen(activeInteract.worldPos.x, activeInteract.worldPos.y, activeInteract.worldPos.z)
       if (p) {

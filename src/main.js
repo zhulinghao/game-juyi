@@ -219,7 +219,9 @@ function boot() {
   let keybindsModalOpen = false
   let listeningKeybindId = null
   let keybinds = loadKeybinds()
-  let tutorialProgress = { looted: false, secured: false, fought: false, vaultOrCode: false }
+  let tutorialStage = 0 // 0=loot, 1=secure, 2=dodge, 3=combat, 4=vault/code, 5=extract
+  let tutorialHealTipped = false
+  let tutorialPrevDodgeState = false
   let openSlipMenu = null
   let pendingDeleteSlot = null
   let pendingImportSlot = null
@@ -912,17 +914,36 @@ function boot() {
 
   guideTrackerEl.addEventListener('click', () => openGuideModal(sceneMode === 'raid' ? 'heist' : 'loop'))
 
-  // --- Minimalist Tutorial Stage Objective Ribbon (仅在教学小图显示 · 单行指引) ---
+  // --- True 6-Stage Gated Guided Tutorial Flow (《逃离鸭科夫》式门禁+地面刻印+活体陪跑) ---
+  function getTutorialGuideNpc() {
+    return encounters?.find((e) => e.isTutorialGuide)?.npcObj || null
+  }
+
+  function getTutorialKeyLabels() {
+    const u = formatKeyShort(keybinds.moveUp)
+    const l = formatKeyShort(keybinds.moveLeft)
+    const d = formatKeyShort(keybinds.moveDown)
+    const r = formatKeyShort(keybinds.moveRight)
+    return {
+      move: `${u}${l}${d}${r}`,
+      sprint: formatKeyShort(keybinds.sprint),
+      interact: formatKeyShort(keybinds.interact),
+      inv: formatKeyShort(keybinds.inventory),
+      dodge: formatKeyShort(keybinds.dodge),
+      stealth: formatKeyShort(keybinds.stealth),
+      skill1: formatKeyShort(keybinds.skill1),
+    }
+  }
+
   function getTutorialSteps() {
-    const kE = formatKeyShort(keybinds.interact)
-    const kI = formatKeyShort(keybinds.inventory)
-    const kC = formatKeyShort(keybinds.stealth)
-    const kQ = formatKeyShort(keybinds.skill1)
+    const k = getTutorialKeyLabels()
     return [
-      { key: 'looted', title: '搜刮路旁演武木箱', hint: `走近南坡木箱按 [${kE}]，拾取奇珍与蒙汗药酒` },
-      { key: 'secured', title: '将重宝锁入安全暗袋', hint: `按 [${kI}] 打开行囊，把青铜古镜放入最右暗袋` },
-      { key: 'fought', title: '潜行背刺或正面破敌', hint: `西坡松林按 [${kC}] 潜行，或挥斩 / [${kQ}] 击败巡哨` },
-      { key: 'vaultOrCode', title: '窃密押或轰天雷开官亭小库', hint: `绕废驿官亭后墙取密押，或按 [1-4] 投轰天雷` },
+      { idx: 0, title: '搜刮路旁演武木箱', hint: `走近暖炉旁木箱按 [${k.interact}]，收入奇珍与蒙汗药酒` },
+      { idx: 1, title: '将重宝锁入安全暗袋', hint: `按 [${k.inv}] 打开行囊，把青铜古镜放入最右暗袋即可开启前栅` },
+      { idx: 2, title: '穿窄道演练翻滚闪避', hint: `沿石道前行，按 [${k.dodge}] 翻滚一次即降下演武横栏` },
+      { idx: 3, title: '潜行背刺或试剑破敌', hint: `[${k.stealth}] 潜行绕背，或左键挥斩 / [${k.skill1}] 绝学击败 2 名巡哨` },
+      { idx: 4, title: '窃密押或轰天雷开官亭小库', hint: `绕西侧青蓝路径窃《库门密押》，或按 [1-4] 投轰天雷炸开` },
+      { idx: 5, title: '赴正北【山寨北渡】点火撤离', hint: `踏入北渡翠金光圈按 [${k.interact}]，坚守 6 秒即满载归寨` },
     ]
   }
 
@@ -930,36 +951,87 @@ function boot() {
     if (!tutStripEl) return
     const show = sceneMode === 'raid' && Boolean(activeMapDef?.isTutorial)
     tutStripEl.classList.toggle('show', show)
+    const bagBtn = document.getElementById('btn-wing-bag')
+    if (bagBtn) bagBtn.classList.toggle('tut-pulse', show && tutorialStage === 1)
     if (!show) return
 
     const steps = getTutorialSteps()
-    const doneCount = steps.filter((s) => tutorialProgress[s.key]).length
-    const nextStep = steps.find((s) => !tutorialProgress[s.key])
-    const allDone = !nextStep
-    tutStripEl.classList.toggle('all-done', allDone)
+    const cur = steps[Math.min(tutorialStage, steps.length - 1)]
+    const finalStage = tutorialStage >= 5
+    tutStripEl.classList.toggle('all-done', finalStage)
 
     const kickerEl = document.getElementById('tut-kicker')
     const dotsEl = document.getElementById('tut-dots')
     const titleEl = document.getElementById('tut-title')
     const hintEl = document.getElementById('tut-hint')
-    if (kickerEl) kickerEl.textContent = allDone ? '演武圆满 · 准备撤离' : `雪径演武 · ${doneCount + 1}/${steps.length}`
+    if (kickerEl) kickerEl.textContent = finalStage ? '最终步 · 撤离归寨' : `雪径演武 · ${tutorialStage + 1}/${steps.length}`
     if (dotsEl) {
       dotsEl.innerHTML = steps.map((s) => {
-        const cls = tutorialProgress[s.key] ? ' done' : (nextStep && nextStep.key === s.key ? ' active' : '')
+        const cls = s.idx < tutorialStage ? ' done' : (s.idx === tutorialStage ? ' active' : '')
         return `<span class="tut-dot${cls}"></span>`
       }).join('')
     }
-    const kE = formatKeyShort(keybinds.interact)
-    if (titleEl) titleEl.textContent = allDone ? '赴正北【山寨北渡】点火撤离' : nextStep.title
-    if (hintEl) hintEl.textContent = allDone ? `循罗盘红菱「撤」行至渡口按 [${kE}]，坚守 6 秒即满载归寨` : nextStep.hint
+    if (titleEl) titleEl.textContent = cur.title
+    if (hintEl) hintEl.textContent = cur.hint
+  }
+
+  function advanceTutorialTo(targetStage) {
+    if (sceneMode !== 'raid' || !activeMapDef?.isTutorial) return
+    if (targetStage <= tutorialStage) return
+    const prev = tutorialStage
+    tutorialStage = Math.min(5, targetStage)
+    const k = getTutorialKeyLabels()
+    const guide = getTutorialGuideNpc()
+    const openGateWithFx = (gateId, toastMsg) => {
+      if (world?.openTutorialGate && world.openTutorialGate(gateId)) {
+        const g = world.tutorialGates?.[gateId]
+        if (g && effects) {
+          effects.spawnShockRing(g.x, g.y + 0.6, g.z, '#78f5c4', 22, 5.2)
+          effects.spawnDust(g.x, g.y + 0.3, g.z, 10, '#e8e2d0')
+        }
+        audio.playChime(783.99)
+        if (toastMsg) showToast(toastMsg, 2.8)
+      }
+    }
+
+    if (prev < 1 && tutorialStage >= 1) {
+      audio.playChime(659.25)
+      guide?.say(`好！按 [${k.inv}] 开行囊，把奇珍锁进最右暗袋——战死也不掉！`, 5.2, '#96f5da')
+    }
+    if (prev < 2 && tutorialStage >= 2) {
+      openGateWithFx('gate_loot', '前寨木栅已开 · 穿窄道演练翻滚闪避！')
+      guide?.guideTo([[1.6, 18.0], [2.4, 10.6]], `暗袋锁稳！随我进窄道按 [${k.dodge}] 翻滚越障！`, '#fae088')
+    }
+    if (prev < 3 && tutorialStage >= 3) {
+      openGateWithFx('gate_dodge', '演武横栏已降 · 进入松林演武坪试剑！')
+      guide?.guideTo([[1.8, 8.2], [-6.6, 5.2]], `身法利落！按 [${k.stealth}] 潜行背刺，或直接挥斩/[${k.skill1}] 放倒两贼！`, '#ffd494')
+    }
+    if (prev < 4 && tutorialStage >= 4) {
+      openGateWithFx('gate_combat', '北栅门已开 · 前往废驿官亭盗宝开库！')
+      guide?.guideTo([[0, -4.5], [-5.2, -9.2], [-5.4, -14.8]], '痛快！跟我绕官亭西侧后墙偷密押，或甩轰天雷直接炸库！', '#9ad8fc')
+    }
+    if (prev < 5 && tutorialStage >= 5) {
+      openGateWithFx('gate_vault', '北渡水门大开 · 翠金狼烟已起，速去撤离！')
+      if (world?.setTutorialExtractBeacon) world.setTutorialExtractBeacon(true)
+      guide?.guideTo([[0, -20.5], [2.8, -27.2]], `渡船已备妥！速踏入北渡光圈按 [${k.interact}] 点火归寨！`, '#96f5da')
+    }
+    if (world?.setTutorialStageVisuals) world.setTutorialStageVisuals(tutorialStage)
+    renderTutorialStrip()
   }
 
   function markTutorialStep(stepKey) {
     if (sceneMode !== 'raid' || !activeMapDef?.isTutorial) return
-    if (tutorialProgress[stepKey]) return
-    tutorialProgress[stepKey] = true
-    audio.playChime(783.99)
-    renderTutorialStrip()
+    if (stepKey === 'looted') advanceTutorialTo(1)
+    else if (stepKey === 'secured') advanceTutorialTo(2)
+    else if (stepKey === 'dodged') advanceTutorialTo(3)
+    else if (stepKey === 'fought') {
+      const alive = enemies.filter((e) => !e.dead).length
+      if (alive === 0) advanceTutorialTo(4)
+      else {
+        const guide = getTutorialGuideNpc()
+        guide?.say(`漂亮！还剩 ${alive} 名演武巡哨，一鼓作气拿下！`, 3.4, '#fae088')
+      }
+    } else if (stepKey === 'vaultOrCode') advanceTutorialTo(5)
   }
 
   // --- Illustrated 3-Tab Guide Handbook Modal (按键设置已独立拆出) ---
@@ -1042,6 +1114,7 @@ function boot() {
 
     renderSkillHudSlots()
     renderTutorialStrip()
+    if (world?.refreshTutorialDecals) world.refreshTutorialDecals(getTutorialKeyLabels())
   }
 
   function renderKeybindsModal() {
@@ -4967,7 +5040,9 @@ function boot() {
       save.totalSilver -= raidBroughtSilver
       persistSave(save)
     }
-    tutorialProgress = { looted: false, secured: false, fought: false, vaultOrCode: false }
+    tutorialStage = 0
+    tutorialHealTipped = false
+    tutorialPrevDodgeState = false
     announcedDangerZones = new Set()
     selectedBagIdx = -1
     selectedInvSource = 'bag'
@@ -4999,7 +5074,7 @@ function boot() {
     updateWantedHUD(false); updateSecurityBanner()
 
     knownCodes = new Set()
-    const tavernLv = save.camp?.tavern || 0
+    const tavernLv = activeMapDef.isTutorial ? 0 : (save.camp?.tavern || 0)
     const allVaultOrder = activeMapDef.vaultOrder || ['silk', 'tax', 'shrine']
     for (let i = 0; i < Math.min(allVaultOrder.length, tavernLv); i++) knownCodes.add(allVaultOrder[i])
 
@@ -5016,7 +5091,18 @@ function boot() {
     camYaw = Math.PI * 0.22; camPitch = 0.62; camZoom = 11.4
     camTarget.set(hero.pos.x, hero.pos.y + 1.25, hero.pos.z)
     syncHudForSceneMode()
-    renderTutorialStrip()
+    if (activeMapDef.isTutorial) {
+      if (world?.refreshTutorialDecals) world.refreshTutorialDecals(getTutorialKeyLabels())
+      if (world?.setTutorialStageVisuals) world.setTutorialStageVisuals(0)
+      mapUI.tutorialWorldSigns = world.tutorialSigns || []
+      renderTutorialStrip()
+      const k = getTutorialKeyLabels()
+      const guide = getTutorialGuideNpc()
+      guide?.say(`少侠随我沿雪径演武！先去暖炉旁木箱按 [${k.interact}] 搜刮！`, 5.4, '#f6e4b4')
+    } else {
+      mapUI.tutorialWorldSigns = []
+      renderTutorialStrip()
+    }
   }
 
   function startRaid(skipTransition = false, mapId = null) {
@@ -5027,6 +5113,7 @@ function boot() {
     save.raidCount = (save.raidCount || 0) + 1
     markGuideStep('departRaid')
     persistSave(save, false)
+    closeCampOpeningDialogue()
     closeDepartModal(); closePlotDrawer(); closeStashModal(); closeBmVendorModal(); closeRaidResultModal(); closePauseModal(); closeSaveModal(); closeGuideModal(); closeKeybindsModal()
     raidSeed = 2026 + Math.floor(Math.random() * 9999)
 
@@ -5057,6 +5144,8 @@ function boot() {
     if (convoyPillEl) convoyPillEl.classList.remove('show')
     if (raidUrgentBannerEl) raidUrgentBannerEl.classList.remove('show')
     if (tutStripEl) tutStripEl.classList.remove('show')
+    mapUI.tutorialWorldSigns = []
+    document.getElementById('btn-wing-bag')?.classList.remove('tut-pulse')
     if (world.setExtractFireLit) {
       for (const ex of activeMapDef.extractions) world.setExtractFireLit(ex.id, false)
     }
@@ -6026,6 +6115,14 @@ function boot() {
     rebindKey(actionId, code) { return applyKeybindChange(actionId, code) },
     resetKeybinds: resetKeybindsToDefault,
     startTutorialDemo() { return startRaid(true, 'tutorial') },
+    getTutorialState() {
+      return {
+        stage: tutorialStage,
+        gates: world?.tutorialGates ? Object.fromEntries(Object.entries(world.tutorialGates).map(([k, g]) => [k, g.opened])) : {},
+        guidePos: getTutorialGuideNpc() ? { x: Number(getTutorialGuideNpc().pos.x.toFixed(1)), z: Number(getTutorialGuideNpc().pos.z.toFixed(1)), speech: getTutorialGuideNpc().speechText } : null,
+      }
+    },
+    advanceTutorialStageDemo(n) { advanceTutorialTo(n) },
     openInventory,
     closeInventory,
     openDepartModal,
@@ -6653,6 +6750,20 @@ function boot() {
         }
 
         if (hero.dead) finishRaid(false, false, hero.deathCause || '重伤力竭阵亡')
+
+        // Tutorial live dodge detection + low-HP healing reminder!
+        if (activeMapDef?.isTutorial) {
+          const isDodging = hero.state === 'dodge'
+          if (isDodging && !tutorialPrevDodgeState && tutorialStage === 2) {
+            markTutorialStep('dodged')
+          }
+          tutorialPrevDodgeState = isDodging
+          if (!tutorialHealTipped && hero.hp < hero.maxHp * 0.85 && tutorialStage >= 3) {
+            tutorialHealTipped = true
+            getTutorialGuideNpc()?.say('受了轻伤！按 [1] 或 [2] 用腰带干粮/绷带回血！', 4.5, '#96f5da')
+            showToast('按 [1] 或 [2] 使用腰带干粮 / 绷带止血回血', 3.0)
+          }
+        }
 
         if (liveLoot) {
           const c = liveLoot.container, searchDur = hasShiqianActive() ? 0.28 : 0.48

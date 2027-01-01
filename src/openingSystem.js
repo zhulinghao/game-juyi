@@ -107,11 +107,10 @@ export function drawSepiaCutsceneFrame(canvas, frameIdx, time, getPortrait) {
       const pw = ph * (heroImg.naturalWidth / heroImg.naturalHeight)
       const cx = W * 0.52, py = H * 0.05
       ctx.save()
-      ctx.imageSmoothingEnabled = false
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(heroImg, Math.round(cx - pw * 0.5), Math.round(py), Math.round(pw), Math.round(ph))
       ctx.restore()
-      ctx.strokeStyle = 'rgba(216, 184, 118, 0.65)'; ctx.lineWidth = 2
-      ctx.strokeRect(Math.round(cx - pw * 0.5), Math.round(py), Math.round(pw), Math.round(ph))
     }
 
     for (let k = 0; k < 22; k++) {
@@ -157,7 +156,8 @@ export function drawSepiaCutsceneFrame(canvas, frameIdx, time, getPortrait) {
       // Crisp 1:1 nearest-neighbor pixel art (zero distortion / zero face clipping)
       if (im) {
         ctx.save()
-        ctx.imageSmoothingEnabled = false
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(im, x, y, c.w, c.artH)
         ctx.restore()
       }

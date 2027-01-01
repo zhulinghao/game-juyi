@@ -180,6 +180,21 @@
       background: linear-gradient(180deg, var(--parch-top), var(--parch-bot));
       color: var(--parch-ink); font-size: 11.5px; font-weight: 900;
     }
+    .wtut-sign {
+      position: absolute; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 4px 11px; border-radius: 2px;
+      background: rgba(14, 12, 10, 0.72);
+      border: 1px solid rgba(212, 176, 108, 0.45);
+      border-bottom: 2px solid var(--tut-acc, #f5d988);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      white-space: nowrap; pointer-events: none;
+    }
+    .wtut-title {
+      font-family: var(--font-serif); font-size: 12.5px; font-weight: 900; letter-spacing: 0.6px;
+      color: var(--tut-acc, #f5d988); text-shadow: 0 1px 2px #000;
+    }
+    .wtut-sub { font-size: 10.5px; font-weight: 700; color: #efe5cc; opacity: 0.92; text-shadow: 0 1px 2px #000; }
     .wenemy { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .alert-q { font-size: 16px; font-weight: 900; color: var(--gold-hi); text-shadow: 0 2px 4px #000; }
     .alert-ex { font-size: 18px; font-weight: 900; color: #ff5644; text-shadow: 0 2px 4px #000; }
@@ -215,13 +230,14 @@
     .npc-bubble {
       position: absolute; transform: translate(-50%, -100%);
       max-width: 268px; width: max-content; padding: 6px 12px; border-radius: 3px;
-      background: linear-gradient(180deg, #f2e8d0, #dfd0af); color: var(--parch-ink);
-      border: 1.5px solid #8a7248; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+      background: linear-gradient(180deg, rgba(26, 21, 16, 0.94), rgba(16, 13, 10, 0.92)); color: #f6ecd2;
+      border: 1.5px solid #bfa26a; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.72);
       font-size: 12.5px; font-weight: 800; line-height: 1.4; text-align: center; white-space: normal;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
     }
     .npc-bubble::after {
       content: ""; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%) rotate(45deg);
-      width: 8px; height: 8px; background: #dfd0af; border-right: 1.5px solid #8a7248; border-bottom: 1.5px solid #8a7248;
+      width: 8px; height: 8px; background: rgba(16, 13, 10, 0.94); border-right: 1.5px solid #bfa26a; border-bottom: 1.5px solid #bfa26a;
     }
     .npc-tag-panic { font-size: 11.5px; font-weight: 900; color: #ff5e4a; text-shadow: 0 1px 3px #000; }
     .npc-tag-cower { font-size: 11px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000; }
@@ -1056,7 +1072,7 @@
       pointer-events: none; overflow: visible; z-index: 2;
     }
     .enc-portrait-pop {
-      position: absolute; left: -24px; bottom: -12px; width: 186px; height: 214px; z-index: 4;
+      position: absolute; left: -32px; bottom: -14px; width: 206px; height: 274px; z-index: 4;
     }
     .enc-scroll-card {
       margin-left: 132px; padding: 18px 48px 14px 40px; position: relative;
@@ -1426,6 +1442,14 @@
     .tut-dot.active { background: #f4cf72; border-color: #fff2c4; transform: scale(1.22); }
     .tut-title { font-family: var(--font-serif); font-size: 13.5px; font-weight: 900; color: #f7ecd2; text-shadow: 0 1px 3px #000; }
     .tut-hint { font-size: 11.5px; color: #d8cdb6; line-height: 1.4; text-shadow: 0 1px 2px #000; }
+    .tut-pulse {
+      animation: tutEmblemPulse 1.1s ease-in-out infinite !important;
+      box-shadow: 0 0 0 2px #fae08a, 0 0 18px rgba(104, 223, 190, 0.85) !important;
+    }
+    @keyframes tutEmblemPulse {
+      0%, 100% { filter: brightness(1.05); }
+      50% { filter: brightness(1.32); }
+    }
     .hud-key-bead {
       position: absolute; top: 15px; right: 58px; pointer-events: auto;
       width: 30px; height: 30px; border-radius: 50%;
@@ -1652,6 +1676,9 @@
     .dx-dlg-portrait img, .enc-portrait-pop img, .dx-ally-ava img,
     .dx-partner-box img, .dx-port-sq img, .merc-port-frame img,
     #paperdoll-canvas {
+      image-rendering: auto;
+    }
+    .ws-portrait-frame.is-legacy-px .ws-portrait-clip img {
       image-rendering: pixelated;
     }
 
@@ -1697,8 +1724,8 @@
       display: flex; align-items: flex-end;
     }
     .dx-dlg-portrait {
-      width: 224px; height: 258px; flex-shrink: 0;
-      margin-right: -34px; margin-bottom: -14px; z-index: 4;
+      width: 242px; height: 320px; flex-shrink: 0;
+      margin-right: -40px; margin-bottom: -16px; z-index: 4;
     }
     .dx-dlg-box {
       position: relative; flex: 1; min-height: 138px;

@@ -2966,6 +2966,14 @@ export function buildEncounterNpc(scene, globalUniforms, enc, heightFn = getTerr
       if (line) this.say(line, 3.6, '#ff9876')
     },
 
+    guideTo(waypoints, line = null, color = '#f6e4b4') {
+      this.state = 'guide'
+      this.guideWaypoints = Array.isArray(waypoints) ? waypoints.map(([wx, wz]) => new THREE.Vector3(wx, 0, wz)) : []
+      this.guideWpIdx = 0
+      this.guideTarget = this.guideWaypoints[0] || null
+      if (line) this.say(line, 4.6, color)
+    },
+
     flashHit(fromPos, knock = 3.6) {
       this.hitFlash = 1.0
       this.hitCount++
@@ -2995,7 +3003,24 @@ export function buildEncounterNpc(scene, globalUniforms, enc, heightFn = getTerr
       const distHero = hero ? Math.hypot(hero.pos.x - this.pos.x, hero.pos.z - this.pos.z) : 99
       let moveSpd = 0
 
-      if (this.state === 'flee_bell' && this.fleeTarget) {
+      if (this.state === 'guide' && this.guideTarget) {
+        const dx = this.guideTarget.x - this.pos.x
+        const dz = this.guideTarget.z - this.pos.z
+        const d = Math.hypot(dx, dz)
+        if (d > 0.75) {
+          const spd = opts.guideSpeed || 5.2
+          this.vel.x = THREE.MathUtils.lerp(this.vel.x, (dx / d) * spd, Math.min(1, dt * 10))
+          this.vel.z = THREE.MathUtils.lerp(this.vel.z, (dz / d) * spd, Math.min(1, dt * 10))
+          this.facing = Math.atan2(dx, dz)
+        } else if (this.guideWaypoints && this.guideWpIdx + 1 < this.guideWaypoints.length) {
+          this.guideWpIdx++
+          this.guideTarget = this.guideWaypoints[this.guideWpIdx]
+        } else {
+          this.vel.multiplyScalar(0.5)
+          this.guideTarget = null
+          this.state = 'idle'
+        }
+      } else if (this.state === 'flee_bell' && this.fleeTarget) {
         const dx = this.fleeTarget.x - this.pos.x
         const dz = this.fleeTarget.z - this.pos.z
         const d = Math.hypot(dx, dz)
@@ -3062,9 +3087,16 @@ export function buildEncounterNpc(scene, globalUniforms, enc, heightFn = getTerr
       }
 
       if (world && world.resolveCollision && (Math.abs(this.vel.x) > 0.02 || Math.abs(this.vel.z) > 0.02)) {
-        const res = world.resolveCollision(this.pos.x + this.vel.x * dt, this.pos.z + this.vel.z * dt, 0.42)
-        this.pos.x = res.x
-        this.pos.z = res.z
+        if (this.state === 'guide') {
+          this.pos.x += this.vel.x * dt
+          this.pos.z += this.vel.z * dt
+        } else {
+          const res = world.resolveCollision(this.pos.x + this.vel.x * dt, this.pos.z + this.vel.z * dt, 0.42)
+          this.pos.x = res.x
+          this.pos.z = res.z
+        }
+        enc.x = this.pos.x
+        enc.z = this.pos.z
       }
       const hFn = (world && world.getTerrainHeight) || heightFn
       const inShelt = world && world.isPointInShelter ? world.isPointInShelter(this.pos.x, this.pos.z) : null
@@ -3094,6 +3126,15 @@ export function buildEncounterNpc(scene, globalUniforms, enc, heightFn = getTerr
         r.armR.elbow.rotation.set(-1.35, 0, 0); r.armR.elbowCap.rotation.x = -0.65
         placeFootIK(r, r.legL, -0.25, 0, 0.34, 0.38, 0)
         placeFootIK(r, r.legR, 0.25, 0, -0.24, 0.38, 0)
+      } else if (this.state === 'guide' && moveSpd > 0.35) {
+        // Confident athletic jog leading the hero down the snow trail!
+        applyIKRunLegs(r, this.animClock * 9.6, 0.42, 0.24, 0.35)
+        const s = Math.sin(this.animClock * 9.6)
+        r.spine.rotation.set(0.14, -s * 0.12, 0)
+        r.torso.rotation.set(0.10, -s * 0.14, 0)
+        r.head.rotation.set(-0.14, 0.12, 0)
+        r.armL.shoulder.rotation.set(-0.2 - s * 0.55, 0, 0.16); r.armL.elbow.rotation.x = -0.75
+        r.armR.shoulder.rotation.set(0.25 + s * 0.35, 0.18, -0.22); r.armR.elbow.rotation.x = -0.52
       } else if ((this.state === 'flee_bell' || this.state === 'fled') && moveSpd > 0.35) {
         // Panicked sprint waving arms overhead!
         applyIKRunLegs(r, t * 11.5, 0.42, 0.24, false)

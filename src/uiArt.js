@@ -235,9 +235,10 @@ function getCachedImage(src) {
 }
 
 export function getCharacterPixelPortrait(key) {
-  if (HD_PORTRAIT_ASSETS[key]) return HD_PORTRAIT_ASSETS[key]
-  if (key === 'wusong') return PORTRAIT_ASSETS.wusong || buildWusongPixelPortrait()
-  return PORTRAIT_ASSETS[key] || PORTRAIT_ASSETS.merchant
+  if (key === 'linchongFull' && HD_PORTRAIT_ASSETS.linchong) return HD_PORTRAIT_ASSETS.linchong
+  if (PORTRAIT_ASSETS[key]) return PORTRAIT_ASSETS[key]
+  if (key === 'wusong') return buildWusongPixelPortrait()
+  return PORTRAIT_ASSETS.merchant
 }
 
 /**
@@ -272,7 +273,8 @@ export function drawHeroPortrait(canvas) {
   const render = () => {
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.imageSmoothingEnabled = false
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
   }
   if (img.complete && img.naturalWidth > 0) render()
@@ -281,19 +283,25 @@ export function drawHeroPortrait(canvas) {
 
 export function drawHeroPaperDoll(canvas) {
   if (!canvas) return
-  const img = getCachedImage(PORTRAIT_ASSETS.linchongFull || PORTRAIT_ASSETS.linchong)
+  const img = getCachedImage(HD_PORTRAIT_ASSETS.linchong || PORTRAIT_ASSETS.linchongFull || PORTRAIT_ASSETS.linchong)
   const render = () => {
     const ctx = canvas.getContext('2d')
     const W = canvas.width, H = canvas.height
     ctx.clearRect(0, 0, W, H)
-    ctx.imageSmoothingEnabled = false
+    const bgG = ctx.createRadialGradient(W * 0.5, H * 0.36, 12, W * 0.5, H * 0.5, Math.max(W, H) * 0.7)
+    bgG.addColorStop(0, 'rgba(62, 50, 36, 0.42)')
+    bgG.addColorStop(1, 'rgba(14, 11, 9, 0.08)')
+    ctx.fillStyle = bgG
+    ctx.fillRect(0, 0, W, H)
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, 0, 0, W, H)
     // Subtle antique bronze inner vignette frame
-    const grad = ctx.createLinearGradient(0, H * 0.72, 0, H)
+    const grad = ctx.createLinearGradient(0, H * 0.74, 0, H)
     grad.addColorStop(0, 'rgba(18, 15, 12, 0)')
-    grad.addColorStop(1, 'rgba(18, 15, 12, 0.55)')
+    grad.addColorStop(1, 'rgba(18, 15, 12, 0.52)')
     ctx.fillStyle = grad
-    ctx.fillRect(0, H * 0.72, W, H * 0.28)
+    ctx.fillRect(0, H * 0.74, W, H * 0.26)
   }
   if (img.complete && img.naturalWidth > 0) render()
   else img.addEventListener('load', render, { once: true })

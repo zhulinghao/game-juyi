@@ -1315,8 +1315,110 @@ function buildHuangnigangWorld(scene, globalUniforms, textures, seed = 2026) {
 }
 
 // =========================================================================
-// MAP 0 GENERATOR (TUTORIAL): 《梁山雪径 · 试剑演武》 — Compact 92×92 Tutorial Stage!
+// MAP 0 GENERATOR (TUTORIAL): 《梁山雪径 · 试剑演武》
+// True 6-Stage Gated Guided Flow Tutorial (inspired by 《逃离鸭科夫》 diegetic pacing!):
+//   - Physical Snow-Fenced Valley + 4 Animated Palisade Gates (unlock on real player action!)
+//   - Diegetic 3D Ground Ink Stencils + Directional Arrows right on the snow path
+//   - Glowing Extraction Beacon Ring + Tall Signal Smoke Column at North Ferry
 // =========================================================================
+function createMrtGlowMat(colorHex, opacity = 0.85, emissiveBoost = 1.35) {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uOpacity: { value: opacity },
+      uBoost: { value: emissiveBoost },
+    },
+    vertexShader: /* glsl */ `
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      layout(location = 0) out vec4 fragColor;
+      layout(location = 1) out vec4 fragNormal;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uBoost;
+      void main() {
+        fragColor = vec4(uColor * uBoost, uOpacity);
+        fragNormal = vec4(0.5, 1.0, 0.5, 0.0);
+      }
+    `,
+  })
+}
+
+function createMrtDecalMat(tex, opacity = 0.94) {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    uniforms: {
+      uMap: { value: tex },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: /* glsl */ `
+      out vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      layout(location = 0) out vec4 fragColor;
+      layout(location = 1) out vec4 fragNormal;
+      uniform sampler2D uMap;
+      uniform float uOpacity;
+      in vec2 vUv;
+      void main() {
+        vec4 c = texture(uMap, vUv);
+        if (c.a < 0.06) discard;
+        fragColor = vec4(c.rgb * 1.18, c.a * uOpacity);
+        fragNormal = vec4(0.5, 1.0, 0.5, 0.0);
+      }
+    `,
+  })
+}
+
+function paintGroundChevronTexture(accent = '#f5d988') {
+  const c = document.createElement('canvas')
+  c.width = 256; c.height = 256
+  const ctx = c.getContext('2d')
+  ctx.clearRect(0, 0, 256, 256)
+
+  // Soft ink shadow base on snow so golden-jade chevron pops cleanly at HD-2D resolution!
+  ctx.strokeStyle = 'rgba(14, 11, 8, 0.72)'
+  ctx.lineWidth = 30
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  for (const yOff of [92, 166]) {
+    ctx.beginPath()
+    ctx.moveTo(56, yOff + 46); ctx.lineTo(128, yOff - 16); ctx.lineTo(200, yOff + 46)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = accent
+  ctx.lineWidth = 16
+  for (const yOff of [92, 166]) {
+    ctx.beginPath()
+    ctx.moveTo(56, yOff + 46); ctx.lineTo(128, yOff - 16); ctx.lineTo(200, yOff + 46)
+    ctx.stroke()
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
 function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   const mapDef = STAGE_MAPS.tutorial
   const rng = mulberry32(seed + 77)
@@ -1327,11 +1429,18 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   const hearths = [], lanterns = [], lootContainers = [], codeNotes = []
   const shopkeepers = [], shopZones = [], breakables = [], waterMeshes = [], boats = [], pondFloes = []
   const extractFires = {}
+  const tutorialGates = {}
+  const tutorialDecals = []
 
   const randDigit = () => Math.floor(1 + rng() * 9)
   const vaultCodes = {
     drillVault: `${randDigit()}${randDigit()}${randDigit()}${randDigit()}`,
   }
+
+  let extractBeaconGroup = null
+  let extractRingMesh = null
+  let extractSmokePuffs = []
+  let extractBeaconActive = false
 
   const runtime = createWorldRuntime({
     mapDef, scene, globalUniforms, mats,
@@ -1345,14 +1454,47 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
         fl.mesh.rotation.y += dt * fl.rotSpeed
         fl.mesh.rotation.z = Math.sin(time * 0.85 + fl.phase) * 0.014
       }
+      // Smoothly swing open unlocked Song palisade gates!
+      for (const g of Object.values(tutorialGates)) {
+        const target = g.opened ? 1.0 : 0.0
+        g.openAnim = THREE.MathUtils.lerp(g.openAnim, target, Math.min(1, dt * 6.5))
+        if (g.isHurdle) {
+          g.barPivot.rotation.x = g.openAnim * (Math.PI * 0.48)
+          g.barPivot.position.y = THREE.MathUtils.lerp(0.95, 0.14, g.openAnim)
+        } else {
+          g.leftPivot.rotation.y = -g.openAnim * 1.65
+          g.rightPivot.rotation.y = g.openAnim * 1.65
+        }
+      }
+      // Animate North Ferry extraction boundary ring & rising emerald-gold smoke column!
+      if (extractBeaconGroup) {
+        extractBeaconGroup.visible = extractBeaconActive
+        if (extractBeaconActive) {
+          const pulse = 1.0 + Math.sin(time * 3.4) * 0.045
+          if (extractRingMesh) {
+            extractRingMesh.scale.set(pulse, 1, pulse)
+            extractRingMesh.rotation.y = time * 0.35
+          }
+          for (let i = 0; i < extractSmokePuffs.length; i++) {
+            const p = extractSmokePuffs[i]
+            const cyc = ((time * 0.48 + i / extractSmokePuffs.length) % 1)
+            p.position.y = 0.9 + cyc * 11.5
+            p.position.x = Math.sin(time * 1.5 + i * 1.7) * (0.28 + cyc * 1.05)
+            p.position.z = Math.cos(time * 1.2 + i * 1.3) * (0.24 + cyc * 0.85)
+            const sc = 0.55 + cyc * 2.1
+            p.scale.set(sc, sc * 0.9, sc)
+            if (p.material.uniforms?.uOpacity) p.material.uniforms.uOpacity.value = Math.sin(cyc * Math.PI) * 0.62
+          }
+        }
+      }
     },
     extraCollision: (rx, rz, radius) => {
-      // Keep hero cleanly out of deep frozen pond center (-15, -27)
-      const dx = rx - (-15), dz = rz - (-27)
+      // Keep hero cleanly out of deep frozen pond center (-15, -28)
+      const dx = rx - (-15), dz = rz - (-28)
       const d = Math.hypot(dx, dz)
       const minR = 6.8 + radius
       if (d < minR && d > 0.001) {
-        return { x: -15 + (dx / d) * minR, z: -27 + (dz / d) * minR }
+        return { x: -15 + (dx / d) * minR, z: -28 + (dz / d) * minR }
       }
       return { x: rx, z: rz }
     },
@@ -1392,6 +1534,131 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     })
   }
 
+  // Helper: Song wooden palisade fence segment (channels guided valley sightlines cleanly!)
+  function addFenceSpan(x1, z1, x2, z2, height = 2.05) {
+    const len = Math.hypot(x2 - x1, z2 - z1)
+    if (len < 0.5) return
+    const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5
+    const ang = Math.atan2(x2 - x1, z2 - z1)
+    const g = new THREE.Group()
+    g.position.set(mx, getH(mx, mz), mz)
+    g.rotation.y = ang
+
+    const postCount = Math.max(2, Math.round(len / 1.45) + 1)
+    for (let i = 0; i < postCount; i++) {
+      const f = i / (postCount - 1) - 0.5
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, height, 6), mats.wood)
+      p.position.set(0, height * 0.5, f * len)
+      g.add(p)
+    }
+    for (const ry of [height * 0.32, height * 0.74]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, len), mats.plainWood)
+      rail.position.set(0, ry, 0)
+      g.add(rail)
+    }
+    scene.add(g)
+
+    // Discretized collision circles along the fence so diagonal spans block cleanly
+    const cSteps = Math.max(2, Math.ceil(len / 1.15))
+    for (let i = 0; i <= cSteps; i++) {
+      const t = i / cSteps
+      colliders.push({ x: x1 + (x2 - x1) * t, z: z1 + (z2 - z1) * t, r: 0.42 })
+    }
+  }
+
+  // Helper: Animated Physical Gated Palisade Barrier (opens when tutorial stage finishes!)
+  function addTutorialGate(id, cx, cz, width = 5.0, isHurdle = false) {
+    const y = getH(cx, cz)
+    const g = new THREE.Group()
+    g.position.set(cx, y, cz)
+    scene.add(g)
+
+    const halfW = width * 0.5
+    // Twin anchor pillars + GLSL3 MRT status lantern glow (Crimson locked -> Emerald unlocked!)
+    const lockMat = createMrtGlowMat('#ff4b3a', 0.98, 1.85)
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, isHurdle ? 1.8 : 2.9, 0.42), mats.crimsonWood)
+      pillar.position.set(side * (halfW + 0.18), isHurdle ? 0.9 : 1.45, 0)
+      g.add(pillar)
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.58), mats.darkWood)
+      cap.position.set(side * (halfW + 0.18), isHurdle ? 1.86 : 2.96, 0)
+      g.add(cap)
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), lockMat)
+      orb.position.set(side * (halfW + 0.18), isHurdle ? 2.18 : 3.28, 0)
+      g.add(orb)
+    }
+
+    let leftPivot = null, rightPivot = null, barPivot = null
+    if (isHurdle) {
+      barPivot = new THREE.Group()
+      barPivot.position.set(0, 0.95, 0)
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, width, 7), mats.crimsonWood)
+      beam.rotation.z = Math.PI * 0.5
+      barPivot.add(beam)
+      for (let k = -2; k <= 2; k++) {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 7), mats.gold)
+        band.rotation.z = Math.PI * 0.5
+        band.position.x = k * (width * 0.18)
+        barPivot.add(band)
+      }
+      g.add(barPivot)
+    } else {
+      const leafW = halfW - 0.06
+      const buildLeaf = (side) => {
+        const pivot = new THREE.Group()
+        pivot.position.set(side * halfW, 0, 0)
+        const dir = -side
+        const bars = 4
+        for (let b = 0; b < bars; b++) {
+          const bx = dir * (0.28 + (b / (bars - 1)) * (leafW - 0.42))
+          const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.35, 6), mats.wood)
+          stake.position.set(bx, 1.18, 0)
+          pivot.add(stake)
+        }
+        for (const ry of [0.62, 1.68]) {
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.18, 0.14), mats.crimsonWood)
+          cross.position.set(dir * leafW * 0.5, ry, 0)
+          pivot.add(cross)
+        }
+        g.add(pivot)
+        return pivot
+      }
+      leftPivot = buildLeaf(-1)
+      rightPivot = buildLeaf(1)
+    }
+
+    const colRef = { minX: cx - halfW - 0.3, maxX: cx + halfW + 0.3, minZ: cz - 0.55, maxZ: cz + 0.55 }
+    boxColliders.push(colRef)
+
+    tutorialGates[id] = {
+      id, x: cx, y, z: cz, isHurdle,
+      opened: false, openAnim: 0,
+      leftPivot, rightPivot, barPivot,
+      lockMat, colliderRef: colRef,
+    }
+    return tutorialGates[id]
+  }
+
+  // Helper: Bold GLSL3 MRT 3D Floor Directional Chevrons + Crisp World-Space Sign Metadata!
+  const tutorialSigns = []
+  function addGroundDecal(id, stageMin, stageMax, x, z, size, rotY, accent, buildSpecFn) {
+    const tex = paintGroundChevronTexture(accent)
+    const mat = createMrtDecalMat(tex, 0.92)
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat)
+    mesh.rotation.x = -Math.PI * 0.5
+    mesh.rotation.z = rotY
+    mesh.position.set(x, getH(x, z) + 0.08, z)
+    scene.add(mesh)
+    const initSpec = buildSpecFn({ move: 'WASD', sprint: 'Shift', interact: 'E', inv: 'I', dodge: 'Space', stealth: 'C', skill1: 'Q' })
+    const sign = {
+      id, stageMin, stageMax, x, y: getH(x, z) + 0.35, z, accent,
+      title: initSpec.title, sub: initSpec.sub,
+      mesh, mat, buildSpecFn,
+    }
+    tutorialDecals.push(sign)
+    tutorialSigns.push(sign)
+  }
+
   // 1. 92×92 Compact Snow Valley Terrain
   const segs = 110
   const terrainGeo = new THREE.PlaneGeometry(mapDef.size, mapDef.size, segs, segs)
@@ -1402,10 +1669,10 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     const x = tPos.getX(i), z = tPos.getZ(i)
     tPos.setY(i, getH(x, z))
     const dRoad = mapDef.getRoadDistance(x, z)
-    const dirtW = Math.max(0, Math.min(1, 1 - (dRoad - 1.7) / 2.2))
-    const dPav = Math.hypot(x, z - (-10))
+    const dirtW = Math.max(0, Math.min(1, 1 - (dRoad - 1.8) / 2.2))
+    const dPav = Math.hypot(x, z - (-12.5))
     const stoneW = dPav < 7.8 ? 0.85 : 0
-    const dPond = Math.hypot(x - (-15), z - (-27))
+    const dPond = Math.hypot(x - (-15), z - (-28))
     const shoreW = dPond < 10.2 ? Math.min(1, (10.2 - dPond) / 3.0) : 0
     tCols[i * 3] = dirtW; tCols[i * 3 + 1] = stoneW; tCols[i * 3 + 2] = shoreW
   }
@@ -1413,18 +1680,18 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   terrainGeo.computeVertexNormals()
   scene.add(new THREE.Mesh(terrainGeo, mats.terrain))
 
-  // 2. Scenic Frozen Pond beside North Ferry (-15, -27) with Voronoi Ice + 3D Floes!
+  // 2. Scenic Frozen Pond beside North Ferry (-15, -28) with Voronoi Ice + 3D Floes!
   const pondGeo = new THREE.CircleGeometry(9.4, 36)
   pondGeo.rotateX(-Math.PI / 2)
-  stampWaterShoreAttr(pondGeo, -15, -27, mapDef.waterY, getH, 9.4)
+  stampWaterShoreAttr(pondGeo, -15, -28, mapDef.waterY, getH, 9.4)
   const pondMesh = new THREE.Mesh(pondGeo, mats.ice)
-  pondMesh.position.set(-15, mapDef.waterY, -27)
+  pondMesh.position.set(-15, mapDef.waterY, -28)
   scene.add(pondMesh)
   waterMeshes.push(pondMesh)
   for (const [fx, fz, rad, ph] of [
-    [-12.6, -24.5, 1.35, 0.4],
-    [-17.2, -28.0, 1.55, 1.7],
-    [-14.2, -30.4, 1.15, 2.9],
+    [-12.6, -25.5, 1.35, 0.4],
+    [-17.2, -29.0, 1.55, 1.7],
+    [-14.2, -31.4, 1.15, 2.9],
   ]) {
     const fl = buildFloatingIceFloe(mats, rad, 0.16, 15.2 + ph * 5.1)
     fl.position.set(fx, mapDef.waterY + 0.03, fz)
@@ -1433,12 +1700,75 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     pondFloes.push({ mesh: fl, baseY: mapDef.waterY + 0.03, phase: ph, rotSpeed: (rng() - 0.5) * 0.05 })
   }
 
-  // 3. Zone 1: 南坡篝火营 (0, 30) — Bonfire + Guaranteed Starter Drill Crate
-  addHearth(2.8, 26.2, 0.96, true)
-  addLantern(-3.2, 29.8, 0.25)
+  // 3. Guided Valley Fencing & 4 Physical Palisade Gates (Zero getting lost!)
+  // Stage 1-2 South Courtyard Walls -> Funnel into Gate #1 (z=18)
+  addFenceSpan(-11.5, 35, 11.5, 35)
+  addFenceSpan(-11.5, 35, -11.5, 21)
+  addFenceSpan(11.5, 35, 11.5, 21)
+  addFenceSpan(-11.5, 21, -2.8, 18)
+  addFenceSpan(11.5, 21, 2.8, 18)
+  addTutorialGate('gate_loot', 0, 18, 5.2, false)
+
+  // Stage 3 Narrow Dodge Choke-Point Corridor (z=18 -> z=8.5) -> Gate #2 (low training hurdle!)
+  addFenceSpan(-4.8, 18, -4.8, 8.5, 1.95)
+  addFenceSpan(4.8, 18, 4.8, 8.5, 1.95)
+  addFenceSpan(-4.8, 8.5, -2.7, 8.5, 1.95)
+  addFenceSpan(4.8, 8.5, 2.7, 8.5, 1.95)
+  addTutorialGate('gate_dodge', 0, 8.5, 5.0, true)
+
+  // Stage 4 Sparring Courtyard Walls (z=8.5 -> z=-4.5) -> Gate #3
+  addFenceSpan(-4.8, 8.5, -14.5, 6.5)
+  addFenceSpan(4.8, 8.5, 14.5, 6.5)
+  addFenceSpan(-14.5, 6.5, -14.5, -4.5)
+  addFenceSpan(14.5, 6.5, 14.5, -4.5)
+  addFenceSpan(-14.5, -4.5, -2.8, -4.5)
+  addFenceSpan(14.5, -4.5, 2.8, -4.5)
+  addTutorialGate('gate_combat', 0, -4.5, 5.2, false)
+
+  // Stage 5 Watch Pavilion Courtyard Walls (z=-4.5 -> z=-20.5) -> Gate #4
+  addFenceSpan(-14.5, -4.5, -13.5, -20.5)
+  addFenceSpan(14.5, -4.5, 13.5, -20.5)
+  addFenceSpan(-13.5, -20.5, -2.8, -20.5)
+  addFenceSpan(13.5, -20.5, 2.8, -20.5)
+  addTutorialGate('gate_vault', 0, -20.5, 5.2, false)
+
+  // Stage 6 Scenic Fenced Overlook Boardwalk to North Extraction Pier (z=-20.5 -> z=-33)
+  addFenceSpan(-6.2, -20.5, -6.2, -26.5, 1.45)
+  addFenceSpan(6.8, -20.5, 6.8, -32.5, 1.45)
+  addFenceSpan(-5.5, -33.5, 6.8, -32.5, 1.45)
+
+  // 4. Diegetic 3D Snow-Trail Chevrons + Stage-Scoped Crisp Ground Callouts!
+  addGroundDecal('move', 0, 1, 0, 28.4, 2.7, 0, '#f5d988', (k) => ({
+    title: `${k.move} 移动 · ${k.sprint} 疾跑`,
+    sub: `走近暖炉木箱按 [${k.interact}] 搜刮`,
+  }))
+  addGroundDecal('loot', 0, 1, -3.0, 22.8, 2.5, 0, '#84f2d2', (k) => ({
+    title: `[${k.interact}] 搜箱 → [${k.inv}] 锁暗袋`,
+    sub: '青铜古镜锁入最右暗袋即开前栅',
+  }))
+  addGroundDecal('dodge', 2, 2, 0, 13.4, 2.8, 0, '#fae088', (k) => ({
+    title: `[${k.dodge}] 翻滚闪避`,
+    sub: '翻滚一次即可降下演武横栏',
+  }))
+  addGroundDecal('combat', 3, 3, 0, 5.2, 2.8, 0, '#ffad7a', (k) => ({
+    title: `[${k.stealth}] 潜行背刺 · 左键挥斩 · [${k.skill1}] 绝学`,
+    sub: '右键格挡 · 放倒两贼开启北门',
+  }))
+  addGroundDecal('stealth_code', 4, 4, -7.2, -9.8, 2.6, 0, '#8ad2fa', () => ({
+    title: '绕后窃《密押》 · 或投轰天雷炸库',
+    sub: '青蓝后径无声取码开启演武金库',
+  }))
+  addGroundDecal('extract', 5, 5, 0, -24.8, 2.9, 0, '#88f5c8', (k) => ({
+    title: `赴北渡光圈按 [${k.interact}] 点火撤离`,
+    sub: '坚守 6 秒（持响箭 3 秒）满载归寨',
+  }))
+
+  // 5. Stage 1-2 Props: 南坡篝火营 (0, 29)
+  addHearth(3.0, 26.2, 0.96, true)
+  addLantern(-3.6, 29.8, 0.25)
   addLantern(3.8, 29.8, -0.25)
   addLootContainer(
-    '演武行囊木箱', 'goldChest', 'villageHouse', -3.2, 26.0, 0.35, 1, 1,
+    '演武行囊木箱', 'goldChest', 'villageHouse', -3.0, 25.5, 0.35, 1, 1,
     [
       createItemInstance('bronzeMirror', 0, 1),
       createItemInstance('sleepWine', 0, 1),
@@ -1446,49 +1776,71 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
       createItemInstance('timber', 0, 1),
     ],
   )
-  addLootContainer('南坡干粮筐', 'supplyCrate', 'villageHouse', 4.6, 28.4, -0.4, 2, 2, createItemInstance('wine', 0, 1))
+  addLootContainer('南坡干粮筐', 'supplyCrate', 'villageHouse', 5.2, 28.4, -0.4, 2, 2, createItemInstance('wine', 0, 1))
 
-  // 4. Zone 2: 松林演武坪 (-12, 6) & 东坡箭靶 (12, 4)
-  addHearth(-7.5, 10.5, 0.82, true)
-  addLantern(-15.5, 8.8, 0.3)
-  addLantern(9.2, 9.2, -0.3)
-  addBreakableJar(scene, mats, breakables, getH, 'tut_oil_1', 8.2, 6.2, true)
-  addBreakableJar(scene, mats, breakables, getH, 'tut_jar_1', -8.6, 4.4, false)
-  addLootContainer('演武兵器木箱', 'militaryBox', 'convoy', -16.2, 3.2, 0.4, 1, 2, createItemInstance('sabre', 0, 1))
+  // 6. Stage 4 Props: 松林演武坪 (0, 2)
+  addHearth(-8.5, 4.2, 0.82, true)
+  addLantern(-9.5, 6.2, 0.3)
+  addLantern(9.2, 5.8, -0.3)
+  addBreakableJar(scene, mats, breakables, getH, 'tut_oil_1', 6.8, 1.8, true)
+  addBreakableJar(scene, mats, breakables, getH, 'tut_jar_1', -7.2, 1.2, false)
+  addLootContainer('演武兵器木箱', 'militaryBox', 'convoy', -11.4, -1.2, 0.4, 1, 2, createItemInstance('sabre', 0, 1))
 
-  // 5. Zone 3: 废驿官亭小库 (0, -10) — Enterable Mini Vault + Back-Wall Code Note!
+  // 7. Stage 5 Props: 废驿官亭小库 (0, -12.5) — Enterable Mini Vault + Back-Wall Code Note!
   buildEnterableBuilding({
     scene, globalUniforms, textures, mats, boxColliders, buildings,
-    name: '废驿官亭小库', cx: 0, cz: -10, w: 11.0, d: 8.6, wallH: 3.1,
+    name: '废驿官亭小库', cx: 0, cz: -12.5, w: 11.0, d: 8.6, wallH: 3.1,
     doorSide: 'south', backDoorSide: 'north', doorW: 2.8, backDoorW: 2.0,
     wallMat: mats.wood, floorMat: mats.woodFloor, roofColor: '#5c6672',
     withRedBanner: true, isHeist: true, withInteriorPartition: false, customHeightFn: getH,
   })
-  props.addWeaponStand(-3.6, -7.8, 0.15, 0.24)
-  props.addBullionPallet(3.4, -12.0, 0.24)
-  props.addIndoorLantern(-2.6, -9.8, 0.24)
-  props.addIndoorLantern(2.6, -9.8, 0.24)
-  addLantern(-3.4, -4.4, 0.2)
-  addLantern(3.4, -4.4, -0.2)
-  addLootContainer('废驿演武金库', 'vaultBox', 'silkVault', 0, -12.0, 0, 2, 3, [
+  props.addWeaponStand(-3.6, -10.3, 0.15, 0.24)
+  props.addBullionPallet(3.4, -14.5, 0.24)
+  props.addIndoorLantern(-2.6, -12.3, 0.24)
+  props.addIndoorLantern(2.6, -12.3, 0.24)
+  addLantern(-3.4, -6.9, 0.2)
+  addLantern(3.4, -6.9, -0.2)
+  addLootContainer('废驿演武金库', 'vaultBox', 'silkVault', 0, -14.5, 0, 2, 3, [
     createItemInstance('silverIngot', 0, 1),
     createItemInstance('iron', 0, 1),
     createItemInstance('signalArrow', 0, 1),
   ], 0.24, {
     vaultId: 'drillVault', code: vaultCodes.drillVault, title: '废驿演武金库',
   })
-  addCodeNote('drillVault', '废驿官亭《库门密押》', -6.8, -12.6, 0)
+  addCodeNote('drillVault', '废驿官亭《库门密押》', -7.4, -14.8, 0)
 
-  // 6. Zone 4: 山寨北渡撤离点 (0, -30) — Short 6-Second Extraction Pier + Moored Boat!
-  const pier = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.34, 4.2), mats.plainWood)
-  pier.position.set(0, getH(0, -30) + 0.17, -30); scene.add(pier)
-  for (const [px, pz] of [[-3.0, -31.8], [3.0, -31.8], [-3.0, -28.2], [3.0, -28.2]]) {
+  // 8. Stage 6 Props: 山寨北渡撤离点 (0, -29.5) + Glowing Extraction Ring & Tall Smoke Column!
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, 4.4), mats.plainWood)
+  pier.position.set(0, getH(0, -29.5) + 0.17, -29.5); scene.add(pier)
+  for (const [px, pz] of [[-3.2, -31.4], [3.2, -31.4], [-3.2, -27.6], [3.2, -27.6]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.4, 6), mats.wood)
     post.position.set(px, getH(px, pz) + 0.7, pz); scene.add(post)
   }
-  addLantern(-3.4, -27.8, 0.25)
-  addLantern(3.4, -27.8, -0.25)
-  extractFires.northFerry = addHearth(0, -30, 1.0, false, 0.34)
+  addLantern(-3.6, -27.4, 0.25)
+  addLantern(3.6, -27.4, -0.25)
+  extractFires.northFerry = addHearth(0, -29.5, 1.0, false, 0.34)
+
+  // Glowing GLSL3 MRT Extraction Boundary Ring + Rising Emerald-Gold Smoke Column (activates on Stage 6!)
+  extractBeaconGroup = new THREE.Group()
+  extractBeaconGroup.position.set(0, getH(0, -29.5) + 0.44, -29.5)
+  extractBeaconGroup.visible = false
+  const ringGeo = new THREE.RingGeometry(3.85, 4.55, 40)
+  ringGeo.rotateX(-Math.PI * 0.5)
+  extractRingMesh = new THREE.Mesh(ringGeo, createMrtGlowMat('#68f5be', 0.88, 1.7))
+  extractBeaconGroup.add(extractRingMesh)
+  const innerDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(3.85, 36).rotateX(-Math.PI * 0.5),
+    createMrtGlowMat('#46d69c', 0.18, 1.25),
+  )
+  extractBeaconGroup.add(innerDisc)
+  extractSmokePuffs = []
+  for (let i = 0; i < 12; i++) {
+    const pMat = createMrtGlowMat(i % 2 === 0 ? '#78f5c2' : '#f7e098', 0.52, 1.35)
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), pMat)
+    extractBeaconGroup.add(puff)
+    extractSmokePuffs.push(puff)
+  }
+  scene.add(extractBeaconGroup)
 
   // Moored Sampan Boat by the pond edge
   const boat = new THREE.Group()
@@ -1496,24 +1848,23 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   boat.add(hull)
   const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.5, 6, 1, false, 0, Math.PI), mats.thatch)
   canopy.rotation.z = Math.PI * 0.5; canopy.position.set(-0.2, 0.34, 0); boat.add(canopy)
-  boat.position.set(-7.6, mapDef.waterY + 0.22, -28.5); boat.rotation.y = 0.28
+  boat.position.set(-7.6, mapDef.waterY + 0.22, -29.5); boat.rotation.y = 0.28
   scene.add(boat); boats.push(boat)
 
-  // 7. Ring of Winter Pine Trees & Snow Boulders framing the scenic valley
+  // 9. Scenic Ring of Snow-Dusted Pine Trees & Boulders outside the fenced guided valley
   const isClear = (x, z) => {
     if (Math.abs(x) > 39 || Math.abs(z) > 39) return false
-    if (mapDef.getRoadDistance(x, z) < 3.4) return false
-    if (Math.hypot(x - (-15), z - (-27)) < 10.6) return false
-    for (const [cx, cz, r] of [[0, 30, 8.8], [-12, 6, 7.2], [12, 4, 7.0], [0, -10, 9.6], [0, -30, 7.4]]) {
-      if (Math.hypot(x - cx, z - cz) < r) return false
-    }
+    // Keep the entire central guided corridor completely open and readable!
+    if (Math.abs(x) < 15.5 && z < 36 && z > -22) return false
+    if (Math.abs(x) < 8.5 && z <= -20 && z > -35) return false
+    if (Math.hypot(x - (-15), z - (-28)) < 10.6) return false
     return true
   }
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < 82; i++) {
     const tx = (rng() - 0.5) * 76, tz = (rng() - 0.5) * 76
     if (!isClear(tx, tz)) continue
-    const hVal = 3.1 + rng() * 1.8
-    const variant = rng() < 0.85 ? 'pine' : 'winter'
+    const hVal = 3.2 + rng() * 1.9
+    const variant = rng() < 0.88 ? 'pine' : 'winter'
     const tree = buildWinterTree(mats.bark, mats.pineFoliage, mats.oakFoliage, hVal, 700 + i * 13, variant)
     tree.position.set(tx, getH(tx, tz) - 0.08, tz)
     tree.rotation.y = rng() * Math.PI * 2
@@ -1521,10 +1872,10 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     colliders.push({ x: tx, z: tz, r: 0.44 })
     treeSpots.push({ x: tx, z: tz, variant })
   }
-  for (let i = 0; i < 18; i++) {
-    const rx = (rng() - 0.5) * 72, rz = (rng() - 0.5) * 72
+  for (let i = 0; i < 22; i++) {
+    const rx = (rng() - 0.5) * 74, rz = (rng() - 0.5) * 74
     if (!isClear(rx, rz)) continue
-    const rad = 0.72 + rng() * 0.65
+    const rad = 0.78 + rng() * 0.65
     const b = buildBoulder(mats.boulder, rad, 1100 + i * 17)
     b.position.set(rx, getH(rx, rz) - 0.08, rz)
     b.rotation.y = rng() * Math.PI * 2
@@ -1533,56 +1884,87 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     rockSpots.push({ x: rx, z: rz, r: rad })
   }
 
-  // 8. Three Forgiving Tutorial Enemies with Clean Readable Vision Cones!
+  // 10. Two Forgiving Isolated Sparring Enemies inside Stage 4 Courtyard!
   runtime.enemySpecs = [
     {
       id: 'e_tut_bandit', name: '演武巡哨贼', tier: 'bandit', faction: 'bandit',
-      x: -12, z: 6, patrol: [[-12, 6], [-15, 1], [-9, 2]],
+      x: -5.2, z: -0.5, patrol: [[-5.2, -0.5], [-8.8, -1.8], [-3.2, -2.4]],
     },
     {
       id: 'e_tut_archer', name: '雪坡弓箭哨', tier: 'archer', faction: 'bandit',
-      x: 12, z: 4, patrol: [[12, 4], [14, 0], [9, 2]],
-    },
-    {
-      id: 'e_tut_guard', name: '官亭守库卒', tier: 'soldier', faction: 'imperial',
-      x: 2.2, z: -2.4, patrol: [[2.2, -2.4], [-2.2, -2.4]],
+      x: 8.6, z: 0.6, patrol: [[8.6, 0.6], [10.4, -1.6], [6.4, -1.2]],
     },
   ]
 
-  // 9. Helpful Camp Guide NPC at Spawn Trailhead
+  // 11. Active Pacemaker Guide NPC (旱地忽律 · 朱贵 — walks ahead from gate to gate!)
   runtime.encounterSpecs = [
     {
       id: 'tut_enc_zhugui',
       npcName: '旱地忽律 · 朱贵',
       npcStyle: 'scout',
-      x: 6.0, z: 25.2, yOffset: 0,
-      title: '梁山雪径 · 演武接引',
-      intro: '「少侠初次踏雪，莫慌！前头路旁木箱备着重宝与工具，西坡松林可试潜行背刺，北面废驿官亭绕后墙能偷到【四位密押】，得手后去正北【山寨北渡】点火 6 秒即可归寨！」',
+      isTutorialGuide: true,
+      x: 4.4, z: 26.5, yOffset: 0,
+      title: '梁山雪径 · 演武教头',
+      intro: '「少侠跟着我走完这六步演武，北地大荒便如履平地！若工具用光了，随时找我补给。」',
       resolved: false,
       choices: [
         {
-          label: '再领一坛【蒙汗药酒】与【轰天雷】练手',
-          costText: '免费 · 工具试手',
+          label: '补领【蒙汗药酒】与【轰天雷】练手',
+          costText: '免费 · 演武补给',
+          keepOpen: true,
           run(ctx) {
             ctx.giveItem('sleepWine')
             ctx.giveItem('fireBomb')
             ctx.audio.playChime(659.25)
-            return '朱贵笑递包裹：「装进腰带 [1-4]，蒙汗药酒无声放倒巡哨，轰天雷可直接炸开官亭小库！」'
+            return '朱贵笑递包裹：「装进腰带 [1-4]，蒙汗药酒迷倒巡哨，轰天雷可直接炸开官亭小库！」'
           },
         },
         {
           label: '直接告知废驿官亭【库门密押】',
           costText: '免费 · 揭晓暗码',
+          keepOpen: true,
           run(ctx) {
             const rev = ctx.revealOneVaultCode ? ctx.revealOneVaultCode() : null
             ctx.audio.playChime(659.25)
             return rev ? `朱贵低声道：「记牢了，${rev}！走近金库旋轮即开。」` : '朱贵笑道：「少侠已拿到官亭密押了！」'
           },
         },
-        { label: '谢过朱兄，即刻演武', costText: '无消耗', keepOpen: true, run() { return '朱贵抱拳：「祝少侠旗开得胜，北渡口见！」' } },
+        { label: '谢过朱兄，继续演武', costText: '无消耗', keepOpen: true, run() { return '朱贵抱拳：「前头见！」' } },
       ],
     },
   ]
+
+  runtime.tutorialGates = tutorialGates
+  runtime.tutorialSigns = tutorialSigns
+  runtime.tutorialStage = 0
+  runtime.openTutorialGate = (id) => {
+    const g = tutorialGates[id]
+    if (!g || g.opened) return false
+    g.opened = true
+    if (g.lockMat.uniforms?.uColor) g.lockMat.uniforms.uColor.value.set('#5ef5be')
+    g.colliderRef.minX = 9999
+    g.colliderRef.maxX = 9999
+    g.colliderRef.minZ = 9999
+    g.colliderRef.maxZ = 9999
+    return true
+  }
+  runtime.setTutorialStageVisuals = (stage) => {
+    runtime.tutorialStage = stage
+    for (const s of tutorialSigns) {
+      s.mesh.visible = stage >= s.stageMin && stage <= s.stageMax
+    }
+  }
+  runtime.setTutorialExtractBeacon = (active) => {
+    extractBeaconActive = Boolean(active)
+  }
+  runtime.refreshTutorialDecals = (keyLabels) => {
+    for (const d of tutorialDecals) {
+      const spec = d.buildSpecFn(keyLabels)
+      d.title = spec.title
+      d.sub = spec.sub
+    }
+  }
+  runtime.setTutorialStageVisuals(0)
 
   return runtime
 }
