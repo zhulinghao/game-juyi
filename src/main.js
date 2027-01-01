@@ -2300,7 +2300,8 @@ function boot() {
   function detonateFireBlast(cx, cy, cz, radius, dmg, label = '爆燃!') {
     effects.spawnShockRing(cx, cy + 0.6, cz, '#ff7828', 28, radius * 1.45)
     effects.spawnSparks(cx, cy + 1.1, cz, 34, '#ffe682', '#e0361f')
-    audio.playImpact(0.45)
+    if (audio.playExplosion) audio.playExplosion()
+    else audio.playImpact(0.45)
     shakeMag = Math.max(shakeMag, 0.45)
     let hitCnt = 0
     for (const e of enemies) {
