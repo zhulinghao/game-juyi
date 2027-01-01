@@ -14,7 +14,7 @@ fs.mkdirSync(BACKUP_DIR, { recursive: true })
 
 const SOURCES = [
   { key: 'dusk', file: `${ART}/northern_song_winter_dusk_1798793898196.jpg`, quality: 0.84 },
-  { key: 'hero', file: `${ART}/liangshan_wanderer_cg_final_1798793866185.jpg`, quality: 0.84 },
+  { key: 'hero', file: `${ART}/opening_cg_liangshan_wanderer_1798805952577.jpg`, quality: 0.84 },
   { key: 'oath', file: `${ART}/liangshan_snowy_night_bonfire_v2_1798793830514.jpg`, quality: 0.84 },
 ]
 
