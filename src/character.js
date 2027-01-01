@@ -1050,7 +1050,10 @@ export class HeroController {
     if (this.stamina < 12 && this.state !== 'attack') return
     if (this.state === 'attack') {
       const atk = this.getComboSet()[this.attackIndex]
-      if (this.attackTimer >= atk.duration * 0.36) this.comboQueued = true
+      if (this.attackTimer >= atk.duration * 0.36) {
+        this.comboQueued = true
+        this.queuedAimDir = aimDir ? aimDir.clone() : null
+      }
       return
     }
     this._startAttack(this.comboResetTimer > 0 ? this.attackIndex : 0, aimDir)
@@ -1064,6 +1067,7 @@ export class HeroController {
     this.prevCurveT = 0
     this.hasPrevBladeSample = false
     this.comboQueued = false
+    this.queuedAimDir = null
     this.hitTargetsThisSwing.clear()
     this.stamina = Math.max(0, this.stamina - 15)
     this.effects.resetSlashTrail()
@@ -1346,7 +1350,19 @@ export class HeroController {
       }
       if (this.attackTimer >= atk.duration) {
         if (this.comboQueued) {
-          this._startAttack(this.attackIndex + 1, moveInput.lengthSq() > 0.01 ? moveInput : null)
+          // Re-lock onto nearest nearby enemy first during combo follow-up; fall back to queued mouse/move aim
+          let followDir = null
+          let bestD = 5.4
+          if (enemies && enemies.length) {
+            for (const en of enemies) {
+              if (en.dead || (en.neutralShopGuard && en.alertState !== 'combat')) continue
+              const dx = en.pos.x - this.pos.x, dz = en.pos.z - this.pos.z
+              const d = Math.hypot(dx, dz)
+              if (d > 0.01 && d <= bestD) { bestD = d; followDir = new THREE.Vector3(dx / d, 0, dz / d) }
+            }
+          }
+          if (!followDir) followDir = this.queuedAimDir || (moveInput.lengthSq() > 0.01 ? moveInput : null)
+          this._startAttack(this.attackIndex + 1, followDir)
         } else {
           this.state = 'idle'
           this.attackIndex = (this.attackIndex + 1) % set.length

@@ -926,14 +926,16 @@ export class MapAndLabelUI {
 
     for (const e of enemies) {
       if (e.dead) continue
+      const isLocked = Boolean(this.lockedEnemyId && e.id === this.lockedEnemyId)
       const damaged = e.hp < e.maxHp
       const alerting = e.alertState !== 'unaware' || e.awareness > 0.12
       const special = e.exposedTimer > 0 || e.sleepTimer > 0
-      if (!damaged && !alerting && !special) continue
+      if (!damaged && !alerting && !special && !isLocked) continue
       const dist = Math.hypot(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z)
       if (dist > 22) continue
       const p = toScreen(e.pos.x, e.pos.y + 2.75, e.pos.z)
       if (!p) continue
+      const lockMark = isLocked ? '<span class="lock-reticle">◈</span>' : ''
       const badge = e.exposedTimer > 0
         ? '<span class="alert-q" style="font-size:13px;color:#ffea75">破绽!</span>'
         : e.sleepTimer > 0
@@ -958,7 +960,7 @@ export class MapAndLabelUI {
         ? `<div class="slim-hp" style="height:3px;margin-top:2px;background:rgba(20,16,12,0.85)"><div style="width:${poisePct.toFixed(0)}%;background:#f0c858"></div></div>`
         : ''
       const bossNm = e.tier === 'boss' ? `<div class="boss-nm">${e.name}</div>` : ''
-      htmlParts.push(`<div class="wenemy" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px">${badge}${awareBar}${bossNm}${hpBar}${poiseBar}</div>`)
+      htmlParts.push(`<div class="wenemy${isLocked ? ' is-locked' : ''}" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px">${lockMark}${badge}${awareBar}${bossNm}${hpBar}${poiseBar}</div>`)
     }
 
     // Deployed Liangshan Allies — Crisp Emerald Overhead Nameplate + Live HP Bar!

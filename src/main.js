@@ -584,7 +584,9 @@ function boot() {
       skillMgr.heroCooldowns[skillId] = 0
       hero.stamina = Math.max(hero.stamina, 40)
     }
-    const aim = sceneMode === 'raid' ? getMouseAimDir() : null
+    const skDef = SKILLS[skillId]
+    const lockRange = skDef ? Math.max(6.2, Math.min(16.5, (skDef.range || 5.4) + 1.8)) : 6.8
+    const aim = sceneMode === 'raid' ? resolveCombatAimDir(lockRange, getMouseAimDir()) : getMouseAimDir()
     if (sceneMode === 'raid') closeLiveLoot()
     return skillMgr.castSkill(skillId, {
       caster: hero,
@@ -2159,8 +2161,13 @@ function boot() {
     }
     if (def.id === 'fireBomb') {
       consumeOneFromArr(arr, idx); selectedBagIdx = -1; hideTooltip()
-      const bx = hero.pos.x + Math.sin(hero.facing) * 3.4
-      const bz = hero.pos.z + Math.cos(hero.facing) * 3.4
+      const locked = findNearestLockEnemy(7.6)
+      let throwDir = locked ? locked.dir : getMouseAimDir()
+      if (!throwDir) throwDir = new THREE.Vector3(Math.sin(hero.facing), 0, Math.cos(hero.facing))
+      hero.facing = Math.atan2(throwDir.x, throwDir.z)
+      const throwDist = locked ? Math.min(4.8, Math.max(1.8, locked.dist)) : 3.4
+      const bx = hero.pos.x + throwDir.x * throwDist
+      const bz = hero.pos.z + throwDir.z * throwDist
       const by = getRaidHeight(bx, bz)
       const hitCnt = detonateFireBlast(bx, by, bz, 5.4, 74, '轰天雷')
       // Blast open any locked vault within 5.0m!
@@ -5533,6 +5540,8 @@ function boot() {
     }
   }
 
+  const MELEE_LOCK_RANGE = 5.4
+
   function getMouseAimDir() {
     groundPlane.constant = -hero.pos.y
     raycaster.setFromCamera(mouseNdc, pixelRenderer.camera)
@@ -5544,9 +5553,45 @@ function boot() {
     return null
   }
 
-  function performHeroAttack(aimDir) {
+  /**
+   * Nearby-Enemy-First Target Lock:
+   * Always locks onto the closest living enemy within `maxRange` first (preferring hostile/active enemies
+   * over peaceful shop guards); returns `null` when no enemy is nearby so callers fall back to mouse aim.
+   */
+  function findNearestLockEnemy(maxRange = MELEE_LOCK_RANGE) {
+    if (sceneMode !== 'raid' || !hero || hero.dead || !enemies || !enemies.length) return null
+    let bestHostile = null, bestHostileDist = maxRange
+    let bestNeutral = null, bestNeutralDist = Math.min(maxRange, 3.2)
+    for (const e of enemies) {
+      if (e.dead) continue
+      const dx = e.pos.x - hero.pos.x
+      const dz = e.pos.z - hero.pos.z
+      const dist = Math.hypot(dx, dz)
+      if (dist < 0.01) continue
+      const isPeacefulGuard = Boolean(e.neutralShopGuard && e.alertState !== 'combat')
+      if (!isPeacefulGuard) {
+        if (dist <= bestHostileDist) { bestHostileDist = dist; bestHostile = e }
+      } else if (dist <= bestNeutralDist) {
+        bestNeutralDist = dist; bestNeutral = e
+      }
+    }
+    const target = bestHostile || bestNeutral
+    if (!target) return null
+    const dist = bestHostile ? bestHostileDist : bestNeutralDist
+    const dir = new THREE.Vector3(target.pos.x - hero.pos.x, 0, target.pos.z - hero.pos.z).normalize()
+    return { enemy: target, dir, dist }
+  }
+
+  function resolveCombatAimDir(maxRange = MELEE_LOCK_RANGE, fallbackMouseDir = null) {
+    const locked = findNearestLockEnemy(maxRange)
+    if (locked) return locked.dir
+    return fallbackMouseDir || getMouseAimDir()
+  }
+
+  function performHeroAttack(fallbackAimDir = null) {
     closeLiveLoot()
-    hero.requestAttack(aimDir)
+    const resolvedAim = resolveCombatAimDir(MELEE_LOCK_RANGE, fallbackAimDir)
+    hero.requestAttack(resolvedAim)
     // Misdeed check: swinging weapon inside a shop triggers In-Store Security FIRST!
     if (sceneMode === 'raid') {
       const zone = getShopZoneAt(hero.pos.x, hero.pos.z)
@@ -5823,7 +5868,7 @@ function boot() {
     if (matchesKeybind(code, keybinds, 'interact')) triggerContextInteract()
     if (matchesKeybind(code, keybinds, 'skill1')) { castHeroSkillSlot(0); return }
     if (matchesKeybind(code, keybinds, 'skill2')) { castHeroSkillSlot(1); return }
-    if (matchesKeybind(code, keybinds, 'attack')) performHeroAttack(null)
+    if (matchesKeybind(code, keybinds, 'attack')) performHeroAttack(getMouseAimDir())
     if (matchesKeybind(code, keybinds, 'guard')) { closeLiveLoot(); hero.setGuarding(true) }
     if (matchesKeybind(code, keybinds, 'dodge')) { e.preventDefault(); closeLiveLoot(); hero.requestDodge(computeMoveInput()) }
   })
@@ -5839,6 +5884,8 @@ function boot() {
 
   canvas.addEventListener('mousedown', (e) => {
     audio.unlock()
+    mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1
+    mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1
     if (isBlockingModalOpen()) return
     if (e.button === 0) performHeroAttack(getMouseAimDir())
     else if (e.button === 2) { closeLiveLoot(); hero.setGuarding(true) }
@@ -6417,6 +6464,10 @@ function boot() {
         inShelter: hero?.inShelter || null,
         heroHp: hero ? Math.round(hero.hp) : 0,
         heroMaxHp: hero ? hero.maxHp : 100,
+        heroFacing: hero ? Number(hero.facing.toFixed(3)) : 0,
+        heroPos: hero ? { x: Number(hero.pos.x.toFixed(2)), z: Number(hero.pos.z.toFixed(2)) } : null,
+        lockedEnemyId: mapUI?.lockedEnemyId || null,
+        enemiesPos: enemies.filter((e) => !e.dead).map((e) => ({ id: e.id, x: Number(e.pos.x.toFixed(2)), z: Number(e.pos.z.toFixed(2)) })),
         heroBleeding: Boolean(hero?.bleeding),
         heroDead: Boolean(hero?.dead),
         heroChanneling: Boolean(hero?.consumeChannel),
@@ -6986,6 +7037,8 @@ function boot() {
         }
         mapUI.renderWorldLabels(pixelRenderer.camera, hero, [], shownInteract, rawDt)
       } else {
+        const locked = findNearestLockEnemy(MELEE_LOCK_RANGE)
+        mapUI.lockedEnemyId = locked ? locked.enemy.id : null
         mapUI.renderMinimap(hero, enemies, world, camYaw, allies, hasShiqianActive())
         mapUI.renderFullMap(hero, enemies, world)
         mapUI.renderWorldLabels(pixelRenderer.camera, hero, enemies, shownInteract, rawDt, world.shopkeepers, encounters, allies)

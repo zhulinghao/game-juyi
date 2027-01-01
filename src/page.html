@@ -196,6 +196,15 @@
     }
     .wtut-sub { font-size: 10.5px; font-weight: 700; color: #efe5cc; opacity: 0.92; text-shadow: 0 1px 2px #000; }
     .wenemy { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .lock-reticle {
+      font-size: 13px; line-height: 1; font-weight: 900; color: #ffe07a;
+      text-shadow: 0 0 6px rgba(232, 68, 46, 0.9), 0 1px 3px #000;
+      animation: lockPulse 1.05s ease-in-out infinite;
+    }
+    @keyframes lockPulse {
+      0%, 100% { transform: translateY(0) scale(1); opacity: 0.92; }
+      50% { transform: translateY(-2px) scale(1.16); opacity: 1; }
+    }
     .alert-q { font-size: 16px; font-weight: 900; color: var(--gold-hi); text-shadow: 0 2px 4px #000; }
     .alert-ex { font-size: 18px; font-weight: 900; color: #ff5644; text-shadow: 0 2px 4px #000; }
     .boss-nm { font-size: 12px; font-weight: 800; color: var(--gold-hi); text-shadow: 0 1px 3px #000; }
