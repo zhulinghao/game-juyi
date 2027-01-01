@@ -1079,8 +1079,16 @@ export function buildExtractionWorld(scene, globalUniforms, textures, seed = 202
     group.position.set(x, y, z)
     group.rotation.y = rotY
     scene.add(group)
-    const items = rollLoot(tableName, minC, maxC, rng)
-    if (forcedItem) items.unshift(forcedItem)
+    const items = rollLoot(tableName, minC, maxC, rng).filter(Boolean)
+    if (forcedItem) {
+      if (Array.isArray(forcedItem)) {
+        for (let i = forcedItem.length - 1; i >= 0; i--) {
+          if (forcedItem[i]) items.unshift(forcedItem[i])
+        }
+      } else {
+        items.unshift(forcedItem)
+      }
+    }
     const container = {
       id: `loot_${chestCounter++}`,
       name, kind, x, y, z, group, lidPivot, glint, items,

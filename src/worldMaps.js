@@ -41,14 +41,17 @@ function createWorldRuntime({
     const items = rollLoot(tableName, minC + bonusRoll, maxC + bonusRoll, rng)
     if (forcedItem) {
       if (Array.isArray(forcedItem)) {
-        for (let i = forcedItem.length - 1; i >= 0; i--) items.unshift(forcedItem[i])
+        for (let i = forcedItem.length - 1; i >= 0; i--) {
+          if (forcedItem[i]) items.unshift(forcedItem[i])
+        }
       } else {
         items.unshift(forcedItem)
       }
     }
+    const cleanItems = items.filter(Boolean)
     const container = {
       id: `loot_${mapDef.id}_${chestCounter++}`,
-      name, kind, x, y, z, group, lidPivot, glint, items,
+      name, kind, x, y, z, group, lidPivot, glint, items: cleanItems,
       revealedCount: 0, openAnim: 0,
       locked: Boolean(vaultMeta),
       vaultId: vaultMeta?.vaultId || null,
@@ -827,7 +830,7 @@ function createLiveConvoySystem({
       addLootContainer(
         '生辰纲十万贯金匣', 'goldChest', 'shrineVault',
         c0.x + 1.5, c0.z + 1.4, c0.yaw, 2, 3,
-        [createItemInstance('goldBox'), createItemInstance('goldIngot')],
+        [createItemInstance('goldBox'), createItemInstance('goldChalice')],
       )
       addLootContainer(
         '生辰纲官银宝车', 'goldChest', 'taxVault',
@@ -837,7 +840,7 @@ function createLiveConvoySystem({
       addLootContainer(
         '生辰纲御赐礼车', 'militaryBox', 'convoy',
         c2.x + 1.3, c2.z - 1.4, c2.yaw, 2, 4,
-        createItemInstance(silent ? 'heavenSeal' : 'goldHairpin'),
+        createItemInstance(silent ? 'heavenSeal' : 'jadePendant'),
       )
     },
     haltByAmbush(callbacks) {
@@ -1744,7 +1747,7 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   }))
   addGroundDecal('loot', 0, 1, -3.0, 22.8, 2.5, 0, '#84f2d2', (k) => ({
     title: `[${k.interact}] 搜箱 → [${k.inv}] 锁暗袋`,
-    sub: '青铜古镜锁入最右暗袋即开前栅',
+    sub: '羊脂玉佩锁入最右暗袋即开前栅',
   }))
   addGroundDecal('dodge', 2, 2, 0, 13.4, 2.8, 0, '#fae088', (k) => ({
     title: `[${k.dodge}] 翻滚闪避`,
@@ -1770,7 +1773,7 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   addLootContainer(
     '演武行囊木箱', 'goldChest', 'villageHouse', -3.0, 25.5, 0.35, 1, 1,
     [
-      createItemInstance('bronzeMirror', 0, 1),
+      createItemInstance('jadePendant', 0, 1),
       createItemInstance('sleepWine', 0, 1),
       createItemInstance('fireBomb', 0, 1),
       createItemInstance('timber', 0, 1),
@@ -1801,8 +1804,8 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   addLantern(-3.4, -6.9, 0.2)
   addLantern(3.4, -6.9, -0.2)
   addLootContainer('废驿演武金库', 'vaultBox', 'silkVault', 0, -14.5, 0, 2, 3, [
-    createItemInstance('silverIngot', 0, 1),
-    createItemInstance('iron', 0, 1),
+    createItemInstance('ingot', 0, 1),
+    createItemInstance('ironIngot', 0, 1),
     createItemInstance('signalArrow', 0, 1),
   ], 0.24, {
     vaultId: 'drillVault', code: vaultCodes.drillVault, title: '废驿演武金库',

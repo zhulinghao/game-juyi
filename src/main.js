@@ -2870,6 +2870,11 @@ function boot() {
   function renderLiveLootDrawer() {
     if (!liveLoot) return
     const c = liveLoot.container
+    // Defensive guard: strip any corrupted/null item entries so a container can never freeze!
+    if (c.items.some((x) => !x || !getItemDef(x))) {
+      c.items = c.items.filter((x) => x && getItemDef(x))
+      c.revealedCount = Math.min(c.revealedCount, c.items.length)
+    }
     document.getElementById('ld-title').textContent = c.name
     const grid = document.getElementById('ld-grid')
     const total = c.items.length, rev = Math.min(c.revealedCount, total)
@@ -2882,6 +2887,7 @@ function boot() {
     for (let i = 0; i < total; i++) {
       if (i < rev) {
         const it = c.items[i], def = getItemDef(it)
+        if (!def) continue
         cells.push(`
           <div class="ds-slot rare-${def.rarity}" data-ld-idx="${i}" data-item-id="${def.id}">
             <img class="px-icon" src="${getPixelIcon(def.id)}" alt="${def.name}" />
@@ -2894,9 +2900,10 @@ function boot() {
       }
     }
     grid.innerHTML = cells.join('')
+    const takeAllKey = formatKeyShort(keybinds.takeAll)
     document.getElementById('ld-status').textContent = rev < total
       ? `${hasShiqianActive() ? '时迁快手翻找中' : '翻找中'} (${rev}/${total})...`
-      : `共 ${total} 件 · 点击或按 [F] 收入`
+      : `共 ${total} 件 · 点击或按 [${takeAllKey}] 收入`
   }
 
   function takeRevealedFromLiveLoot(idx) {
