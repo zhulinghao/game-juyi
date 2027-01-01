@@ -1,20 +1,22 @@
-# 《聚义》真实乐器配乐与拟音音效素材版权清单 (Audio Credits)
+# 《聚义》影院级国风配乐与拟音音效素材版权清单 (Audio Credits)
 
-本目录收录的所有配乐与音效均采用 **CC0 公有领域** 或 **Creative Commons 开源实录素材**，并经裁剪、淡入淡出无缝循环与响度均衡处理后编码为 AAC `.m4a`。
+本目录收录的所有配乐与音效均采用 **CC0 1.0 公有领域** 或 **CC BY 4.0** 开源实录素材，并经无缝交叉淡入淡出循环与 `-18/-14 LUFS` 母带响度均衡后编码为 AAC `.m4a`。
 
-## 真实古琴与战鼓配乐 (`bgm/`)
-- `bgm_title.m4a`（标题雪夜 / 序幕）：取材自 Wikimedia Commons 真人古琴实录《孔子读易》（`File:Kongzi_Duyi.ogg`，CC BY 2.5，演奏/录制：Charlie Huang）
-- `bgm_camp.m4a`（梁山聚义寨）：取材自 Wikimedia Commons 真人古琴实录《酒狂》（`File:Jiu_Kuang.ogg`，CC BY 2.5，演奏/录制：Charlie Huang）
-- `bgm_explore.m4a`（雪原潜行探索）：取材自 Wikimedia Commons 真人古琴实录《醉渔唱晚》（`File:Guqin-Zuiyu_Changwan.ogg`，CC BY-SA 3.0）
-- `bgm_combat.m4a`（雪夜血战交锋）：由 Wikimedia Commons 真人古琴实录《流水》激流滚拂段（`File:Liu_Shui.ogg`，CC BY 2.5，演奏/录制：Charlie Huang）与 OpenGameArt `Cinematic percussion loop`（CC0 1.0）混音而成
+## 影院级国风器乐配乐 (`bgm/`)
+- `bgm_title.m4a`（标题雪夜 / 水墨序幕）：*Eastminster* — Kevin MacLeod (`incompetech.com`)，CC BY 4.0
+- `bgm_camp.m4a`（梁山聚义寨 / 东坡黑市）：*Sakuya2*（竹笛、古筝与暖弦）— PeriTune (`peritune.com`)，CC BY 4.0
+- `bgm_explore.m4a`（沧州雪原 / 大名府 / 黄泥冈潜行摸金）：*Eastern Thought* — Kevin MacLeod (`incompetech.com`)，CC BY 4.0
+- `bgm_combat.m4a`（雪夜血战 / 追兵交锋）：*Wuxia*（二胡、古筝、民乐管弦与战鼓）— PeriTune (`peritune.com`)，CC BY 4.0
 
-## 真实拟音音效 (`sfx/`)
-全部拟音音效均源自 **CC0 1.0 Public Domain** 实录采样包（OpenGameArt）：
-- `100 CC0 SFX`（rubberduck，CC0 1.0）：铜锣、古钟、陶罐碎裂、击打、爆燃、箱锁、金属碎银、宣纸展卷、水酒泼溅、木梆点击
-- `20 Sword Sound Effects (Attacks and Clashes)`（StarNinjas，CC0 1.0）：刀剑劈砍与打铁格挡/弹反
-- `Swishes Sound Pack`（artisticdude，CC0 1.0）：兵器破风挥动
-- `Battle Sound Effects`（CC0 1.0）：弓弦放箭
-- `Walking on Snow` & `4 Dry Snow Steps`（CC0 1.0）：雪地踩雪脚步
-- `Footsteps (Leather/Cloth/Armor)`（CC0 1.0）：木板/石板皮靴脚步
-- `Fire Crackling`（CC0 1.0）：篝火木柴噼啪循环
-- `alert_*` / `chime` / `stinger_*`：由上述真实古琴实录片段与 CC0 战鼓、铜锣、古钟混音制作
+## 实录交响打击乐、爆破与拟音音效 (`sfx/`)
+- **Versilian Community Sample Library (`VCSL`, sgossner / Versilian Studios, CC0 1.0 Public Domain)**：
+  - `war_drum.m4a`（大堂鼓/低音战鼓单击）、`gong.m4a`（大型青铜大锣）、`bell.m4a` & `chime.m4a`（尼泊尔禅钟/双音和鸣）、`wood_click.m4a`（实录木梆）、`alert_susp.m4a` & `alert_combat.m4a`（木梆/手鼓/战鼓铜锣警觉提示）、`stinger_victory.m4a` / `stinger_defeat.m4a` / `stinger_ceremony.m4a`（吊镲滚奏、战鼓、大锣与上述国风管弦乐句融合母带）
+- **Wikimedia Commons (Public Domain)**：
+  - `explosion.m4a`（`Explosion-LS100155.ogg` 实录爆破叠加 VCSL 低音大鼓冲击）
+- **OpenGameArt (CC0 1.0 Public Domain)**：
+  - `20 Sword Sound Effects`（StarNinjas）：`sword_1..3`、`clash_1..2`、`parry`
+  - `Swishes Sound Pack`（artisticdude）：`whoosh_1..3`
+  - `Battle Sound Effects`：`bow`
+  - `Walking on Snow` / `4 Dry Snow Steps` / `Footsteps`：`step_snow_1..3`、`step_wood`、`step_stone`
+  - `Fire Crackling`：`amb_fire`
+  - `100 CC0 SFX`（rubberduck）：`hit_1..2`、`jar_break`、`loot`、`box_open`、`lock_click`、`paper_1..2`、`brush_tick`、`drink`

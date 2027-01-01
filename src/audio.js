@@ -1,19 +1,19 @@
 /**
- * 《聚义》真实乐器与写实拟音音频引擎 (Real Acoustic Sample WebAudio Engine — Zero 8-bit!)
+ * 《聚义》影院级国风武侠真实乐器与拟音音频引擎 (Studio Acoustic Sample WebAudio Engine — Zero 8-bit!)
  *
  * 架构：
- *   [4-State Real Guqin & War-Drum BGM (Crossfade)] ──┐
- *   [Winter Snow-Wind + Real Fire Crackle Loop]     ──┼──> [Dry Mix] + [Stereo Snow-Temple Reverb]
- *   [37 Real CC0 Recorded Foley & Cue Samples]      ──┘         └──> [Warm Tilt EQ] ──> [Limiter] ──> Destination
+ *   [4-State Studio Wuxia Ensemble BGM (Seamless Loop + Gentle Distance EQ + Context Ducking)] ──┐
+ *   [Velvet Winter Snow-Breeze + Real Recorded Campfire Crackle Loop]                          ──┼──> [Dry Mix] + [Stereo Snow-Temple Reverb]
+ *   [37 Real Studio Foley, VCSL Concert Percussion & Orchestral Wuxia Stingers]                ──┘         └──> [Warm Film EQ] ──> [Limiter] ──> Destination
  *
  * 特性：
- * - 100% 淘汰振荡器 8-bit 电子音色（零 square / triangle / sawtooth 合成哔哔声）
- * - 四态真人古琴与 CC0 战鼓无缝循环配乐（标题《孔子读易》/ 暖寨《酒狂》/ 探索《醉渔唱晚》/ 战斗《流水》+战鼓），1.6s 等功率交叉淡入淡出
- * - 全套实录拟音采样池（多变体轮播 + 微随机音高，杜绝机械重复感）
- * - 实录篝火木柴噼啪循环 + 呼吸感风雪声场 + 进屋低通闷声
+ * - 100% 实录乐器与影院级拟音采样（零 8-bit 电子合成音，零干涩刮弦杂音）
+ * - 四态无缝循环国风配乐（标题雪夜 Eastminster / 暖寨笛筝 Sakuya2 / 雪原潜行 Eastern Thought / 血战二胡 Wuxia），轻柔远景混音不抢戏
+ * - VCSL 24-bit 实录大堂鼓单击、青铜大锣、禅钟、木梆 + 真实黑火药轰天雷爆破 + 全套刀剑/弓弩/雪地脚步拟音
+ * - 对话、菜单、黑市与结算过场自动柔和闪避配乐；暂停菜单支持「轻柔 / 极轻 / 关闭」三档一键切换
  */
 
-const AUDIO_PREFS_KEY = 'shuihu_audio_prefs_v1'
+const AUDIO_PREFS_KEY = 'shuihu_audio_prefs_v2'
 const AUDIO_BASE_URL = './audio'
 
 const BGM_TRACKS = {
@@ -24,15 +24,15 @@ const BGM_TRACKS = {
 }
 
 const BGM_STATE_GAIN = {
-  title: 0.62,
-  camp: 0.46,
-  raid_explore: 0.42,
-  raid_combat: 0.54,
+  title: 0.72,
+  camp: 0.64,
+  raid_explore: 0.58,
+  raid_combat: 0.66,
 }
 
 const BGM_LEVEL_GAIN = {
-  soft: 0.18,
-  whisper: 0.09,
+  soft: 0.24,
+  whisper: 0.12,
   off: 0.0001,
 }
 
@@ -286,39 +286,39 @@ export class AudioEngine {
       this.bgmDuckGain = this.ctx.createGain()
       this.bgmDuckGain.gain.value = 1.0
 
-      // Gentle distance EQ: roll off harsh string/drum clatter & carve 1.6kHz presence band
+      // Gentle distance EQ: keep warm silk flute/guzheng shimmer while sitting softly behind crisp foreground SFX
       this.bgmLowpass = this.ctx.createBiquadFilter()
       this.bgmLowpass.type = 'lowpass'
-      this.bgmLowpass.frequency.value = 2400
-      this.bgmLowpass.Q.value = 0.55
+      this.bgmLowpass.frequency.value = 4800
+      this.bgmLowpass.Q.value = 0.50
 
       this.bgmMidScoop = this.ctx.createBiquadFilter()
       this.bgmMidScoop.type = 'peaking'
-      this.bgmMidScoop.frequency.value = 1600
-      this.bgmMidScoop.Q.value = 0.85
-      this.bgmMidScoop.gain.value = -4.5
+      this.bgmMidScoop.frequency.value = 1800
+      this.bgmMidScoop.Q.value = 0.80
+      this.bgmMidScoop.gain.value = -2.4
 
       this.bgmGain.connect(this.bgmDuckGain).connect(this.bgmLowpass).connect(this.bgmMidScoop).connect(this.warmEq)
       const bgmRevSend = this.ctx.createGain()
-      bgmRevSend.gain.value = 0.18
+      bgmRevSend.gain.value = 0.12
       this.bgmMidScoop.connect(bgmRevSend).connect(this.reverbNode)
 
       this.ambienceGain = this.ctx.createGain()
-      this.ambienceGain.gain.value = 0.34
+      this.ambienceGain.gain.value = 0.28
       this.ambienceGain.connect(this.warmEq)
 
       this.sfxGain = this.ctx.createGain()
-      this.sfxGain.gain.value = 0.95
+      this.sfxGain.gain.value = 0.96
       this.sfxGain.connect(this.warmEq)
 
       this.uiGain = this.ctx.createGain()
       this.uiGain.gain.value = 0.78
       this.uiGain.connect(this.warmEq)
 
-      // 5. Dual-Layer Organic Snow-Wind + Indoor Shelter Muffling
+      // 5. Dual-Layer Velvet Winter Snow-Breeze (no harsh static hiss!) + Indoor Shelter Muffling
       this.windShelterFilter = this.ctx.createBiquadFilter()
       this.windShelterFilter.type = 'lowpass'
-      this.windShelterFilter.frequency.value = 2600
+      this.windShelterFilter.frequency.value = 1800
       this.windShelterFilter.connect(this.ambienceGain)
 
       const windLowSrc = this.ctx.createBufferSource()
@@ -326,9 +326,9 @@ export class AudioEngine {
       windLowSrc.loop = true
       this.windLowFilter = this.ctx.createBiquadFilter()
       this.windLowFilter.type = 'lowpass'
-      this.windLowFilter.frequency.value = 185
+      this.windLowFilter.frequency.value = 155
       this.windLowGain = this.ctx.createGain()
-      this.windLowGain.gain.value = 0.13
+      this.windLowGain.gain.value = 0.085
       windLowSrc.connect(this.windLowFilter).connect(this.windLowGain).connect(this.windShelterFilter)
       windLowSrc.start()
 
@@ -337,10 +337,10 @@ export class AudioEngine {
       windHowlSrc.loop = true
       this.windHowlFilter = this.ctx.createBiquadFilter()
       this.windHowlFilter.type = 'bandpass'
-      this.windHowlFilter.frequency.value = 380
-      this.windHowlFilter.Q.value = 3.0
+      this.windHowlFilter.frequency.value = 340
+      this.windHowlFilter.Q.value = 1.8
       this.windHowlGain = this.ctx.createGain()
-      this.windHowlGain.gain.value = 0.048
+      this.windHowlGain.gain.value = 0.024
       windHowlSrc.connect(this.windHowlFilter).connect(this.windHowlGain).connect(this.windShelterFilter)
       windHowlSrc.start()
 
@@ -603,21 +603,21 @@ export class AudioEngine {
       this.bgmDuckGain.gain.setTargetAtTime(targetDuck, now, stingerDuck ? 0.14 : 0.45)
     }
     if (this.bgmLowpass) {
-      const targetCut = (opts && opts.duckBgm) ? 1750 : (this.musicState === 'raid_combat' ? 2650 : 2350)
+      const targetCut = (opts && opts.duckBgm) ? 2600 : (this.musicState === 'raid_combat' ? 5400 : 4800)
       this.bgmLowpass.frequency.setTargetAtTime(targetCut, now, 0.42)
     }
 
-    // 1. Natural Breathing Winter Wind + Indoor Shelter Muffling
-    this.windPhase += safeDt * (0.40 + snowIntensity * 0.42)
+    // 1. Velvet Breathing Winter Wind + Indoor Shelter Muffling (no harsh noise hiss!)
+    this.windPhase += safeDt * (0.36 + snowIntensity * 0.36)
     const gust = 0.5 + 0.5 * Math.sin(this.windPhase) * Math.cos(this.windPhase * 0.37)
     const isUrban = Boolean(opts && opts.isUrban)
-    const baseWind = (isUrban ? 0.042 : 0.070) + snowIntensity * (isUrban ? 0.10 : 0.16)
-    const shelterMult = inShelter ? 0.34 : 1.0
+    const baseWind = (isUrban ? 0.028 : 0.046) + snowIntensity * (isUrban ? 0.062 : 0.10)
+    const shelterMult = inShelter ? 0.32 : 1.0
 
-    this.windLowGain.gain.setTargetAtTime(baseWind * (0.8 + gust * 0.40) * shelterMult, now, 0.28)
-    this.windHowlGain.gain.setTargetAtTime(baseWind * (0.30 + gust * 0.58) * (inShelter ? 0.20 : 0.80), now, 0.32)
-    this.windHowlFilter.frequency.setTargetAtTime(290 + snowIntensity * 200 + gust * 220, now, 0.35)
-    this.windShelterFilter.frequency.setTargetAtTime(inShelter ? 440 : 2800, now, 0.24)
+    this.windLowGain.gain.setTargetAtTime(baseWind * (0.8 + gust * 0.36) * shelterMult, now, 0.28)
+    this.windHowlGain.gain.setTargetAtTime(baseWind * (0.20 + gust * 0.36) * (inShelter ? 0.18 : 0.60), now, 0.32)
+    this.windHowlFilter.frequency.setTargetAtTime(260 + snowIntensity * 160 + gust * 150, now, 0.35)
+    this.windShelterFilter.frequency.setTargetAtTime(inShelter ? 420 : 1850, now, 0.24)
 
     // 2. Real Recorded Crackling Campfire Loop modulated by proximity to nearest lit hearth
     let minFire = 999
