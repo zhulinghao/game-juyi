@@ -802,7 +802,12 @@
     .stash-prep-line b { color: var(--ivory); font-weight: 800; }
 
     /* CLEAN SONG-INK RAID SETTLEMENT CARD */
-    .raid-res-panel { width: 640px; max-width: 94vw; max-height: 86vh; display: flex; flex-direction: column; }
+    .raid-res-panel {
+      width: 640px; max-width: 94vw; max-height: 86vh; display: flex; flex-direction: column;
+      transform: translateY(22px) scale(0.96); opacity: 0;
+      transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+    }
+    #raid-result-modal.open .raid-res-panel { transform: translateY(0) scale(1); opacity: 1; }
     .raid-res-head {
       display: flex; align-items: center; gap: 14px; padding: 16px 20px 12px;
       border-bottom: 1px solid var(--bronze-dim);
@@ -812,6 +817,14 @@
       font-family: var(--font-title); font-size: 24px; font-weight: 900; color: #fff3d2;
       border: 2px solid #090604; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
+    #raid-result-modal.open .raid-res-seal {
+      animation: sealSlamMini 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both;
+    }
+    @keyframes sealSlamMini {
+      0% { opacity: 0; transform: scale(2.1) rotate(-14deg); }
+      70% { opacity: 1; transform: scale(0.93) rotate(-2deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
     .raid-res-seal.win { background: linear-gradient(180deg, #2d6f40, #1c4c2a); }
     .raid-res-seal.fail { background: linear-gradient(180deg, #a6261d, #6e1610); }
     .raid-res-body { padding: 14px 20px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -820,6 +833,11 @@
     .raid-res-item {
       display: flex; align-items: center; gap: 8px; padding: 6px 10px;
       background: rgba(18, 15, 12, 0.82); border: 1px solid var(--bronze-dim); border-radius: 2px;
+      animation: rrItemRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 42ms + 110ms) both;
+    }
+    @keyframes rrItemRise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .raid-res-item.is-sec { border-color: #e6be60; background: rgba(46, 36, 18, 0.84); }
     .raid-res-item.is-dmg { border-color: #c44a40; }
@@ -1314,6 +1332,141 @@
     .skill-callig-overlay.ink-mode .skill-callig-sub {
       background: rgba(246, 242, 232, 0.9); border-color: #201c1a; color: #161414;
     }
+
+    /* =====================================================================
+       SONG INK-WASH OUTCOME TRANSITION STINGER (撤离成功 / 重伤折戟 电影过场)
+       ===================================================================== */
+    .outcome-stinger {
+      position: fixed; inset: 0; z-index: 128;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none; opacity: 0; visibility: hidden;
+      transition: opacity 0.34s ease, visibility 0.34s ease;
+    }
+    .outcome-stinger.open { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; }
+    .outcome-stinger.exiting { opacity: 0; transition: opacity 0.30s ease; }
+    .outcome-stinger.victory {
+      background: radial-gradient(ellipse at center, rgba(16, 28, 22, 0.24) 0%, rgba(12, 16, 14, 0.62) 64%, rgba(8, 10, 9, 0.82) 100%);
+    }
+    .outcome-stinger.defeat {
+      background: radial-gradient(ellipse at center, rgba(24, 10, 12, 0.32) 0%, rgba(28, 8, 10, 0.68) 62%, rgba(16, 4, 6, 0.88) 100%);
+      backdrop-filter: saturate(0.35) contrast(1.06);
+    }
+    .os-bar {
+      position: absolute; left: 0; right: 0; height: 9.5vh; background: #080706;
+      transform: scaleY(0); transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .os-bar.top { top: 0; transform-origin: top; border-bottom: 1px solid rgba(196, 164, 102, 0.32); }
+    .os-bar.bot { bottom: 0; transform-origin: bottom; border-top: 1px solid rgba(196, 164, 102, 0.32); }
+    .outcome-stinger.defeat .os-bar { border-color: rgba(188, 52, 42, 0.42); }
+    .outcome-stinger.open .os-bar { transform: scaleY(1); }
+
+    .os-sash {
+      position: relative; width: min(920px, 92vw); padding: 26px 40px 24px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: linear-gradient(90deg, rgba(10, 9, 8, 0) 0%, rgba(12, 11, 10, 0.86) 18%, rgba(12, 11, 10, 0.90) 82%, rgba(10, 9, 8, 0) 100%);
+      transform: scaleX(0.22); opacity: 0;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .os-sash::before, .os-sash::after {
+      content: ""; position: absolute; left: 10%; right: 10%; height: 1.5px;
+      background: linear-gradient(90deg, transparent 0%, rgba(232, 198, 122, 0.85) 28%, rgba(128, 240, 198, 0.85) 50%, rgba(232, 198, 122, 0.85) 72%, transparent 100%);
+    }
+    .os-sash::before { top: 0; }
+    .os-sash::after { bottom: 0; }
+    .outcome-stinger.defeat .os-sash::before,
+    .outcome-stinger.defeat .os-sash::after {
+      background: linear-gradient(90deg, transparent 0%, rgba(196, 48, 38, 0.85) 35%, rgba(242, 118, 92, 0.92) 50%, rgba(196, 48, 38, 0.85) 65%, transparent 100%);
+    }
+    .outcome-stinger.open .os-sash { transform: scaleX(1); opacity: 1; }
+
+    .os-row { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .os-title {
+      font-family: "KaiTi", "STKaiti", "Noto Serif SC", "SimSun", serif;
+      font-size: clamp(42px, 5.6vw, 66px); font-weight: 900; line-height: 1.08;
+      letter-spacing: 24px; padding-left: 16px;
+      color: #fff3d2;
+      text-shadow: 0 3px 18px rgba(0, 0, 0, 0.96), 0 0 34px rgba(234, 196, 108, 0.45);
+      opacity: 0; transform: scale(1.16);
+      transition: letter-spacing 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease, transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .outcome-stinger.defeat .os-title {
+      color: #ff6252;
+      text-shadow: 0 4px 22px rgba(0, 0, 0, 0.98), 0 0 36px rgba(196, 28, 22, 0.62);
+    }
+    .outcome-stinger.open .os-title { letter-spacing: 12px; opacity: 1; transform: scale(1); }
+
+    .os-seal {
+      width: 52px; height: 52px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: "KaiTi", "STKaiti", "Noto Serif SC", serif;
+      font-size: 30px; font-weight: 900; color: #fff4df;
+      background: linear-gradient(160deg, #b8291e, #7a140d);
+      border: 2px solid #f4d8a8; border-radius: 3px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.78), inset 0 0 0 2px rgba(255, 228, 182, 0.24);
+      opacity: 0;
+    }
+    .outcome-stinger.victory .os-seal {
+      background: linear-gradient(160deg, #2b7b4c, #174c2c);
+      border-color: #f4df9e;
+    }
+    .outcome-stinger.open .os-seal {
+      animation: osSealStamp 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+    }
+    @keyframes osSealStamp {
+      0% { opacity: 0; transform: scale(2.6) rotate(-18deg); filter: brightness(1.6); }
+      68% { opacity: 1; transform: scale(0.92) rotate(-2deg); filter: brightness(1.15); }
+      100% { opacity: 1; transform: scale(1) rotate(-4deg); filter: brightness(1); }
+    }
+    .os-sub {
+      font-size: 14.5px; font-weight: 700; letter-spacing: 2.2px; color: #e8dcc2;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+      opacity: 0; transform: translateY(8px);
+      transition: opacity 0.34s ease 0.30s, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.30s;
+    }
+    .outcome-stinger.defeat .os-sub { color: #f0beb6; }
+    .outcome-stinger.open .os-sub { opacity: 1; transform: translateY(0); }
+
+    .os-skip-hint {
+      position: absolute; bottom: calc(9.5vh + 16px);
+      font-size: 11.5px; letter-spacing: 1.5px; color: rgba(232, 218, 190, 0.56);
+      opacity: 0; transition: opacity 0.35s ease 0.50s;
+    }
+    .outcome-stinger.open .os-skip-hint { opacity: 1; }
+
+    /* Non-Blocking Ceremonial Ink Milestone Banner (建寨 / 入伙 / 习得绝学 / 智取无声破局) */
+    .ceremony-banner {
+      position: fixed; top: 17.5%; left: 50%; z-index: 112;
+      transform: translate(-50%, -14px) scale(0.95);
+      display: flex; align-items: center; gap: 13px;
+      padding: 10px 30px 10px 22px; pointer-events: none;
+      background: linear-gradient(90deg, rgba(12, 11, 10, 0) 0%, rgba(16, 14, 12, 0.92) 12%, rgba(16, 14, 12, 0.92) 88%, rgba(12, 11, 10, 0) 100%);
+      border-top: 1px solid rgba(232, 196, 114, 0.65);
+      border-bottom: 1px solid rgba(232, 196, 114, 0.65);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+    }
+    .ceremony-banner.show { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
+    .ceremony-banner.tone-jade { border-color: rgba(114, 240, 198, 0.72); }
+    .ceremony-banner.tone-azure { border-color: rgba(132, 206, 250, 0.72); }
+    .cb-seal {
+      width: 34px; height: 34px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: "KaiTi", "STKaiti", "Noto Serif SC", serif;
+      font-size: 20px; font-weight: 900; color: #fff4df;
+      background: linear-gradient(160deg, #b8291e, #7a140d);
+      border: 1.5px solid #f2d8a2; border-radius: 2px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.65);
+    }
+    .ceremony-banner.tone-jade .cb-seal { background: linear-gradient(160deg, #257354, #144532); border-color: #9bf5d8; }
+    .ceremony-banner.tone-azure .cb-seal { background: linear-gradient(160deg, #225c86, #133956); border-color: #a6dcf8; }
+    .ceremony-banner.show .cb-seal { animation: sealSlamMini 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .cb-copy { display: flex; flex-direction: column; gap: 2px; }
+    .cb-title {
+      font-family: "KaiTi", "STKaiti", "Noto Serif SC", serif;
+      font-size: 21px; font-weight: 900; letter-spacing: 3px; color: #fff2ce;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+    .cb-sub { font-size: 12px; font-weight: 700; color: #dfd2b6; letter-spacing: 0.8px; text-shadow: 0 1px 4px #000; }
     .bld-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 
     .camp-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px 14px; border-top: 1px solid var(--bronze-dim); }
@@ -2569,6 +2722,29 @@
     <div class="skill-callig-text" id="skill-callig-text">醉打伏虎</div>
     <div class="skill-callig-seal" id="skill-callig-seal">虎</div>
     <div class="skill-callig-sub" id="skill-callig-sub">行者 · 武松绝学</div>
+  </div>
+
+  <!-- Full-Screen Song Ink-Wash Raid Outcome Transition Stinger (成功 / 失败电影感过场) -->
+  <div class="outcome-stinger" id="outcome-stinger" aria-hidden="true">
+    <div class="os-bar top"></div>
+    <div class="os-bar bot"></div>
+    <div class="os-sash">
+      <div class="os-row">
+        <div class="os-title" id="os-title">满载归寨</div>
+        <div class="os-seal" id="os-seal">胜</div>
+      </div>
+      <div class="os-sub" id="os-sub">雪渡鸣鼓 · 满载而归</div>
+    </div>
+    <div class="os-skip-hint">点击或按空格继续</div>
+  </div>
+
+  <!-- Fast Non-Blocking Milestone Ceremony Banner (建寨落成 / 好汉入伙 / 习得绝学 / 智取破局) -->
+  <div class="ceremony-banner" id="ceremony-banner" aria-hidden="true">
+    <div class="cb-seal" id="cb-seal">兴</div>
+    <div class="cb-copy">
+      <div class="cb-title" id="cb-title">聚义忠义堂 · Lv.1 落成</div>
+      <div class="cb-sub" id="cb-sub">梁山威望大振</div>
+    </div>
   </div>
 
   /*__GAME_SCRIPT__*/

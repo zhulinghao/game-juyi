@@ -1370,4 +1370,36 @@ export class AudioEngine {
     o.connect(g).connect(this.uiGain)
     o.start(now); o.stop(now + 0.046)
   }
+
+  // Ceremonial Song-Dynasty Outcome Stingers ('victory' | 'defeat' | 'ceremony')
+  playOutcomeStinger(kind = 'victory') {
+    if (!this.ready || this._muted) return
+    if (kind === 'victory') {
+      this._playWarDrum(0.28, 0.96, this.sfxGain, 0.36)
+      this._playTempleBell(0.11, 146.83)
+      const notes = [293.66, 349.23, 440.0, 523.25, 587.33, 698.46]
+      notes.forEach((f, i) => {
+        this._playPluck(f, i === notes.length - 1 ? 0.19 : 0.13, 2.2, 0.66, (i - 2.5) * 0.14, this.uiGain, 0.06 + i * 0.085)
+      })
+      setTimeout(() => {
+        if (!this._muted) this._playXiao(587.33, 0.085, 2.0, 0.08)
+      }, 280)
+    } else if (kind === 'defeat') {
+      this._playWarDrum(0.32, 0.62, this.sfxGain, 0.44)
+      this._playTempleBell(0.14, 110.0)
+      const notes = [440.0, 349.23, 293.66, 220.0]
+      notes.forEach((f, i) => {
+        this._playPluck(f, 0.12, 2.4, 0.34, (1.5 - i) * 0.12, this.uiGain, 0.10 + i * 0.19)
+      })
+      setTimeout(() => {
+        if (!this._muted) this._playXiao(293.66, 0.095, 2.4, -0.1)
+      }, 320)
+    } else {
+      // Crisp ceremonial stamp (Building built, Mercenary recruited, Skill mastered, Silent Heist)
+      this._playWoodClapper(0.11, 1.05, this.uiGain)
+      this._playPluck(440.0, 0.13, 1.4, 0.62, -0.14, this.uiGain, 0.03)
+      this._playPluck(587.33, 0.14, 1.7, 0.68, 0.14, this.uiGain, 0.10)
+      this._playPluck(880.0, 0.11, 1.9, 0.65, 0, this.uiGain, 0.19)
+    }
+  }
 }

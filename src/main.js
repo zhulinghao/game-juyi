@@ -212,6 +212,16 @@ function boot() {
   let selectedStashIdx = -1
   let activeBmVendorId = null
   let raidResultOpen = false
+  let outcomeStinger = null // { mode: 'victory'|'defeat', elapsed, totalSec, minSkipSec, onDone, finishing }
+  let ceremonyTimer = null
+  const outcomeStingerEl = document.getElementById('outcome-stinger')
+  const osTitleEl = document.getElementById('os-title')
+  const osSealEl = document.getElementById('os-seal')
+  const osSubEl = document.getElementById('os-sub')
+  const ceremonyBannerEl = document.getElementById('ceremony-banner')
+  const cbSealEl = document.getElementById('cb-seal')
+  const cbTitleEl = document.getElementById('cb-title')
+  const cbSubEl = document.getElementById('cb-sub')
   let activePlotDrawer = null
   let saveModalOpen = false
   let pauseModalOpen = false
@@ -457,6 +467,12 @@ function boot() {
     if (!save.equippedSkills[1]) save.equippedSkills[1] = sk.id
     persistSave(save)
     audio.playChime(783.99)
+    showCeremonyBanner({
+      seal: '悟',
+      title: `习得绝学 · ${sk.name}`,
+      sub: `${m.title} · ${m.name} 亲授 · 可装配至 [Q]/[R]`,
+      tone: 'azure',
+    })
     showToast(free
       ? `并肩血战顿悟！【${m.name}】亲授绝学【${sk.name}】（已配至 R 键）！`
       : `向【${m.title} · ${m.name}】请教成功！习得绝学【${sk.name}】！`, 3.6)
@@ -883,6 +899,76 @@ function boot() {
     loadingBusy = false
   }
 
+  /**
+   * Fast Non-Blocking Ceremonial Ink Milestone Banner (建寨 / 入伙 / 习得绝学 / 智取破局)
+   */
+  function showCeremonyBanner({ seal = '兴', title = '', sub = '', tone = 'gold', durationMs = 1750 } = {}) {
+    if (!ceremonyBannerEl || !title) return
+    if (ceremonyTimer) { clearTimeout(ceremonyTimer); ceremonyTimer = null }
+    if (toastEl) toastEl.classList.remove('show')
+    toastTimer = 0
+    ceremonyBannerEl.classList.remove('show', 'tone-jade', 'tone-azure')
+    void ceremonyBannerEl.offsetWidth
+    if (cbSealEl) cbSealEl.textContent = seal
+    if (cbTitleEl) cbTitleEl.textContent = title
+    if (cbSubEl) cbSubEl.textContent = sub
+    if (tone === 'jade') ceremonyBannerEl.classList.add('tone-jade')
+    else if (tone === 'azure') ceremonyBannerEl.classList.add('tone-azure')
+    ceremonyBannerEl.classList.add('show')
+    if (audio.playOutcomeStinger) audio.playOutcomeStinger('ceremony')
+    ceremonyTimer = setTimeout(() => {
+      ceremonyBannerEl.classList.remove('show')
+      ceremonyTimer = null
+    }, durationMs)
+  }
+
+  /**
+   * Full-Screen Cinematic Ink-Wash Outcome Stinger (撤离成功 / 重伤折戟 慢镜过场 -> 无缝转场结算)
+   */
+  function playRaidOutcomeStinger({ mode = 'victory', seal = '胜', title = '满载归寨', sub = '', totalSec = 1.75, onDone }) {
+    if (!outcomeStingerEl) { if (onDone) onDone(); return }
+    closeInventory(); closeLiveLoot(); closeEncounterDock(); closeVaultModal(); closeShopModal(); closePauseModal()
+    if (mapUI.fullOpen) mapUI.toggleFullMap(false)
+    if (toastEl) toastEl.classList.remove('show')
+    toastTimer = 0
+    if (hudEl) hudEl.style.opacity = '0'
+    outcomeStingerEl.classList.remove('open', 'exiting', 'victory', 'defeat')
+    void outcomeStingerEl.offsetWidth
+    if (osTitleEl) osTitleEl.textContent = title
+    if (osSealEl) osSealEl.textContent = seal
+    if (osSubEl) osSubEl.textContent = sub
+    outcomeStingerEl.classList.add(mode === 'victory' ? 'victory' : 'defeat', 'open')
+    if (mode === 'defeat') shakeMag = Math.max(shakeMag, 0.36)
+    if (audio.playOutcomeStinger) audio.playOutcomeStinger(mode === 'victory' ? 'victory' : 'defeat')
+    outcomeStinger = {
+      mode,
+      elapsed: 0,
+      totalSec,
+      minSkipSec: 0.48,
+      finishing: false,
+      onDone,
+    }
+  }
+
+  function finishOutcomeStingerNow() {
+    if (!outcomeStinger || outcomeStinger.finishing) return
+    outcomeStinger.finishing = true
+    const done = outcomeStinger.onDone
+    outcomeStingerEl?.classList.add('exiting')
+    setTimeout(() => {
+      outcomeStingerEl?.classList.remove('open', 'exiting', 'victory', 'defeat')
+      if (hudEl) hudEl.style.opacity = ''
+      outcomeStinger = null
+      if (done) done()
+    }, 280)
+  }
+
+  outcomeStingerEl?.addEventListener('click', () => {
+    if (outcomeStinger && outcomeStinger.elapsed >= outcomeStinger.minSkipSec) {
+      finishOutcomeStingerNow()
+    }
+  })
+
   function updateCampGuideBeacon() {
     if (sceneMode !== 'camp' || !world || !world.setGuideTarget) return
     if (titleOpen) { world.setGuideTarget(null, null); return }
@@ -1054,8 +1140,20 @@ function boot() {
           raidSilver += 150
           renderBottomBar()
           mapUI.spawnFloatingText(hero.pos, '无声智取 +150 银!', '#88f5c8')
+          showCeremonyBanner({
+            seal: '智',
+            title: '无声智取 · 官亭金库',
+            sub: '避开正门双兵无声开库 · 额外赏 150 盘缠',
+            tone: 'jade',
+          })
           showToast('【无声智取】成功绕开正门守卫无声开库！额外赏 150 盘缠 · 北渡水门大开！', 4.2)
         } else if (extra === 'loud') {
+          showCeremonyBanner({
+            seal: '破',
+            title: '强攻破库 · 水门大开',
+            sub: '官亭金库已破 · 速奔北渡光圈撤离',
+            tone: 'gold',
+          })
           showToast('【强攻破库】正面破开官亭金库！北渡水门大开，速奔北渡撤离！', 3.6)
         }
       }
@@ -2753,6 +2851,9 @@ function boot() {
       target.locked = false; closeVaultModal(); audio.playChime(784)
       mapUI.spawnFloatingText(hero.pos, '暗码无声解锁!', '#96e89a')
       showToast(`机关铜轮轻响，【${target.vaultTitle}】无声开启！（0 安保/警力惊动）`, 3.4)
+      if (!activeMapDef?.isTutorial) {
+        showCeremonyBanner({ seal: '智', title: `无声开库 · ${target.vaultTitle}`, sub: '四位密押合契 · 0 警力惊动', tone: 'jade' })
+      }
       markTutorialStep('vaultOpened', 'silent')
       openLiveLoot(target)
     } else {
@@ -3905,8 +4006,8 @@ function boot() {
 
     const keptHtml = report.keptItems.length === 0
       ? `<div style="font-size:12px;color:var(--ivory-muted)">${report.extracted ? '未携回额外物资' : '贴身暗袋为空，无保底物品带回'}</div>`
-      : `<div class="raid-res-item-grid">${report.keptItems.map((k) => `
-          <div class="raid-res-item${k.fromSecure ? ' is-sec' : k.isDamaged ? ' is-dmg' : ''}">
+      : `<div class="raid-res-item-grid">${report.keptItems.map((k, idx) => `
+          <div class="raid-res-item${k.fromSecure ? ' is-sec' : k.isDamaged ? ' is-dmg' : ''}" style="--i:${idx}">
             <img class="px-icon" src="${getPixelIcon(k.id)}" alt="${k.name}" />
             <div>
               <div style="font-size:12px;font-weight:800;color:${k.isDamaged ? '#ff9e8e' : (RARITY[k.rarity]?.color || '#f4e6c6')}">${k.name}${k.qty > 1 ? ` ×${k.qty}` : ''}</div>
@@ -3986,6 +4087,12 @@ function boot() {
         effects.spawnSparks(plot.x, py + 2.4, plot.z, 32, '#ffe484', '#e63226')
       }
     }
+    showCeremonyBanner({
+      seal: '兴',
+      title: `${bDef.name} · Lv.${save.camp[id]} 落成`,
+      sub: cost.effect || '梁山寨防大兴',
+      tone: 'gold',
+    })
     showToast(`3D 梁山【${bDef.name}】落成 Lv.${save.camp[id]}！${cost.effect}`, 3.6)
     if (activePlotDrawer) renderPlotDrawer()
     syncHudForSceneMode()
@@ -4038,6 +4145,12 @@ function boot() {
     inst.forgeLevel = curLv + 1
     persistSave(save)
     audio.playParry()
+    showCeremonyBanner({
+      seal: '锻',
+      title: `神兵淬火 · ${getItemDef(inst).name}`,
+      sub: '汤隆铁匠炉千锤百炼 · 威能大增',
+      tone: 'gold',
+    })
     showToast(`铁匠炉锤炼成功！【${getItemDef(inst).name}】威能大增！`, 3.0)
     if (stashModalOpen) renderStashModal()
     if (activePlotDrawer) renderPlotDrawer()
@@ -4057,6 +4170,12 @@ function boot() {
     audio.playChime(659.25)
     if (sceneMode === 'camp') syncCampResidents()
     const m = MERCENARIES.find((x) => x.id === mId)
+    showCeremonyBanner({
+      seal: '义',
+      title: `${m.title} · ${m.name} 入伙`,
+      sub: `${m.role} · 已在 3D 梁山广场待命`,
+      tone: 'jade',
+    })
     showToast(`【${m.title} · ${m.name}】入伙梁山，已在 3D 广场待命！`, 3.4)
     if (activePlotDrawer) renderPlotDrawer()
     syncHudForSceneMode()
@@ -4915,6 +5034,13 @@ function boot() {
       audio.playChime(659.25)
       audio.playChime(880.0)
       mapUI.spawnFloatingText(hero.pos, '智取生辰纲!', '#f5cf64')
+      showCeremonyBanner({
+        seal: '智',
+        title: '智取生辰纲',
+        sub: '杨志全队饮药倒地 · 三辆宝车已无声解锁',
+        tone: 'jade',
+        durationMs: 2200,
+      })
       showToast('【智取生辰纲】杨志全队饮药昏倒！三辆宝车已无声解锁，速夺【十万贯金匣】！', 5.0)
     } else if (ev === 'ambush') {
       audio.playDrumPulse()
@@ -5193,7 +5319,7 @@ function boot() {
    * High-Stakes Extraction Settlement -> Returns directly to the 3D Walkable Liangshan Stronghold!
    */
   function finishRaid(extracted, skipTransition = false, failReason = '') {
-    if (sceneMode !== 'raid') return
+    if (sceneMode !== 'raid' || outcomeStinger) return
     if (convoyPillEl) convoyPillEl.classList.remove('show')
     if (raidUrgentBannerEl) raidUrgentBannerEl.classList.remove('show')
     if (tutStripEl) tutStripEl.classList.remove('show')
@@ -5325,10 +5451,31 @@ function boot() {
         notes,
         bannerHtml,
       }
-      audio.playChime(587.33)
       const goCamp = () => enterStrongholdCamp(report)
-      if (skipTransition) goCamp()
-      else runSceneTransition('策马归寨 · 满载而归', '正在清点战利品并返回 3D 梁山聚义寨...', goCamp)
+      if (skipTransition) {
+        audio.playChime(587.33)
+        goCamp()
+      } else {
+        const stingerTitle = extractedBirthdayConvoy
+          ? '替天行道'
+          : activeMapDef.isTutorial
+            ? '演武功成'
+            : '满载归寨'
+        const stingerSeal = extractedBirthdayConvoy ? '义' : activeMapDef.isTutorial ? '成' : '胜'
+        const stingerSub = extractedBirthdayConvoy
+          ? `生辰纲十万贯金匣归民 · 带回估值约 ${totalVal} 银`
+          : activeMapDef.isTutorial
+            ? `梁山雪径试剑圆满 · 沧州大荒已启`
+            : `${activeMapDef.shortName}突围成功 · 斩敌 ${raidKills} 人 · 估值约 ${totalVal} 银`
+        playRaidOutcomeStinger({
+          mode: 'victory',
+          seal: stingerSeal,
+          title: stingerTitle,
+          sub: stingerSub,
+          totalSec: 1.75,
+          onDone: () => runSceneTransition('策马归寨 · 满载而归', '正在清点战利品并返回 3D 梁山聚义寨...', goCamp),
+        })
+      }
     } else {
       const keptItems = []
       const lostItems = getAllCarriedItems().filter((x) => !x.starterFreebie)
@@ -5392,7 +5539,21 @@ function boot() {
       }
       const goCamp = () => enterStrongholdCamp(report)
       if (skipTransition) goCamp()
-      else runSceneTransition('突围失利 · 退回梁山', '正在负伤撤返 3D 梁山聚义寨...', goCamp)
+      else {
+        const isTimeout = /封山|封城|封关|超时/.test(causeTxt)
+        const isAbort = /放弃/.test(causeTxt)
+        const failTitle = isTimeout ? '风雪困绝' : isAbort ? '折返梁山' : '重伤折戟'
+        const failSeal = isAbort ? '退' : '败'
+        const failSub = `${causeTxt} · 贴身暗袋重宝已保全`
+        playRaidOutcomeStinger({
+          mode: 'defeat',
+          seal: failSeal,
+          title: failTitle,
+          sub: failSub,
+          totalSec: 1.85,
+          onDone: () => runSceneTransition('突围失利 · 退回梁山', '正在负伤撤返 3D 梁山聚义寨...', goCamp),
+        })
+      }
     }
   }
 
@@ -5566,7 +5727,7 @@ function boot() {
   let draggingCam = false, lastMX = 0, lastMY = 0
 
   function isBlockingModalOpen() {
-    return titleOpen || loadingBusy || cutsceneOpen || campDlgOpen || saveModalOpen || pauseModalOpen || guideModalOpen || keybindsModalOpen || stashModalOpen || Boolean(activeBmVendorId) || raidResultOpen || departModalOpen || Boolean(activePlotDrawer) || invOpen || Boolean(activeEncounter) || Boolean(activeVault) || Boolean(activeShop) || mapUI.fullOpen
+    return titleOpen || loadingBusy || Boolean(outcomeStinger) || cutsceneOpen || campDlgOpen || saveModalOpen || pauseModalOpen || guideModalOpen || keybindsModalOpen || stashModalOpen || Boolean(activeBmVendorId) || raidResultOpen || departModalOpen || Boolean(activePlotDrawer) || invOpen || Boolean(activeEncounter) || Boolean(activeVault) || Boolean(activeShop) || mapUI.fullOpen
   }
 
   // Sync combat reticle vs gilded sword cursor dynamically depending on live raid aim state
@@ -5801,6 +5962,13 @@ function boot() {
 
     if (code === 'F9') {
       e.preventDefault(); const o = devConsole.toggle(); devTabBtn?.classList.toggle('active', o); return
+    }
+    if (outcomeStinger) {
+      if ((code === 'Space' || code === 'Enter' || code === 'Escape') && outcomeStinger.elapsed >= outcomeStinger.minSkipSec) {
+        e.preventDefault()
+        finishOutcomeStingerNow()
+      }
+      return
     }
     if (cutsceneOpen) {
       if (code === 'Escape') { finishCutscene(); return }
@@ -6215,6 +6383,13 @@ function boot() {
       }
     },
     advanceTutorialStageDemo(n) { advanceTutorialTo(n) },
+    triggerOutcomeDemo(extracted = true, failReason = '') {
+      if (sceneMode !== 'raid') return false
+      if (!extracted && hero) hero.dead = true
+      finishRaid(Boolean(extracted), false, failReason)
+      return true
+    },
+    showCeremonyDemo(opts) { showCeremonyBanner(opts) },
     openInventory,
     closeInventory,
     openDepartModal,
@@ -6476,6 +6651,9 @@ function boot() {
         stashModalOpen,
         activeBmVendorId,
         raidResultOpen,
+        outcomeStingerActive: Boolean(outcomeStinger),
+        outcomeStingerMode: outcomeStinger?.mode || null,
+        ceremonyVisible: Boolean(ceremonyBannerEl?.classList.contains('show')),
         activePlotDrawer,
         saveModalOpen,
         pauseModalOpen,
@@ -6735,6 +6913,25 @@ function boot() {
           }
         }
       },
+    }
+
+    if (outcomeStinger) {
+      outcomeStinger.elapsed += rawDt
+      const slowScale = outcomeStinger.mode === 'victory' ? 0.26 : 0.16
+      const slowDt = rawDt * slowScale
+      if (hero) {
+        if (hero.dead) hero.update(rawDt, new THREE.Vector3(), false, false, world, [], callbacks, liveMood)
+        if (outcomeStinger.mode === 'victory') {
+          camZoom = Math.min(16.5, camZoom + rawDt * 1.15)
+          camYaw += rawDt * 0.12
+        } else {
+          camZoom = Math.max(8.8, camZoom - rawDt * 0.65)
+        }
+      }
+      for (const e of enemies) if (!e.dead) e.update(slowDt, hero, world, callbacks, enemies, allies, arrowSys)
+      if (!outcomeStinger.finishing && outcomeStinger.elapsed >= outcomeStinger.totalSec) {
+        finishOutcomeStingerNow()
+      }
     }
 
     if (!isBlockingModalOpen()) {

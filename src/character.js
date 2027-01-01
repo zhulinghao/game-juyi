@@ -1200,7 +1200,15 @@ export class HeroController {
   }
 
   update(dt, moveInput, sprinting, stealthInput, world, enemies, callbacks, mood = null) {
-    if (this.dead) return
+    if (this.dead) {
+      // Dramatic collapse onto the snow during defeat slow-mo transition!
+      this.deadFallT = Math.min(1, (this.deadFallT || 0) + dt * 2.4)
+      const k = 1 - Math.pow(1 - this.deadFallT, 3)
+      this.rig.root.position.set(this.pos.x, this.pos.y - k * 0.42, this.pos.z)
+      this.rig.root.rotation.set(k * 1.18, this.facing, k * 0.18)
+      return
+    }
+    this.deadFallT = 0
     this.animClock += dt
     this.hitFlash = Math.max(0, this.hitFlash - dt * 6.0)
     this.rig.setHitFlash(this.hitFlash)
