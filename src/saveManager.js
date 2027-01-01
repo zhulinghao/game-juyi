@@ -76,7 +76,8 @@ export function createFreshSaveData(slotId = 1, name = null) {
       createItemInstance('sabre'),
       createItemInstance('furCoat'),
     ],
-    selectedMapId: 'cangzhou',
+    selectedMapId: 'tutorial',
+    tutorialDone: false,
     devUnlockAllMaps: false,
     introSeen: false,
     openingGiftDone: false,
@@ -125,7 +126,10 @@ export function normalizeSaveData(raw, slotId = 1) {
     raidCount: raw.raidCount || 0,
     bestHaul: raw.bestHaul || 0,
     stash: Array.isArray(raw.stash) ? raw.stash : [],
-    selectedMapId: typeof raw.selectedMapId === 'string' && ['cangzhou', 'daming', 'huangnigang'].includes(raw.selectedMapId) ? raw.selectedMapId : 'cangzhou',
+    selectedMapId: typeof raw.selectedMapId === 'string' && ['tutorial', 'cangzhou', 'daming', 'huangnigang'].includes(raw.selectedMapId)
+      ? raw.selectedMapId
+      : ((raw.extractCount || 0) > 0 || raw.tutorialDone ? 'cangzhou' : 'tutorial'),
+    tutorialDone: Boolean(raw.tutorialDone),
     devUnlockAllMaps: Boolean(raw.devUnlockAllMaps),
     introSeen: Boolean(raw.introSeen),
     openingGiftDone: Boolean(raw.openingGiftDone),

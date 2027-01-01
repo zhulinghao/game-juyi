@@ -346,9 +346,182 @@ export const HUANGNIGANG_MOODS = {
 }
 
 // =========================================================================
-// UNIFIED 3-STAGE CAMPAIGN MAP REGISTRY
+// MAP 0 (TUTORIAL): 《梁山雪径 · 试剑演武》 — Compact 92×92 Tutorial Stage!
+// =========================================================================
+export const TUTORIAL_ROADS = [
+  // Main S-curve snow trail: South Camp -> Sparring Glade -> Watch Pavilion -> North Ferry
+  [[0, 34], [0, 24], [-10, 14], [-12, 5], [-4, -3], [0, -10], [0, -20], [0, -31]],
+  // East flank path past Archer Ridge
+  [[0, 24], [10, 14], [12, 4], [8, -9], [0, -20]],
+  // West back-alley behind Watch Pavilion (to Code Note)
+  [[-12, 5], [-9, -12], [0, -20]],
+]
+
+export function getTutorialRoadDist(x, z) {
+  return minPolyDist(TUTORIAL_ROADS, x, z)
+}
+
+export function getTutorialTerrainHeight(x, z) {
+  let h = 0.22 + (fbm2(x * 0.045 + 3.1, z * 0.045 + 5.7, 2) - 0.48) * 0.55
+  const edgeDist = Math.max(Math.abs(x) - 34, Math.abs(z) - 34, 0)
+  h += Math.min(edgeDist * 0.42, 3.6)
+
+  const dRoad = getTutorialRoadDist(x, z)
+  const rBlend = Math.max(0, 1 - dRoad / 3.4)
+  h = h * (1 - rBlend * 0.7) + 0.20 * (rBlend * 0.7)
+
+  // Flat pads for tutorial landmarks
+  for (const [cx, cz, r, targetH] of [
+    [0, 30, 9.5, 0.22],
+    [-12, 6, 9.0, 0.20],
+    [12, 4, 8.5, 0.22],
+    [0, -10, 10.5, 0.24],
+    [0, -30, 8.5, 0.16],
+  ]) {
+    const d = Math.hypot(x - cx, z - cz)
+    if (d < r) {
+      const f = Math.min(1, (r - d) / 3.5)
+      h = h * (1 - f) + targetH * f
+    }
+  }
+
+  // Scenic frozen pond beside the North Extraction Ferry (-15, -27)
+  const dPond = Math.hypot(x - (-15), z - (-27))
+  if (dPond < 9.4) {
+    const pf = Math.min(1, (9.4 - dPond) / 3.8)
+    h = h * (1 - pf) + (-1.18) * pf
+  }
+  return h
+}
+
+export const TUTORIAL_MOOD = {
+  id: 'tutorialDusk',
+  label: '雪霁 · 演武',
+  chillRate: 0.28,
+  snowIntensity: 0.34,
+  snowCover: 0.42,
+  bg: new THREE.Color('#354050'),
+  fogColor: new THREE.Color('#5a6878'),
+  fogNear: 46,
+  fogFar: 112,
+  heightFogColor: new THREE.Color('#7a8796'),
+  heightFogTop: 2.3,
+  heightFogDensity: 0.20,
+  sunDir: new THREE.Vector3(0.62, 0.46, 0.38).normalize(),
+  sunColor: new THREE.Color('#f4cc8c'),
+  sunIntensity: 0.96,
+  skyAmbient: new THREE.Color('#6a7c92'),
+  groundAmbient: new THREE.Color('#3b352e'),
+  shadowTint: new THREE.Color('#2a3244'),
+  foliageMoodTint: new THREE.Color('#768878'),
+  outlineTint: new THREE.Color('#141820'),
+  depthEdgeStrength: 0.56,
+  normalHighlight: 0.28,
+  normalCrease: 0.20,
+  lightSteps: 5.0,
+  fireLightIntensity: 3.4,
+  lanternLightIntensity: 2.4,
+  shaftStrength: 0.11,
+  shaftColor: new THREE.Color('#f5d698'),
+  bloomStrength: 0.32,
+  bloomThreshold: 0.98,
+  waterTint: new THREE.Color('#1a3346'),
+  waterReflect: 0.78,
+}
+
+// =========================================================================
+// UNIFIED STAGE MAP REGISTRY (Tutorial Small Map + 3 Campaign Stages)
 // =========================================================================
 export const STAGE_MAPS = {
+  tutorial: {
+    id: 'tutorial',
+    order: 0,
+    numeral: '习',
+    isTutorial: true,
+    name: '梁山雪径 · 试剑演武',
+    shortName: '雪径试剑',
+    mapTitle: '梁山雪径舆图',
+    subtitle: '教学小图 · 搜箱锁宝 · 潜行破敌 · 窃码撤离',
+    tag: '教学小图 · 3 分钟上手搜打撤',
+    unlockHallLv: 0,
+    lootMult: 0.85,
+    threatLabel: '教学',
+    accent: '#68dfbe',
+    size: 92,
+    half: 40,
+    waterY: -0.38,
+    durationSec: 600,
+    playerSpawn: new THREE.Vector3(0, 0, 31),
+    startPoiId: 'southCamp',
+    pois: [
+      {
+        id: 'southCamp',
+        name: '南坡篝火营',
+        short: '南坡篝火',
+        desc: '起步烤火处 · 搜刮路旁木箱备妥蒙汗药酒与建材',
+        tier: '教学 · 起步',
+        color: '#88f0cc',
+        x: 0,
+        z: 30,
+        radius: 10,
+        discoveredByDefault: true,
+      },
+      {
+        id: 'sparringGlade',
+        name: '松林演武坪',
+        short: '松林演武',
+        desc: '巡哨散贼与弓手 · 练习潜行背刺、格挡弹反与走位躲箭',
+        tier: '教学 · 交锋',
+        color: '#f2c872',
+        x: -12,
+        z: 6,
+        radius: 11,
+      },
+      {
+        id: 'watchPavilion',
+        name: '废驿官亭小库',
+        short: '废驿官亭',
+        desc: '后墙藏【密押账册】可无声开库，或投【轰天雷】直接爆破！',
+        tier: '教学 · 盗宝',
+        color: '#82c8f4',
+        x: 0,
+        z: -10,
+        radius: 11,
+        isHeist: true,
+      },
+    ],
+    extractions: [
+      {
+        id: 'northFerry',
+        name: '山寨北渡',
+        short: '山寨北渡',
+        desc: '寒潭北渡撤离点（坚守 6 秒，持穿云响箭 3 秒！）',
+        x: 0,
+        z: -30,
+        radius: 5.0,
+        duration: 6.0,
+      },
+    ],
+    moods: [TUTORIAL_MOOD, TUTORIAL_MOOD, TUTORIAL_MOOD],
+    roadPolylines: TUTORIAL_ROADS,
+    lakes: [{ x: -15, z: -27, r: 9.2, islandR: 0 }],
+    isUrban: false,
+    getTerrainHeight: getTutorialTerrainHeight,
+    getRoadDistance: getTutorialRoadDist,
+    vaultOrder: ['drillVault'],
+    vaultShortNames: { drillVault: '官亭小库' },
+    lockoutLabel: '演武收兵',
+    freezeLabel: '渡口收锚',
+    freezeExtractId: null,
+    dangerAlerts: [],
+    devTeleports: {
+      tpSilk: [0, -5.2, '废驿官亭前堂'],
+      tpTax: [-12, 10.0, '松林演武坪'],
+      tpShrine: [0, -25.5, '山寨北渡撤离点'],
+      tpTavern: [0, 27.0, '南坡篝火营'],
+    },
+  },
+
   cangzhou: {
     id: 'cangzhou',
     order: 1,
@@ -683,6 +856,13 @@ export const STAGE_MAPS = {
 }
 
 export const STAGE_MAP_LIST = [
+  STAGE_MAPS.tutorial,
+  STAGE_MAPS.cangzhou,
+  STAGE_MAPS.daming,
+  STAGE_MAPS.huangnigang,
+]
+
+export const MAIN_STAGE_MAP_LIST = [
   STAGE_MAPS.cangzhou,
   STAGE_MAPS.daming,
   STAGE_MAPS.huangnigang,

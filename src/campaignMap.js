@@ -1,4 +1,4 @@
-import { STAGE_MAPS, STAGE_MAP_LIST, isMapUnlocked } from './maps.js'
+import { STAGE_MAPS, MAIN_STAGE_MAP_LIST, isMapUnlocked } from './maps.js'
 import { MERCENARIES, getRefugeeCapacity } from './baseCamp.js'
 import { getCampTotalLevel } from './saveManager.js'
 
@@ -32,6 +32,20 @@ export const CAMPAIGN_NODES = [
     x: 0.535,
     y: 0.505,
     brief: '紧邻梁山东坡的雪夜水湾鬼市，奇珍销赃、奇物军械与建寨建材一应俱全。',
+    accent: '#68dfbe',
+  },
+  {
+    id: 'tutorial',
+    mapId: 'tutorial',
+    name: '梁山雪径 · 试剑演武',
+    short: '雪径试剑',
+    tag: '教学小图',
+    kind: 'playable',
+    isTutorial: true,
+    act: 0,
+    x: 0.435,
+    y: 0.395,
+    brief: '梁山北麓紧凑教学小图：3 分钟实战掌握烤火、搜箱锁暗袋、潜行破敌、窃密押开库与点火撤离。',
     accent: '#68dfbe',
   },
   {
@@ -125,6 +139,7 @@ export const CAMPAIGN_NODES = [
 
 export const CAMPAIGN_ROUTES = [
   { from: 'liangshan', to: 'blackmarket', tier: 0 },
+  { from: 'liangshan', to: 'tutorial', tier: 0 },
   { from: 'liangshan', to: 'cangzhou', tier: 1 },
   { from: 'liangshan', to: 'daming', tier: 2 },
   { from: 'daming', to: 'cangzhou', tier: 2, secondary: true },
@@ -156,12 +171,12 @@ export function computeGrandVision(save) {
   const refCap = getRefugeeCapacity(save.camp)
   const mercs = (save.hiredMercs || []).length
   const totalMercs = MERCENARIES.length
-  const unlockedMaps = STAGE_MAP_LIST.filter((m) => isMapUnlocked(m.id, save)).length
+  const unlockedMaps = MAIN_STAGE_MAP_LIST.filter((m) => isMapUnlocked(m.id, save)).length
 
   const campRatio = Math.min(1, totalCampLv / campCap)
   const refRatio = Math.min(1, refugees / 24)
   const mercRatio = Math.min(1, mercs / totalMercs)
-  const mapRatio = Math.min(1, unlockedMaps / STAGE_MAP_LIST.length)
+  const mapRatio = Math.min(1, unlockedMaps / MAIN_STAGE_MAP_LIST.length)
   const pct = Math.min(100, Math.round(campRatio * 26 + refRatio * 18 + mercRatio * 22 + mapRatio * 24 + Math.min(1, (save.extractCount || 0) / 5) * 10))
 
   let currentAct = 1
@@ -179,7 +194,7 @@ export function computeGrandVision(save) {
     mercs,
     totalMercs,
     unlockedMaps,
-    totalPlayableMaps: STAGE_MAP_LIST.length,
+    totalPlayableMaps: MAIN_STAGE_MAP_LIST.length,
     acts: GRAND_VISION_ACTS.map((a) => ({
       ...a,
       done: a.check(save),
@@ -488,7 +503,7 @@ export class CampaignWorldMapRenderer {
   }
 
   _isNodeCleared(node) {
-    if (!this.save) return node.id === 'liangshan' || node.id === 'blackmarket' || node.id === 'cangzhou'
+    if (!this.save) return node.id === 'liangshan' || node.id === 'blackmarket' || node.id === 'tutorial' || node.id === 'cangzhou'
     if (node.kind === 'home' || node.kind === 'blackmarket') return true
     if (node.kind === 'playable') return isMapUnlocked(node.mapId, this.save)
     return false
@@ -535,8 +550,9 @@ export class CampaignWorldMapRenderer {
     const campTotal = getCampTotalLevel(this.save?.camp)
     const homeScale = 1.0 + Math.min(0.24, campTotal * 0.015)
 
-    // Always cleared: Liangshan Stronghold + Cangzhou Starting Frontier
+    // Always cleared: Liangshan Stronghold + Tutorial Snow Trail + Cangzhou Starting Frontier
     punchInkClearing(0.46, 0.50, W * 0.145 * homeScale, H * 0.20 * homeScale, 0.4)
+    punchInkClearing(0.435, 0.395, W * 0.095, H * 0.13, 1.8)
     punchInkClearing(0.57, 0.22, W * 0.16, H * 0.21, 1.3)
     punchInkClearing(0.52, 0.36, W * 0.11, H * 0.16, 2.2)
 
@@ -760,7 +776,10 @@ export class CampaignWorldMapRenderer {
         ctx.font = '900 11.5px "Noto Serif SC", "SimSun", serif'
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.numeral, 0, 0.5)
 
-        this._drawNodeLabel(ctx, 0, 24, node.short, isSel ? '#1e150c' : '#f4e6c6', isSel ? '#e8c46e' : 'rgba(20, 16, 12, 0.84)', isSel)
+        const labelTxt = node.isTutorial
+          ? `${node.short}${this.save?.tutorialDone ? ' · 已通' : ' · 教学'}`
+          : node.short
+        this._drawNodeLabel(ctx, 0, 24, labelTxt, isSel ? '#1e150c' : (node.isTutorial ? '#a4fae0' : '#f4e6c6'), isSel ? '#e8c46e' : (node.isTutorial ? 'rgba(14, 34, 28, 0.88)' : 'rgba(20, 16, 12, 0.84)'), isSel)
       } else {
         ctx.translate(px, py)
         ctx.fillStyle = 'rgba(14, 13, 15, 0.90)'

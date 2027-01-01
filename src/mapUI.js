@@ -30,6 +30,7 @@ export class MapAndLabelUI {
     this.mapRevealed = false
     this.waypoint = null
     this.floatItems = []
+    this.interactKeyLabel = 'E'
 
     this.mapDef = STAGE_MAPS.cangzhou
     this.fogN = 42
@@ -65,6 +66,10 @@ export class MapAndLabelUI {
     const ft = document.getElementById('fullmap-title')
     if (ft) ft.textContent = this.mapDef.mapTitle || '舆图'
     this._buildTopographicBase()
+  }
+
+  setInteractKeyLabel(lbl) {
+    this.interactKeyLabel = lbl || 'E'
   }
 
   /**
@@ -902,7 +907,7 @@ export class MapAndLabelUI {
       const p = toScreen(activeInteract.worldPos.x, activeInteract.worldPos.y, activeInteract.worldPos.z)
       if (p) {
         htmlParts.push(
-          `<div class="wprompt" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px"><span class="wkey">E</span><span>${activeInteract.shortLabel}</span></div>`,
+          `<div class="wprompt" style="left:${p.x.toFixed(0)}px;top:${p.y.toFixed(0)}px"><span class="wkey">${this.interactKeyLabel || 'E'}</span><span>${activeInteract.shortLabel}</span></div>`,
         )
       }
     }

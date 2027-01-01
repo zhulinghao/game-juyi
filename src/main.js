@@ -39,6 +39,16 @@ import {
   CampMercenaryWanderer, CampRefugeeVillager, buildEncounterNpc, buildShopkeeperNpc,
 } from './character.js'
 import { createEncounters } from './encounters.js'
+import {
+  KEYBIND_ACTIONS,
+  RESERVED_CODES,
+  getDefaultKeybinds,
+  loadKeybinds,
+  saveKeybinds,
+  formatKeyCode,
+  formatKeyShort,
+  matchesKeybind,
+} from './keybinds.js'
 import { AudioEngine } from './audio.js'
 import { MapAndLabelUI } from './mapUI.js'
 import {
@@ -206,6 +216,10 @@ function boot() {
   let saveModalOpen = false
   let pauseModalOpen = false
   let guideModalOpen = false
+  let keybindsModalOpen = false
+  let listeningKeybindId = null
+  let keybinds = loadKeybinds()
+  let tutorialProgress = { looted: false, secured: false, fought: false, vaultOrCode: false }
   let openSlipMenu = null
   let pendingDeleteSlot = null
   let pendingImportSlot = null
@@ -471,7 +485,7 @@ function boot() {
 
   function renderSkillSlotHtml(slotIdx) {
     ensureHeroSkills()
-    const keyLbl = slotIdx === 0 ? 'Q' : 'R'
+    const keyLbl = formatKeyShort(slotIdx === 0 ? keybinds.skill1 : keybinds.skill2)
     const sid = save.equippedSkills[slotIdx]
     const def = sid ? SKILLS[sid] : null
     if (!def) {
@@ -829,7 +843,9 @@ function boot() {
   const saveModalEl = document.getElementById('save-modal')
   const pauseModalEl = document.getElementById('pause-modal')
   const guideModalEl = document.getElementById('guide-modal')
+  const keybindsModalEl = document.getElementById('keybinds-modal')
   const guideTrackerEl = document.getElementById('guide-tracker')
+  const tutStripEl = document.getElementById('tut-strip')
 
   function setLoadingVisual(pct, title, sub, stepTxt, tipIdx = null) {
     if (title) document.getElementById('loading-title').textContent = title
@@ -896,10 +912,61 @@ function boot() {
 
   guideTrackerEl.addEventListener('click', () => openGuideModal(sceneMode === 'raid' ? 'heist' : 'loop'))
 
-  // --- Illustrated 3-Tab Guide Handbook Modal ---
+  // --- Minimalist Tutorial Stage Objective Ribbon (仅在教学小图显示 · 单行指引) ---
+  function getTutorialSteps() {
+    const kE = formatKeyShort(keybinds.interact)
+    const kI = formatKeyShort(keybinds.inventory)
+    const kC = formatKeyShort(keybinds.stealth)
+    const kQ = formatKeyShort(keybinds.skill1)
+    return [
+      { key: 'looted', title: '搜刮路旁演武木箱', hint: `走近南坡木箱按 [${kE}]，拾取奇珍与蒙汗药酒` },
+      { key: 'secured', title: '将重宝锁入安全暗袋', hint: `按 [${kI}] 打开行囊，把青铜古镜放入最右暗袋` },
+      { key: 'fought', title: '潜行背刺或正面破敌', hint: `西坡松林按 [${kC}] 潜行，或挥斩 / [${kQ}] 击败巡哨` },
+      { key: 'vaultOrCode', title: '窃密押或轰天雷开官亭小库', hint: `绕废驿官亭后墙取密押，或按 [1-4] 投轰天雷` },
+    ]
+  }
+
+  function renderTutorialStrip() {
+    if (!tutStripEl) return
+    const show = sceneMode === 'raid' && Boolean(activeMapDef?.isTutorial)
+    tutStripEl.classList.toggle('show', show)
+    if (!show) return
+
+    const steps = getTutorialSteps()
+    const doneCount = steps.filter((s) => tutorialProgress[s.key]).length
+    const nextStep = steps.find((s) => !tutorialProgress[s.key])
+    const allDone = !nextStep
+    tutStripEl.classList.toggle('all-done', allDone)
+
+    const kickerEl = document.getElementById('tut-kicker')
+    const dotsEl = document.getElementById('tut-dots')
+    const titleEl = document.getElementById('tut-title')
+    const hintEl = document.getElementById('tut-hint')
+    if (kickerEl) kickerEl.textContent = allDone ? '演武圆满 · 准备撤离' : `雪径演武 · ${doneCount + 1}/${steps.length}`
+    if (dotsEl) {
+      dotsEl.innerHTML = steps.map((s) => {
+        const cls = tutorialProgress[s.key] ? ' done' : (nextStep && nextStep.key === s.key ? ' active' : '')
+        return `<span class="tut-dot${cls}"></span>`
+      }).join('')
+    }
+    const kE = formatKeyShort(keybinds.interact)
+    if (titleEl) titleEl.textContent = allDone ? '赴正北【山寨北渡】点火撤离' : nextStep.title
+    if (hintEl) hintEl.textContent = allDone ? `循罗盘红菱「撤」行至渡口按 [${kE}]，坚守 6 秒即满载归寨` : nextStep.hint
+  }
+
+  function markTutorialStep(stepKey) {
+    if (sceneMode !== 'raid' || !activeMapDef?.isTutorial) return
+    if (tutorialProgress[stepKey]) return
+    tutorialProgress[stepKey] = true
+    audio.playChime(783.99)
+    renderTutorialStrip()
+  }
+
+  // --- Illustrated 3-Tab Guide Handbook Modal (按键设置已独立拆出) ---
   let activeGuideTab = 'loop'
   function openGuideModal(tab = activeGuideTab) {
-    activeGuideTab = tab
+    activeGuideTab = tab === 'keys' ? 'loop' : tab
+    closeKeybindsModal()
     guideModalOpen = true
     guideModalEl.classList.add('open')
     syncGuideTabUI()
@@ -915,7 +982,6 @@ function boot() {
     document.getElementById('guide-tab-loop').style.display = activeGuideTab === 'loop' ? 'grid' : 'none'
     const toolsTabEl = document.getElementById('guide-tab-tools')
     if (toolsTabEl) toolsTabEl.style.display = activeGuideTab === 'tools' ? 'grid' : 'none'
-    document.getElementById('guide-tab-keys').style.display = activeGuideTab === 'keys' ? 'grid' : 'none'
     document.getElementById('guide-tab-heist').style.display = activeGuideTab === 'heist' ? 'grid' : 'none'
   }
   document.getElementById('guide-tabs').addEventListener('click', (e) => {
@@ -925,6 +991,167 @@ function boot() {
     syncGuideTabUI()
   })
   document.getElementById('btn-close-guide').addEventListener('click', closeGuideModal)
+
+  // --- Standalone Remappable Keybindings Modal (独立按键设置 UI) ---
+  function syncKeybindLabels() {
+    const kC = formatKeyShort(keybinds.stealth)
+    const kI = formatKeyShort(keybinds.inventory)
+    const kG = formatKeyShort(keybinds.depart)
+    const kB = formatKeyShort(keybinds.stash)
+    const kM = formatKeyShort(keybinds.map)
+    const kH = formatKeyShort(keybinds.guide)
+    const kE = formatKeyShort(keybinds.interact)
+    const kQ = formatKeyShort(keybinds.skill1)
+    const kR = formatKeyShort(keybinds.skill2)
+
+    mapUI.setInteractKeyLabel(kE)
+    const stBtn = document.getElementById('btn-toggle-stealth')
+    if (stBtn) {
+      stBtn.innerHTML = `潜行 <span style="font-size:10.5px;opacity:0.7">${kC}</span>`
+      stBtn.title = `猫腰潜行 (${kC})`
+    }
+    const wgBtn = document.getElementById('btn-wing-gear')
+    if (wgBtn) {
+      wgBtn.innerHTML = `披挂 <span style="font-size:10.5px;opacity:0.7">${kG}</span>`
+      wgBtn.title = `查看归舟披挂与战备 (${kG})`
+    }
+    const wbBtn = document.getElementById('btn-wing-bag')
+    if (wbBtn) wbBtn.title = `打开披挂行囊 (${kI})`
+    const omBtn = document.getElementById('btn-open-map')
+    if (omBtn) omBtn.title = `舆图 (${kM})`
+    const mmBox = document.getElementById('minimap-box')
+    if (mmBox) mmBox.title = `点击展开大舆图 (${kM})`
+    const thBtn = document.getElementById('btn-toggle-help')
+    if (thBtn) thBtn.title = `江湖手札 (${kH})`
+    const cmBtn = document.getElementById('btn-chud-manage')
+    if (cmBtn) cmBtn.textContent = `私库 [${kB}]`
+    const bmStBtn = document.getElementById('btn-bm-stash')
+    if (bmStBtn) {
+      bmStBtn.textContent = `私库 [${kB}]`
+      bmStBtn.title = `查看梁山私库 (${kB})`
+    }
+    const depBtn = document.getElementById('btn-chud-depart')
+    if (depBtn) depBtn.title = `打开北宋山河大舆图出征 (${kG})`
+    const campSk = document.getElementById('camp-skill-slots')
+    if (campSk) campSk.title = `山寨演武试招 (${kQ} / ${kR})`
+
+    document.querySelectorAll('[data-kb-inline]').forEach((el) => {
+      const aid = el.dataset.kbInline
+      if (aid && keybinds[aid]) el.textContent = `[${formatKeyShort(keybinds[aid])}]`
+    })
+
+    renderSkillHudSlots()
+    renderTutorialStrip()
+  }
+
+  function renderKeybindsModal() {
+    const defaults = getDefaultKeybinds()
+    const renderCol = (group) => KEYBIND_ACTIONS.filter((a) => a.group === group).map((a) => {
+      const code = keybinds[a.id]
+      const isListen = listeningKeybindId === a.id
+      const isCustom = code !== defaults[a.id]
+      const btnText = isListen ? '请按键…' : formatKeyCode(code)
+      return `
+        <div class="kb-row${isListen ? ' is-listening' : ''}">
+          <div class="kb-lbl-wrap">
+            <span class="kb-lbl">${a.label}</span>
+            ${a.note ? `<span class="kb-note">${a.note}</span>` : ''}
+          </div>
+          <button class="kb-key-btn${isListen ? ' is-listening' : ''}${isCustom ? ' is-custom' : ''}" data-kb-action="${a.id}">${btnText}</button>
+        </div>
+      `
+    }).join('')
+    const cEl = document.getElementById('kb-col-combat')
+    const wEl = document.getElementById('kb-col-world')
+    if (cEl) cEl.innerHTML = renderCol('combat')
+    if (wEl) wEl.innerHTML = renderCol('world')
+
+    const stEl = document.getElementById('kb-status')
+    if (stEl) {
+      if (listeningKeybindId) {
+        const act = KEYBIND_ACTIONS.find((a) => a.id === listeningKeybindId)
+        stEl.classList.add('listening')
+        stEl.textContent = `正在修改「${act?.label || ''}」——请按下新的键盘按键（Esc 取消）`
+      } else {
+        stEl.classList.remove('listening')
+        stEl.textContent = '鼠标：左键挥斩 · 右键格挡 · 中键转视角 · 1–4 腰带'
+      }
+    }
+  }
+
+  function openKeybindsModal() {
+    closeGuideModal()
+    listeningKeybindId = null
+    keybindsModalOpen = true
+    renderKeybindsModal()
+    keybindsModalEl?.classList.add('open')
+    if (audio.playScrollOpen) audio.playScrollOpen()
+  }
+
+  function closeKeybindsModal() {
+    listeningKeybindId = null
+    if (!keybindsModalOpen) return
+    keybindsModalOpen = false
+    keybindsModalEl?.classList.remove('open')
+  }
+
+  function applyKeybindChange(actionId, newCode) {
+    const target = KEYBIND_ACTIONS.find((a) => a.id === actionId)
+    if (!target) return false
+    if (RESERVED_CODES.has(newCode)) {
+      const stEl = document.getElementById('kb-status')
+      if (stEl) {
+        stEl.classList.add('listening')
+        stEl.textContent = `「${formatKeyCode(newCode)}」为系统或腰带保留键，请换一个按键`
+      }
+      return false
+    }
+    const prevCode = keybinds[actionId]
+    if (prevCode === newCode) {
+      listeningKeybindId = null
+      renderKeybindsModal()
+      return true
+    }
+    const conflict = KEYBIND_ACTIONS.find((a) => a.id !== actionId && keybinds[a.id] === newCode)
+    keybinds[actionId] = newCode
+    if (conflict) {
+      keybinds[conflict.id] = prevCode
+      showToast(`已设「${target.label}」为 [${formatKeyCode(newCode)}]，并与「${conflict.label}」互换为 [${formatKeyCode(prevCode)}]`, 2.6)
+    } else {
+      showToast(`已设「${target.label}」为 [${formatKeyCode(newCode)}]`, 2.0)
+    }
+    saveKeybinds(keybinds)
+    listeningKeybindId = null
+    audio.playChime(659.25)
+    syncKeybindLabels()
+    renderKeybindsModal()
+    return true
+  }
+
+  function resetKeybindsToDefault() {
+    keybinds = getDefaultKeybinds()
+    saveKeybinds(keybinds)
+    listeningKeybindId = null
+    audio.playSearchTick()
+    syncKeybindLabels()
+    renderKeybindsModal()
+    showToast('已恢复全部默认按键设置', 2.0)
+  }
+
+  keybindsModalEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-kb-action]')
+    if (!btn) return
+    const aid = btn.dataset.kbAction
+    listeningKeybindId = listeningKeybindId === aid ? null : aid
+    audio.playSearchTick()
+    renderKeybindsModal()
+  })
+  document.getElementById('btn-close-keybinds')?.addEventListener('click', closeKeybindsModal)
+  document.getElementById('btn-kb-done')?.addEventListener('click', closeKeybindsModal)
+  document.getElementById('btn-kb-reset')?.addEventListener('click', resetKeybindsToDefault)
+  document.getElementById('btn-raid-keybinds')?.addEventListener('click', openKeybindsModal)
+  document.getElementById('btn-camp-keybinds')?.addEventListener('click', openKeybindsModal)
+  document.getElementById('btn-bm-keybinds')?.addEventListener('click', openKeybindsModal)
 
   // --- Audio Unlock on First User Gesture + Mute & BGM Controls ---
   const autoUnlockAudio = () => { audio.unlock() }
@@ -984,7 +1211,7 @@ function boot() {
     titleOpen = true
     toastEl.classList.remove('show')
     closePlotDrawer(); closeStashModal(); closeBmVendorModal(); closeRaidResultModal(); closeDepartModal()
-    closePauseModal(); closeSaveModal(); closeGuideModal()
+    closePauseModal(); closeSaveModal(); closeGuideModal(); closeKeybindsModal()
     closeInventory(); closeLiveLoot(); closeEncounterDock(); closeVaultModal(); closeShopModal()
     mapUI.toggleFullMap(false)
     const prefId = saveMgr.getPreferredContinueSlotId()
@@ -995,6 +1222,7 @@ function boot() {
     sceneMode = 'camp'
     buildCampBackdropOnly()
     renderTitleScreen()
+    syncKeybindLabels()
     titleScreenEl.classList.add('open')
     syncHudForSceneMode()
   }
@@ -1268,6 +1496,7 @@ function boot() {
   })
   document.getElementById('btn-title-saves').addEventListener('click', () => openSaveModal())
   document.getElementById('btn-title-guide').addEventListener('click', () => openGuideModal('loop'))
+  document.getElementById('btn-title-keybinds')?.addEventListener('click', () => openKeybindsModal())
   document.getElementById('btn-title-intro')?.addEventListener('click', () => { audio.unlock(); openIntroPrologue(null) })
   document.getElementById('camp-vision-pill')?.addEventListener('click', () => { audio.unlock(); openDepartModal('bianliang') })
   document.getElementById('btn-title-mute').addEventListener('click', toggleMuteUI)
@@ -1460,6 +1689,7 @@ function boot() {
   document.getElementById('btn-close-pause-x')?.addEventListener('click', closePauseModal)
   document.getElementById('btn-pause-saves').addEventListener('click', () => { closePauseModal(); openSaveModal() })
   document.getElementById('btn-pause-guide').addEventListener('click', () => { closePauseModal(); openGuideModal('loop') })
+  document.getElementById('btn-pause-keybinds')?.addEventListener('click', () => { closePauseModal(); openKeybindsModal() })
   document.getElementById('btn-pause-intro')?.addEventListener('click', () => { closePauseModal(); openIntroPrologue(null) })
   document.getElementById('btn-pause-mute').addEventListener('click', toggleMuteUI)
   document.getElementById('btn-pause-bgm')?.addEventListener('click', toggleBgmUI)
@@ -1869,7 +2099,10 @@ function boot() {
       }
       const zone = getShopZoneAt(bx, bz)
       if (zone) triggerShopSecurity(zone.shopId, '投掷轰天雷炸店', true)
-      else if (blastedVault) addWanted(BALANCE.wanted.forcedLockWantedGain, `轰天雷炸开${blastedVault.vaultTitle}`)
+      else if (blastedVault) {
+        markTutorialStep('vaultOrCode')
+        if (!activeMapDef?.isTutorial) addWanted(BALANCE.wanted.forcedLockWantedGain, `轰天雷炸开${blastedVault.vaultTitle}`)
+      }
       showToast(blastedVault ? `轰天雷直接炸开【${blastedVault.vaultTitle}】并重创 ${hitCnt} 敌！` : `轰天雷爆燃！重创震飞 ${hitCnt} 名敌兵！`, 3.4)
       renderBottomBar(); if (invOpen) renderInventoryModal()
       return true
@@ -2603,6 +2836,7 @@ function boot() {
     c.items.splice(idx, 1); c.revealedCount = Math.max(0, c.revealedCount - 1)
     hideTooltip(); audio.playLoot(); mapUI.spawnFloatingText(hero.pos, `+ ${def.name}`, RARITY[def.rarity].color)
     markGuideStep('lootContainer')
+    markTutorialStep('looted')
     renderLiveLootDrawer(); if (c.items.length === 0) closeLiveLoot()
   }
 
@@ -2614,7 +2848,7 @@ function boot() {
       if (!addItemToBag(c.items[0])) { showToast('行囊已满，剩余物资留在箱内'); break }
       c.items.shift(); c.revealedCount--; taken++
     }
-    if (taken > 0) { audio.playLoot(); showToast(`收入 ${taken} 件物资`); markGuideStep('lootContainer') }
+    if (taken > 0) { audio.playLoot(); showToast(`收入 ${taken} 件物资`); markGuideStep('lootContainer'); markTutorialStep('looted') }
     hideTooltip(); renderLiveLootDrawer(); if (c.items.length === 0) closeLiveLoot()
   }
 
@@ -2759,7 +2993,7 @@ function boot() {
     // 3. Direct move / swap!
     setSlotItem(to, srcItem)
     setSlotItem(from, dstItem || null)
-    if (to.src === 'secure') markGuideStep('secureItem')
+    if (to.src === 'secure') { markGuideStep('secureItem'); markTutorialStep('secured') }
     selectedInvSource = to.src; selectedBagIdx = to.idx
     audio.playLoot(); syncHeavyState(); renderBottomBar(); if (invOpen) renderInventoryModal()
     return true
@@ -4429,8 +4663,9 @@ function boot() {
 
     const m = STAGE_MAPS[node.mapId]
     const unlocked = isMapUnlocked(m.id, save)
-    const multTxt = `×${m.lootMult.toFixed(2).replace(/\.00$/, '.0')}`
+    const multTxt = m.isTutorial ? (save.tutorialDone ? '已通关 · 可重温' : '首通赏 150 银 + 建材') : `×${m.lootMult.toFixed(2).replace(/\.00$/, '.0')}`
     const maxBank = Math.max(0, save.totalSilver || 0)
+    if (m.isTutorial && carrySilver > maxBank) carrySilver = 0
     carrySilver = Math.max(0, Math.min(maxBank, carrySilver))
     const leftBank = maxBank - carrySilver
     const presets = [
@@ -4439,7 +4674,7 @@ function boot() {
       { label: '250', val: Math.min(250, maxBank) },
       { label: '全带', val: maxBank },
     ]
-    const silverRowHtml = unlocked ? `
+    const silverRowHtml = unlocked && !m.isTutorial ? `
       <div class="cm-silver-row">
         <div class="cm-silver-hdr">
           <span>随身盘缠 <b>${carrySilver} 银</b></span>
@@ -4455,15 +4690,15 @@ function boot() {
     cardEl.innerHTML = `
       <div class="cm-fc-kicker">
         <span>${node.tag} · ${m.threatLabel}</span>
-        <span class="cm-fc-tag${unlocked ? '' : ' locked'}">${unlocked ? `宝货 ${multTxt}` : `忠义堂 Lv.${m.unlockHallLv} 解锁`}</span>
+        <span class="cm-fc-tag${unlocked ? '' : ' locked'}"${m.isTutorial ? ' style="color:#96f5da"' : ''}>${unlocked ? (m.isTutorial ? multTxt : `宝货 ${multTxt}`) : `忠义堂 Lv.${m.unlockHallLv} 解锁`}</span>
       </div>
       <div class="cm-fc-title">${m.name}</div>
       <div class="cm-fc-brief">${highlightText(node.brief, 'dark')}</div>
       ${silverRowHtml}
       <div class="cm-fc-foot">
-        <span style="font-size:11.5px;color:var(--ivory-dim)">${allyNote}</span>
+        <span style="font-size:11.5px;color:var(--ivory-dim)">${m.isTutorial ? '紧凑小图 · 零风险演武' : allyNote}</span>
         ${unlocked
-          ? `<button class="ds-btn parch cm-fc-cta" data-cm-action="depart">出征 ▸</button>`
+          ? `<button class="ds-btn parch cm-fc-cta" data-cm-action="depart">${m.isTutorial ? '进入演武 ▸' : '出征 ▸'}</button>`
           : `<button class="ds-btn cm-fc-cta" data-cm-action="close">返寨建堂</button>`}
       </div>
     `
@@ -4490,7 +4725,7 @@ function boot() {
 
   function openDepartModal(focusNodeId = null) {
     if (sceneMode !== 'camp') return
-    closePlotDrawer(); closeStashModal(); closeRaidResultModal(); closeSaveModal(); closeGuideModal()
+    closePlotDrawer(); closeStashModal(); closeRaidResultModal(); closeSaveModal(); closeGuideModal(); closeKeybindsModal()
     departModalOpen = true
     if (!isMapUnlocked(save.selectedMapId, save)) save.selectedMapId = 'cangzhou'
     activeCampaignNodeId = (typeof focusNodeId === 'string' && focusNodeId) ? focusNodeId : (save.selectedMapId || 'cangzhou')
@@ -4725,13 +4960,14 @@ function boot() {
     hunterTimer = BALANCE.raid.hunterIntervalSec || 145
     heavyHunterSpawned = false
     lastDisengageNoticeTime = -99
-    // Deduct chosen carry-out silver from Stronghold Vault into live raid pocket!
-    raidBroughtSilver = Math.max(0, Math.min(save.totalSilver || 0, carrySilver))
+    // Deduct chosen carry-out silver from Stronghold Vault into live raid pocket! (Tutorial is zero-risk 0 silver!)
+    raidBroughtSilver = activeMapDef.isTutorial ? 0 : Math.max(0, Math.min(save.totalSilver || 0, carrySilver))
     raidSilver = raidBroughtSilver
     if (raidBroughtSilver > 0) {
       save.totalSilver -= raidBroughtSilver
       persistSave(save)
     }
+    tutorialProgress = { looted: false, secured: false, fought: false, vaultOrCode: false }
     announcedDangerZones = new Set()
     selectedBagIdx = -1
     selectedInvSource = 'bag'
@@ -4780,6 +5016,7 @@ function boot() {
     camYaw = Math.PI * 0.22; camPitch = 0.62; camZoom = 11.4
     camTarget.set(hero.pos.x, hero.pos.y + 1.25, hero.pos.z)
     syncHudForSceneMode()
+    renderTutorialStrip()
   }
 
   function startRaid(skipTransition = false, mapId = null) {
@@ -4790,7 +5027,7 @@ function boot() {
     save.raidCount = (save.raidCount || 0) + 1
     markGuideStep('departRaid')
     persistSave(save, false)
-    closeDepartModal(); closePlotDrawer(); closeStashModal(); closeBmVendorModal(); closeRaidResultModal(); closePauseModal(); closeSaveModal(); closeGuideModal()
+    closeDepartModal(); closePlotDrawer(); closeStashModal(); closeBmVendorModal(); closeRaidResultModal(); closePauseModal(); closeSaveModal(); closeGuideModal(); closeKeybindsModal()
     raidSeed = 2026 + Math.floor(Math.random() * 9999)
 
     const doLaunch = () => {
@@ -4819,6 +5056,7 @@ function boot() {
     if (sceneMode !== 'raid') return
     if (convoyPillEl) convoyPillEl.classList.remove('show')
     if (raidUrgentBannerEl) raidUrgentBannerEl.classList.remove('show')
+    if (tutStripEl) tutStripEl.classList.remove('show')
     if (world.setExtractFireLit) {
       for (const ex of activeMapDef.extractions) world.setExtractFireLit(ex.id, false)
     }
@@ -4886,6 +5124,19 @@ function boot() {
       const notes = []
       if (returnedPocketSilver > 0) {
         notes.push({ color: '#fae69e', html: `随身盘缠安全归库 +${returnedPocketSilver} 银（寨库现存 ${save.totalSilver} 银）` })
+      }
+      if (activeMapDef.isTutorial) {
+        const firstClear = !save.tutorialDone
+        save.tutorialDone = true
+        save.selectedMapId = 'cangzhou'
+        if (firstClear) {
+          save.totalSilver += 150
+          save.mats.timber += 2
+          save.mats.iron += 1
+          notes.push({ color: '#96f5da', html: '✦ 首通【雪径试剑】教学演武：赏纹银 +150 · 杉木 +2 · 精铁 +1，沧州大荒已备妥！' })
+        } else {
+          notes.push({ color: '#96f5da', html: '✦ 【雪径试剑】演武圆满归寨，随行战利品悉数入库！' })
+        }
       }
       if (newlyLearnedNames.length) {
         notes.push({ color: '#ffe28a', html: `✦ 并肩血战顿悟绝学：${newlyLearnedNames.join('、')}（已解锁可配至 Q / R）` })
@@ -5134,6 +5385,7 @@ function boot() {
     if (myTok !== transitionToken) return
     setLoadingVisual(90, null, null, '读取存档')
     renderTitleScreen()
+    syncKeybindLabels()
     titleScreenEl.classList.add('open')
     syncHudForSceneMode()
     await delayMs(120)
@@ -5162,7 +5414,7 @@ function boot() {
     if (sceneMode !== 'raid') return
     stealthToggle = !stealthToggle
   })
-  document.getElementById('btn-toggle-help')?.addEventListener('click', () => openGuideModal('keys'))
+  document.getElementById('btn-toggle-help')?.addEventListener('click', () => openGuideModal(sceneMode === 'raid' ? 'heist' : 'loop'))
 
   // Input Handling
   const keys = new Set()
@@ -5172,7 +5424,7 @@ function boot() {
   let draggingCam = false, lastMX = 0, lastMY = 0
 
   function isBlockingModalOpen() {
-    return titleOpen || loadingBusy || cutsceneOpen || campDlgOpen || saveModalOpen || pauseModalOpen || guideModalOpen || stashModalOpen || Boolean(activeBmVendorId) || raidResultOpen || departModalOpen || Boolean(activePlotDrawer) || invOpen || Boolean(activeEncounter) || Boolean(activeVault) || Boolean(activeShop) || mapUI.fullOpen
+    return titleOpen || loadingBusy || cutsceneOpen || campDlgOpen || saveModalOpen || pauseModalOpen || guideModalOpen || keybindsModalOpen || stashModalOpen || Boolean(activeBmVendorId) || raidResultOpen || departModalOpen || Boolean(activePlotDrawer) || invOpen || Boolean(activeEncounter) || Boolean(activeVault) || Boolean(activeShop) || mapUI.fullOpen
   }
 
   // Sync combat reticle vs gilded sword cursor dynamically depending on live raid aim state
@@ -5310,6 +5562,7 @@ function boot() {
       const note = activeInteract.target
       note.collected = true; knownCodes.add(note.vaultId); audio.playChime(659.25)
       markGuideStep('heistInteract')
+      markTutorialStep('vaultOrCode')
       mapUI.spawnFloatingText(hero.pos, `窃得暗码 ${note.code}`, '#f2cf78')
       showToast(`窃得【${note.title}】：四位铜轮密押为 ${note.code}！现可无声开启对应金库！`, 4.4)
     } else if (activeInteract.type === 'shop') {
@@ -5329,6 +5582,7 @@ function boot() {
       }
     } else if (activeInteract.type === 'vault') {
       markGuideStep('heistInteract')
+      markTutorialStep('vaultOrCode')
       openVaultModal(activeInteract.target)
     } else if (activeInteract.type === 'loot') {
       const c = activeInteract.target
@@ -5349,6 +5603,21 @@ function boot() {
   window.addEventListener('keydown', (e) => {
     audio.unlock()
     const code = e.code
+
+    // Live Keybind Rebind Capture (highest priority when listening for a new key!)
+    if (keybindsModalOpen && listeningKeybindId) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (code === 'Escape') {
+        listeningKeybindId = null
+        audio.playSearchTick()
+        renderKeybindsModal()
+        return
+      }
+      applyKeybindChange(listeningKeybindId, code)
+      return
+    }
+
     keys.add(code)
 
     if (code === 'F9') {
@@ -5372,6 +5641,7 @@ function boot() {
     if (code === 'Escape') {
       if (loadingBusy) return
       if (heldCursor) setHeldCursor(null)
+      else if (keybindsModalOpen) closeKeybindsModal()
       else if (guideModalOpen) closeGuideModal()
       else if (saveModalOpen) closeSaveModal()
       else if (pauseModalOpen) closePauseModal()
@@ -5392,47 +5662,47 @@ function boot() {
     }
 
     // Keyboard ↑ / ↓ / W / S / Enter menu navigation for Title Screen & Pause Menu
-    if (!loadingBusy && !saveModalOpen && !guideModalOpen) {
+    if (!loadingBusy && !saveModalOpen && !guideModalOpen && !keybindsModalOpen) {
       if (titleOpen) {
-        if (code === 'ArrowDown' || code === 'KeyS') { e.preventDefault(); moveMenuFocus('title-menu', '.title-menu-btn', 1); return }
-        if (code === 'ArrowUp' || code === 'KeyW') { e.preventDefault(); moveMenuFocus('title-menu', '.title-menu-btn', -1); return }
+        if (code === 'ArrowDown' || matchesKeybind(code, keybinds, 'moveDown')) { e.preventDefault(); moveMenuFocus('title-menu', '.title-menu-btn', 1); return }
+        if (code === 'ArrowUp' || matchesKeybind(code, keybinds, 'moveUp')) { e.preventDefault(); moveMenuFocus('title-menu', '.title-menu-btn', -1); return }
         if (code === 'Enter' || code === 'Space') { e.preventDefault(); activateMenuFocus('title-menu', '.title-menu-btn'); return }
       } else if (pauseModalOpen) {
-        if (code === 'ArrowDown' || code === 'KeyS') { e.preventDefault(); moveMenuFocus('pause-list', '.pause-item', 1); return }
-        if (code === 'ArrowUp' || code === 'KeyW') { e.preventDefault(); moveMenuFocus('pause-list', '.pause-item', -1); return }
+        if (code === 'ArrowDown' || matchesKeybind(code, keybinds, 'moveDown')) { e.preventDefault(); moveMenuFocus('pause-list', '.pause-item', 1); return }
+        if (code === 'ArrowUp' || matchesKeybind(code, keybinds, 'moveUp')) { e.preventDefault(); moveMenuFocus('pause-list', '.pause-item', -1); return }
         if (code === 'Enter') { e.preventDefault(); activateMenuFocus('pause-list', '.pause-item'); return }
       }
     }
 
-    if (titleOpen || loadingBusy) return
-    if (code === 'KeyH') {
+    if (titleOpen || loadingBusy || keybindsModalOpen) return
+    if (matchesKeybind(code, keybinds, 'guide')) {
       guideModalOpen ? closeGuideModal() : openGuideModal(sceneMode === 'raid' ? 'heist' : 'loop')
       return
     }
 
     if (sceneMode === 'camp') {
-      if (code === 'KeyB') { stashModalOpen ? closeStashModal() : openStashModal(); return }
-      if (code === 'KeyG') { departModalOpen ? closeDepartModal() : openDepartModal(); return }
+      if (matchesKeybind(code, keybinds, 'stash')) { stashModalOpen ? closeStashModal() : openStashModal(); return }
+      if (matchesKeybind(code, keybinds, 'depart')) { departModalOpen ? closeDepartModal() : openDepartModal(); return }
       if (isBlockingModalOpen()) return
-      if (code === 'KeyE') triggerContextInteract()
-      if (code === 'KeyQ') { castHeroSkillSlot(0); return }
-      if (code === 'KeyR') { castHeroSkillSlot(1); return }
-      if (code === 'Space') { e.preventDefault(); hero.requestDodge(computeMoveInput()) }
+      if (matchesKeybind(code, keybinds, 'interact')) triggerContextInteract()
+      if (matchesKeybind(code, keybinds, 'skill1')) { castHeroSkillSlot(0); return }
+      if (matchesKeybind(code, keybinds, 'skill2')) { castHeroSkillSlot(1); return }
+      if (matchesKeybind(code, keybinds, 'dodge')) { e.preventDefault(); hero.requestDodge(computeMoveInput()) }
       return
     }
     if (sceneMode === 'blackmarket') {
-      if (code === 'KeyB') { stashModalOpen ? closeStashModal() : openStashModal(); return }
+      if (matchesKeybind(code, keybinds, 'stash')) { stashModalOpen ? closeStashModal() : openStashModal(); return }
       if (isBlockingModalOpen()) return
-      if (code === 'KeyE') triggerContextInteract()
-      if (code === 'Space') { e.preventDefault(); hero.requestDodge(computeMoveInput()) }
+      if (matchesKeybind(code, keybinds, 'interact')) triggerContextInteract()
+      if (matchesKeybind(code, keybinds, 'dodge')) { e.preventDefault(); hero.requestDodge(computeMoveInput()) }
       return
     }
 
-    if (code === 'KeyM') {
+    if (matchesKeybind(code, keybinds, 'map')) {
       setHeldCursor(null); closeInventory(); closeLiveLoot(); closeEncounterDock(); closeVaultModal(); closeShopModal()
       mapUI.toggleFullMap(); return
     }
-    if (code === 'KeyI' || code === 'Tab') {
+    if (matchesKeybind(code, keybinds, 'inventory') || code === 'Tab') {
       e.preventDefault(); if (activeEncounter || activeVault || activeShop) return
       invOpen ? closeInventory() : openInventory('bag'); return
     }
@@ -5446,25 +5716,25 @@ function boot() {
       if (src) transferSlot(src, { src: 'belt', idx: bIdx })
       return
     }
-    if (code === 'KeyG' && !isBlockingModalOpen()) {
+    if (matchesKeybind(code, keybinds, 'depart') && !isBlockingModalOpen()) {
       openInventory('gear'); return
     }
-    if (liveLoot && code === 'KeyF') { takeAllRevealed(); return }
+    if (liveLoot && matchesKeybind(code, keybinds, 'takeAll')) { takeAllRevealed(); return }
     if (isBlockingModalOpen()) return
 
-    if (code === 'KeyC') { stealthToggle = !stealthToggle }
+    if (matchesKeybind(code, keybinds, 'stealth')) { stealthToggle = !stealthToggle }
     if (/^Digit[1-4]$/.test(code)) { const idx = Number(code.slice(5)) - 1; if (belt[idx]) useItemFromSlot('belt', idx) }
-    if (code === 'KeyE') triggerContextInteract()
-    if (code === 'KeyQ') { castHeroSkillSlot(0); return }
-    if (code === 'KeyR') { castHeroSkillSlot(1); return }
-    if (code === 'KeyJ') performHeroAttack(null)
-    if (code === 'KeyK') { closeLiveLoot(); hero.setGuarding(true) }
-    if (code === 'Space') { e.preventDefault(); closeLiveLoot(); hero.requestDodge(computeMoveInput()) }
+    if (matchesKeybind(code, keybinds, 'interact')) triggerContextInteract()
+    if (matchesKeybind(code, keybinds, 'skill1')) { castHeroSkillSlot(0); return }
+    if (matchesKeybind(code, keybinds, 'skill2')) { castHeroSkillSlot(1); return }
+    if (matchesKeybind(code, keybinds, 'attack')) performHeroAttack(null)
+    if (matchesKeybind(code, keybinds, 'guard')) { closeLiveLoot(); hero.setGuarding(true) }
+    if (matchesKeybind(code, keybinds, 'dodge')) { e.preventDefault(); closeLiveLoot(); hero.requestDodge(computeMoveInput()) }
   })
 
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code)
-    if (e.code === 'KeyK' && hero) hero.setGuarding(false)
+    if (matchesKeybind(e.code, keybinds, 'guard') && hero) hero.setGuarding(false)
   })
   window.addEventListener('blur', () => {
     keys.clear()
@@ -5536,12 +5806,20 @@ function boot() {
   canvas.addEventListener('wheel', (e) => { if (!isBlockingModalOpen()) { e.preventDefault(); camZoom = THREE.MathUtils.clamp(camZoom + e.deltaY * 0.006, 6.8, 28.0) } }, { passive: false })
   window.addEventListener('resize', () => pixelRenderer.resize(window.innerWidth, window.innerHeight))
 
+  function isKeybindHeld(actionId) {
+    const bound = keybinds[actionId]
+    if (!bound) return false
+    if (keys.has(bound)) return true
+    if (bound === 'ShiftLeft' || bound === 'ShiftRight') return keys.has('ShiftLeft') || keys.has('ShiftRight')
+    return false
+  }
+
   function computeMoveInput() {
     let ix = 0, iz = 0
-    if (keys.has('KeyW') || keys.has('ArrowUp')) iz -= 1
-    if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1
-    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1
+    if (isKeybindHeld('moveUp') || keys.has('ArrowUp')) iz -= 1
+    if (isKeybindHeld('moveDown') || keys.has('ArrowDown')) iz += 1
+    if (isKeybindHeld('moveLeft') || keys.has('ArrowLeft')) ix -= 1
+    if (isKeybindHeld('moveRight') || keys.has('ArrowRight')) ix += 1
     const v = new THREE.Vector3()
     if (ix === 0 && iz === 0) return v
     const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw)
@@ -5742,6 +6020,12 @@ function boot() {
     closePauseModal,
     openGuideModal,
     closeGuideModal,
+    openKeybindsModal,
+    closeKeybindsModal,
+    getKeybinds() { return { ...keybinds } },
+    rebindKey(actionId, code) { return applyKeybindChange(actionId, code) },
+    resetKeybinds: resetKeybindsToDefault,
+    startTutorialDemo() { return startRaid(true, 'tutorial') },
     openInventory,
     closeInventory,
     openDepartModal,
@@ -6096,10 +6380,10 @@ function boot() {
 
     if (sceneMode === 'raid' && !isBlockingModalOpen()) {
       raidTime += dt
-      const maxDur = BALANCE.raid.durationSec || 540
+      const maxDur = activeMapDef.durationSec || BALANCE.raid.durationSec || 540
       const freezeAt = BALANCE.raid.ferryFreezeSec || 420
       const remSecNow = Math.max(0, maxDur - raidTime)
-      const freezeId = activeMapDef.freezeExtractId || 'ferry'
+      const freezeId = activeMapDef.freezeExtractId
       if (!warned90s && remSecNow <= 90 && remSecNow > 30) {
         warned90s = true
         showToast(`距${activeMapDef.lockoutLabel || '暴雪封山'}仅余 1分30秒，请速赴撤离点！`, 3.6)
@@ -6110,7 +6394,7 @@ function boot() {
         showToast(`最后 30 秒即将封山！未撤离将尽失随身物资与盘缠！`, 3.8)
         audio.playDrumPulse()
       }
-      if (!ferryFrozen && raidTime >= freezeAt) {
+      if (freezeId && !ferryFrozen && raidTime >= freezeAt) {
         ferryFrozen = true
         if (world && world.setExtractFireLit) world.setExtractFireLit(freezeId, false)
         if (extracting && extracting.zone.id === freezeId) {
@@ -6123,20 +6407,22 @@ function boot() {
         showToast(`${activeMapDef.lockoutLabel || '暴雪封山'} · 超时未能撤离！`, 3.2)
         finishRaid(false, false, `${activeMapDef.lockoutLabel || '暴雪封山'}超时未撤`)
       }
-      // Blizzard Surge after minute 3: chill doubles, snow thickens!
+      // Blizzard Surge after minute 3: chill doubles, snow thickens! (Disabled in Tutorial stage)
       const surgeAt = BALANCE.raid.blizzardSurgeSec || 180
-      if (hero) hero.blizzardSurge = raidTime >= surgeAt
-      if (!blizzardSurgeNotified && raidTime >= surgeAt) {
+      if (hero) hero.blizzardSurge = !activeMapDef.isTutorial && raidTime >= surgeAt
+      if (!activeMapDef.isTutorial && !blizzardSurgeNotified && raidTime >= surgeAt) {
         blizzardSurgeNotified = true
         showToast('寒潮骤降 · 失温加剧', 3.0)
         audio.playDrumPulse()
       }
-      // Dynamic Roving Hunter Patrol sweeps the map calmly (gives Level 1 breathing room early on!)
-      hunterTimer -= dt
-      if (hunterTimer <= 0) {
-        hunterTimer = Math.max(60, BALANCE.raid.hunterIntervalSec || 145)
-        if (activeMapDef.id !== 'cangzhou' || raidTime >= 140) {
-          spawnHunterPatrol('巡防猎杀队逼近', false)
+      // Dynamic Roving Hunter Patrol sweeps the map calmly (disabled in Tutorial stage!)
+      if (!activeMapDef.isTutorial) {
+        hunterTimer -= dt
+        if (hunterTimer <= 0) {
+          hunterTimer = Math.max(60, BALANCE.raid.hunterIntervalSec || 145)
+          if (activeMapDef.id !== 'cangzhou' || raidTime >= 140) {
+            spawnHunterPatrol('巡防猎杀队逼近', false)
+          }
         }
       }
       // Live Moving Imperial Birthday Convoy Update (Map 3)!
@@ -6196,6 +6482,7 @@ function boot() {
       onEnemyKilled(enemy, killedByRival = false) {
         if (!killedByRival) {
           raidKills++
+          markTutorialStep('fought')
           if (audio.playEnemyDown) audio.playEnemyDown()
           if (enemy.shopId && !alertedShops.has(enemy.shopId)) {
             triggerShopSecurity(enemy.shopId, `击伤店内${enemy.name}`, false)
@@ -6259,7 +6546,7 @@ function boot() {
 
     if (!isBlockingModalOpen()) {
       const moveInput = computeMoveInput()
-      const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight')
+      const sprinting = isKeybindHeld('sprint')
       const crouching = sceneMode === 'raid' && (stealthToggle || keys.has('ControlLeft') || keys.has('ControlRight'))
 
       if (sceneMode === 'camp') {
@@ -6384,11 +6671,11 @@ function boot() {
             extracting = null; extractBanner.classList.remove('show'); showToast('已离开火光范围，撤离中断！')
           } else {
             extracting.remaining -= dt; extracting.elapsed += dt; extracting.drumTick += dt
-            if (!extracting.wave1Done && extracting.elapsed >= 1.5) {
+            if (!activeMapDef.isTutorial && !extracting.wave1Done && extracting.elapsed >= 1.5) {
               extracting.wave1Done = true
               spawnExtractionInterceptors(extracting.zone, 1)
             }
-            if (!extracting.wave2Done && extracting.duration >= 10 && extracting.elapsed >= 7.5) {
+            if (!activeMapDef.isTutorial && !extracting.wave2Done && extracting.duration >= 10 && extracting.elapsed >= 7.5) {
               extracting.wave2Done = true
               spawnExtractionInterceptors(extracting.zone, 2)
             }
@@ -6439,7 +6726,7 @@ function boot() {
         setTrendArrow(arrHp, hero.bleeding || hero.hp - prevHp < -0.005 ? 'down' : hero.hp - prevHp > 0.004 ? 'up' : null)
         setTrendArrow(arrWarmth, hero.nearFire || hero.warmth - prevWarmth > 0.01 ? 'up' : (!hero.inShelter && liveMood.chillRate > 0.5) || hero.warmth - prevWarmth < -0.01 ? 'cold-down' : null)
 
-        const maxDur = BALANCE.raid.durationSec || 540
+        const maxDur = activeMapDef.durationSec || BALANCE.raid.durationSec || 540
         const remSec = Math.max(0, maxDur - raidTime)
         const frac = Math.min(1, raidTime / maxDur)
         const cycleDeg = frac * 360
