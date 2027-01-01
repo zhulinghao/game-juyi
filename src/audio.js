@@ -616,10 +616,38 @@ export class AudioEngine {
     }
   }
 
-  playBowShot() {
+  playBowDraw(isCrossbow = false) {
     if (!this.ready || this._muted) return
-    this._playSample('bow', { vol: 0.56, rate: 1.0, jitter: 0.07, wet: 0.16 })
-    this._playSample('whoosh_3', { vol: 0.26, rate: 1.48, jitter: 0.06, wet: 0.14, delay: 0.03 })
+    if (isCrossbow) {
+      this._playSample('lock_click', { vol: 0.32, rate: 0.92, jitter: 0.05, wet: 0.10, lowpass: 2800 })
+      this._playSample('wood_click', { vol: 0.24, rate: 0.86, jitter: 0.05, wet: 0.10, delay: 0.06 })
+    } else {
+      this._playSample('paper_1', { vol: 0.26, rate: 0.72, jitter: 0.06, wet: 0.10, lowpass: 1800 })
+      this._playSample('wood_click', { vol: 0.22, rate: 0.80, jitter: 0.06, wet: 0.08, delay: 0.05 })
+    }
+  }
+
+  playCrossbowReloadTick(done = false) {
+    if (!this.ready || this._muted) return
+    if (done) {
+      this._playSample('lock_click', { vol: 0.44, rate: 1.24, jitter: 0.04, wet: 0.14 })
+      this._playSample('sword_1', { vol: 0.18, rate: 1.38, jitter: 0.04, wet: 0.18, delay: 0.03, highpass: 1100 })
+    } else {
+      this._playSample('wood_click', { vol: 0.34, rate: 0.88, jitter: 0.06, wet: 0.10 })
+      this._playSample('lock_click', { vol: 0.26, rate: 0.94, jitter: 0.06, wet: 0.08, delay: 0.05 })
+    }
+  }
+
+  playBowShot(isCrossbow = false) {
+    if (!this.ready || this._muted) return
+    if (isCrossbow) {
+      this._playSample('bow', { vol: 0.66, rate: 0.84, jitter: 0.05, wet: 0.18 })
+      this._playSample('wood_click', { vol: 0.42, rate: 1.08, jitter: 0.05, wet: 0.14 })
+      this._playSample('whoosh_3', { vol: 0.34, rate: 1.62, jitter: 0.05, wet: 0.16, delay: 0.02 })
+    } else {
+      this._playSample('bow', { vol: 0.56, rate: 1.0, jitter: 0.07, wet: 0.16 })
+      this._playSample('whoosh_3', { vol: 0.26, rate: 1.48, jitter: 0.06, wet: 0.14, delay: 0.03 })
+    }
   }
 
   playImpact(pitch = 1.0) {

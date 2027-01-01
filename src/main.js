@@ -4132,7 +4132,9 @@ function boot() {
     { id: 'signalArrow', price: 220 },
     { id: 'furCoat', price: 250 },
     { id: 'sabre', price: 320 },
+    { id: 'huntingBow', price: 340 },
     { id: 'leatherPack', price: 360 },
+    { id: 'heavyCrossbow', price: 680 },
     { id: 'spear', price: 700 },
     { id: 'ironArmor', price: 780 },
     { id: 'militaryPack', price: 920 },
@@ -5064,7 +5066,7 @@ function boot() {
     effects.setHearths(world.hearths)
     if (skillMgr) skillMgr.clearAll()
     skillMgr = new SkillManager(scene, globalUniforms, effects, audio)
-    arrowSys = null
+    arrowSys = new ArrowSystem(scene, globalUniforms, effects, audio)
     hero = new HeroController(scene, globalUniforms, effects, audio)
     hero.spawnAt(CAMP_WORLD.spawn.x, CAMP_WORLD.spawn.z, getCampTerrainHeight)
     hero.facing = Math.PI
@@ -5116,7 +5118,7 @@ function boot() {
     effects.setHearths(world.hearths)
     if (skillMgr) skillMgr.clearAll()
     skillMgr = new SkillManager(scene, globalUniforms, effects, audio)
-    arrowSys = null
+    arrowSys = new ArrowSystem(scene, globalUniforms, effects, audio)
     hero = new HeroController(scene, globalUniforms, effects, audio)
     hero.spawnAt(BLACK_MARKET_WORLD.spawn.x, BLACK_MARKET_WORLD.spawn.z, getBlackMarketTerrainHeight)
     hero.facing = Math.PI
@@ -6153,12 +6155,13 @@ function boot() {
 
   function performHeroAttack(fallbackAimDir = null) {
     closeLiveLoot()
-    const resolvedAim = resolveCombatAimDir(MELEE_LOCK_RANGE, fallbackAimDir)
+    const lockRange = hero?.isRangedWeapon ? Math.min(hero.rangedRange || 17.5, 17.5) : MELEE_LOCK_RANGE
+    const resolvedAim = resolveCombatAimDir(lockRange, fallbackAimDir)
     hero.requestAttack(resolvedAim)
-    // Misdeed check: swinging weapon inside a shop triggers In-Store Security FIRST!
+    // Misdeed check: swinging weapon or drawing bow/crossbow inside a shop triggers In-Store Security FIRST!
     if (sceneMode === 'raid') {
       const zone = getShopZoneAt(hero.pos.x, hero.pos.z)
-      if (zone) triggerShopSecurity(zone.shopId, '店内动武拔刀', false)
+      if (zone) triggerShopSecurity(zone.shopId, hero.isRangedWeapon ? '店内张弓搭箭' : '店内动武拔刀', false)
     }
   }
 
@@ -6479,6 +6482,7 @@ function boot() {
       if (matchesKeybind(code, keybinds, 'depart')) { departModalOpen ? closeDepartModal() : openDepartModal(); return }
       if (isBlockingModalOpen()) return
       if (matchesKeybind(code, keybinds, 'interact')) triggerContextInteract()
+      if (matchesKeybind(code, keybinds, 'attack')) performHeroAttack(getMouseAimDir())
       if (matchesKeybind(code, keybinds, 'skill1')) { castHeroSkillSlot(0); return }
       if (matchesKeybind(code, keybinds, 'skill2')) { castHeroSkillSlot(1); return }
       if (matchesKeybind(code, keybinds, 'dodge')) { e.preventDefault(); hero.requestDodge(computeMoveInput()) }
@@ -7088,6 +7092,14 @@ function boot() {
       equip.weapon = createItemInstance('spear', 1, 1)
       syncHeroGear()
     },
+    equipWeaponDemo(weaponId = 'huntingBow', forgeLv = 0) {
+      const inst = createItemInstance(weaponId, forgeLv, 1)
+      if (!inst) return null
+      equip.weapon = inst
+      syncHeroGear()
+      if (invOpen) renderInventoryModal()
+      return getItemDef(equip.weapon)
+    },
     getState() {
       return {
         sceneMode,
@@ -7152,6 +7164,19 @@ function boot() {
         heroBleeding: Boolean(hero?.bleeding),
         heroDead: Boolean(hero?.dead),
         heroChanneling: Boolean(hero?.consumeChannel),
+        heroRanged: hero ? {
+          weaponId: hero.weaponId,
+          weaponName: hero.weaponName,
+          isRanged: Boolean(hero.isRangedWeapon),
+          mode: hero.rangedMode,
+          state: hero.rangedState,
+          timer: Number((hero.rangedTimer || 0).toFixed(3)),
+          drawTime: hero.rangedDrawTime,
+          reloadTime: hero.rangedReloadTime,
+          crossbowLoaded: Boolean(hero.crossbowLoaded),
+          speed: Number(Math.hypot(hero.vel.x, hero.vel.z).toFixed(2)),
+          arrowsInFlight: arrowSys ? arrowSys.arrows.length : 0,
+        } : null,
         combatEnemies: enemies.filter((e) => !e.dead && e.alertState === 'combat').length,
         aliveEnemies: enemies.filter((e) => !e.dead).length,
         enemyDmgMult: BALANCE.enemies.damageMult,
@@ -7406,7 +7431,9 @@ function boot() {
 
       if (sceneMode === 'camp') {
         if (moveInput.lengthSq() > 0.02) campFocusPlotId = null
-        hero.update(dt, moveInput, sprinting, false, world, [], callbacks, liveMood)
+        if (hero.isRangedWeapon && hero.rangedState === 'draw') hero.updateRangedAim(getMouseAimDir())
+        hero.update(dt, moveInput, sprinting, false, world, [], callbacks, liveMood, arrowSys)
+        if (arrowSys && arrowSys.arrows.length > 0) arrowSys.update(dt, hero, [], [], world, callbacks)
         hero.hp = hero.maxHp; hero.warmth = 100; hero.bleeding = false
         for (const r of campResidents) r.update(dt, hero, world)
         for (const v of campRefugees) v.update(dt, hero, world)
@@ -7421,7 +7448,11 @@ function boot() {
       } else {
         if (liveLoot && moveInput.lengthSq() > 0.1) closeLiveLoot()
         prevHp = hero.hp; prevWarmth = hero.warmth
-        hero.update(dt, moveInput, sprinting, crouching, world, enemies, callbacks, liveMood)
+        if (hero.isRangedWeapon && hero.rangedState === 'draw') {
+          const liveAim = resolveCombatAimDir(Math.min(hero.rangedRange || 17.5, 17.5), getMouseAimDir())
+          hero.updateRangedAim(liveAim)
+        }
+        hero.update(dt, moveInput, sprinting, crouching, world, enemies, callbacks, liveMood, arrowSys)
 
         const wtVision = [1.0, 1.15, 1.30, 1.45, 1.60, 1.75][Math.min(5, save.camp?.watchtower || 0)] || 1.0
         mapUI.explore(hero.pos.x, hero.pos.z, (liveMood.id === 'blizzardNight' ? 18 : 24) * wtVision)
@@ -7639,6 +7670,9 @@ function boot() {
         if (hero.blizzardSurge) tags.push('<span class="srib srib-cold">寒潮×2</span>')
         if (hero.warmth < 25) tags.push('<span class="srib srib-cold">失温</span>')
         if (hero.carryingHeavy) tags.push('<span class="srib srib-code">重宝负重</span>')
+        if (hero.isRangedWeapon && hero.rangedState === 'draw') tags.push(`<span class="srib srib-code">${hero.rangedMode === 'crossbow' ? '瞄准缓行' : '拉弓缓行'}</span>`)
+        else if (hero.isRangedWeapon && hero.rangedState === 'reload') tags.push('<span class="srib srib-code">弩机上弦</span>')
+        else if (hero.isRangedWeapon && hero.rangedMode === 'crossbow' && !hero.crossbowLoaded) tags.push('<span class="srib srib-cold">弩弦未上</span>')
         if (hero.nearFire) tags.push('<span class="srib srib-warm">炭火</span>')
         else if (hero.inShelter) tags.push('<span class="srib srib-good">避风</span>')
         if (hero.stealth) tags.push('<span class="srib srib-good">潜行</span>')
@@ -7690,10 +7724,25 @@ function boot() {
         const ch = hero.consumeChannel
         const rem = Math.max(0, ch.duration - ch.elapsed)
         channelBarEl.classList.add('show')
+        channelBarEl.classList.remove('is-ranged-draw', 'is-ranged-reload')
         channelTitleEl.textContent = `${ch.label} ${rem.toFixed(1)}s`
         channelFillEl.style.width = `${Math.min(100, (ch.elapsed / ch.duration) * 100).toFixed(1)}%`
+      } else if (!titleOpen && (sceneMode === 'raid' || sceneMode === 'camp') && hero && hero.isRangedWeapon && (hero.rangedState === 'draw' || hero.rangedState === 'reload')) {
+        const isReload = hero.rangedState === 'reload'
+        const dur = isReload ? hero.rangedReloadTime : hero.rangedDrawTime
+        const rem = Math.max(0, dur - hero.rangedTimer)
+        const pct = Math.min(100, (hero.rangedTimer / Math.max(0.05, dur)) * 100)
+        channelBarEl.classList.add('show')
+        channelBarEl.classList.toggle('is-ranged-draw', !isReload)
+        channelBarEl.classList.toggle('is-ranged-reload', isReload)
+        channelTitleEl.textContent = isReload
+          ? `神臂弩上弦 ${rem.toFixed(1)}s · 移速减缓`
+          : hero.rangedMode === 'crossbow'
+            ? `神臂弩瞄准 ${rem.toFixed(1)}s · 移速减缓`
+            : `拉弓上弦 ${rem.toFixed(1)}s · 移速减缓`
+        channelFillEl.style.width = `${pct.toFixed(1)}%`
       } else {
-        channelBarEl.classList.remove('show')
+        channelBarEl.classList.remove('show', 'is-ranged-draw', 'is-ranged-reload')
       }
     }
 
@@ -7754,7 +7803,8 @@ function boot() {
         }
         mapUI.renderWorldLabels(pixelRenderer.camera, hero, [], shownInteract, rawDt)
       } else {
-        const locked = findNearestLockEnemy(MELEE_LOCK_RANGE)
+        const lockRange = hero?.isRangedWeapon ? Math.min(hero.rangedRange || 17.5, 17.5) : MELEE_LOCK_RANGE
+        const locked = findNearestLockEnemy(lockRange)
         mapUI.lockedEnemyId = locked ? locked.enemy.id : null
         mapUI.renderMinimap(hero, enemies, world, camYaw, allies, hasShiqianActive())
         mapUI.renderFullMap(hero, enemies, world)

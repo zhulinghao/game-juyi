@@ -172,6 +172,33 @@ export const ITEMS = {
     dmgMult: 1.82, reachBonus: 0.62,
     desc: '重甲克星！一戟破霸体、横扫千军，唯山神庙首领或大宝库可得（基础伤害 1.82x）。',
   },
+  huntingBow: {
+    id: 'huntingBow', name: '雕翎猎弓', type: 'weapon', weaponModel: 'bow', ranged: true, rangedMode: 'bow',
+    rarity: 'uncommon', value: 290,
+    dmgMult: 1.0, baseShotDmg: 29, poiseDmg: 24,
+    drawTime: 0.80, recoverTime: 0.24, drawMoveMult: 0.44, staminaCost: 14, range: 17.5, arrowSpeed: 28,
+    toolTag: '远程弓箭', shelfTag: '拉弓0.8s 缓行',
+    highlights: [{ text: '拉弓 0.8s', tone: 'gold' }, { text: '蓄弦移速 44%', tone: 'danger' }, { text: '射程 17.5m', tone: 'tool' }],
+    desc: '硬柘木雕翎猎弓！左键拉满弓弦需 0.8 秒（期间移速骤降至 44%、不可疾跑，翻滚或受击会打断），箭矢疾射伤敌。',
+  },
+  heavyCrossbow: {
+    id: 'heavyCrossbow', name: '宋制神臂弩', type: 'weapon', weaponModel: 'crossbow', ranged: true, rangedMode: 'crossbow',
+    rarity: 'rare', value: 620,
+    dmgMult: 1.48, baseShotDmg: 36, poiseDmg: 48,
+    drawTime: 0.30, reloadTime: 1.55, recoverTime: 0.16, drawMoveMult: 0.42, reloadMoveMult: 0.45, staminaCost: 16, range: 20.5, arrowSpeed: 34,
+    toolTag: '重甲破防弩', shelfTag: '上弦1.55s 破甲',
+    highlights: [{ text: '上弦 1.55s', tone: 'danger' }, { text: '装填移速 45%', tone: 'danger' }, { text: '破甲 1.48×', tone: 'gold' }],
+    desc: '大宋禁军利器神臂强弩！已上弦时抬手即射高破甲重矢，射后需耗时 1.55 秒脚踏上弦（期间移速降至 45%、不可疾跑，翻滚会中断上弦）。',
+  },
+  ironBow: {
+    id: 'ironBow', name: '落日宝雕弓', type: 'weapon', weaponModel: 'bow', ranged: true, rangedMode: 'bow',
+    rarity: 'legendary', value: 1380,
+    dmgMult: 1.46, baseShotDmg: 35, poiseDmg: 36,
+    drawTime: 0.68, recoverTime: 0.22, drawMoveMult: 0.48, staminaCost: 15, range: 21.5, arrowSpeed: 32,
+    toolTag: '神射名弓', shelfTag: '拉弓0.68s 穿云',
+    highlights: [{ text: '拉弓 0.68s', tone: 'gold' }, { text: '蓄弦移速 48%', tone: 'danger' }, { text: '射程 21.5m', tone: 'tool' }],
+    desc: '百石铁胎宝雕名弓！拉弦 0.68 秒疾射穿云重箭，蓄弦期间移速降至 48%，唯大名府重库或山神庙首领可得。',
+  },
 
   // === 冬衣与战甲 (Armor — 单薄囚衣极易流血失温，升级冬甲立竿见影!) ===
   clothArmor: {
@@ -273,7 +300,9 @@ export const MARKET_STOCK = [
   { id: 'herbBundle', price: 135 },
   { id: 'furCoat', price: 250 },
   { id: 'sabre', price: 320 },
+  { id: 'huntingBow', price: 340 },
   { id: 'leatherPack', price: 360 },
+  { id: 'heavyCrossbow', price: 680 },
   { id: 'spear', price: 700 },
 ]
 
@@ -326,6 +355,11 @@ export function getItemDef(instOrId) {
   const out = { ...base, name: `${dmgPrefix}${base.name}${lv > 0 ? ` +${lv}` : ''}`, forgeLevel: lv, damaged: Boolean(instOrId.damaged) }
   if (base.type === 'weapon') {
     out.dmgMult = Number((base.dmgMult * (1 + lv * 0.12)).toFixed(2))
+    if (base.ranged) {
+      const speedFactor = Math.max(0.78, 1 - lv * 0.04)
+      if (base.drawTime) out.drawTime = Number((base.drawTime * speedFactor).toFixed(2))
+      if (base.reloadTime) out.reloadTime = Number((base.reloadTime * speedFactor).toFixed(2))
+    }
     out.value = Math.round(base.value * (1 + lv * 0.30))
   } else if (base.type === 'armor') {
     out.dmgReduce = Math.min(0.74, Number((base.dmgReduce + lv * 0.045).toFixed(2)))
@@ -355,11 +389,11 @@ export const LOOT_TABLE_NAMES = {
 export const LOOT_TABLES = {
   villageHouse: [
     ['bing', 18], ['timber', 24], ['herbBundle', 14], ['bandage', 16], ['wine', 12],
-    ['furCoat', 8], ['silverBit', 11], ['leatherPack', 6], ['lime', 8], ['ironKey', 5],
+    ['furCoat', 8], ['huntingBow', 6], ['silverBit', 11], ['leatherPack', 6], ['lime', 8], ['ironKey', 5],
   ],
   granary: [
     ['timber', 24], ['ironIngot', 20], ['herbBundle', 12], ['bing', 12], ['beef', 16],
-    ['bandage', 14], ['fireBomb', 12], ['furCoat', 10], ['leatherPack', 10], ['silverBit', 12], ['sabre', 6],
+    ['bandage', 14], ['fireBomb', 12], ['furCoat', 10], ['leatherPack', 10], ['silverBit', 12], ['sabre', 6], ['huntingBow', 6],
   ],
   tavern: [
     ['beef', 20], ['wine', 22], ['sleepWine', 18], ['nverhong', 10], ['herbBundle', 12], ['salve', 12],
@@ -367,11 +401,11 @@ export const LOOT_TABLES = {
   ],
   convoy: [
     ['ironIngot', 18], ['silverBit', 16], ['ingot', 20], ['jadePendant', 14], ['porcelain', 10],
-    ['salve', 14], ['fireBomb', 12], ['ironKey', 10], ['sabre', 12], ['ironArmor', 8], ['signalArrow', 9], ['secretLetter', 7],
+    ['salve', 14], ['fireBomb', 12], ['ironKey', 10], ['sabre', 12], ['heavyCrossbow', 9], ['ironArmor', 8], ['signalArrow', 9], ['secretLetter', 7],
   ],
   pond: [
     ['jadePendant', 18], ['porcelain', 16], ['herbBundle', 16], ['nverhong', 14], ['elixir', 8],
-    ['sleepWine', 12], ['ironKey', 14], ['spear', 10], ['signalArrow', 12], ['secretLetter', 12], ['goldChalice', 8], ['militaryPack', 7],
+    ['sleepWine', 12], ['ironKey', 14], ['spear', 10], ['ironBow', 7], ['signalArrow', 12], ['secretLetter', 12], ['goldChalice', 8], ['militaryPack', 7],
   ],
   shopCounter: [
     ['ingot', 30], ['silverBit', 22], ['jadePendant', 20], ['porcelain', 16], ['jadeGuanyin', 14], ['goldChalice', 10], ['intelMap', 10],
@@ -382,17 +416,17 @@ export const LOOT_TABLES = {
   ],
   taxVault: [
     ['ingot', 22], ['secretLetter', 20], ['jadeGuanyin', 14], ['goldChalice', 18], ['goldBox', 18], ['heavenSeal', 12],
-    ['ironIngot', 16], ['ironArmor', 12], ['spear', 10], ['elixir', 10],
+    ['ironIngot', 16], ['ironArmor', 12], ['spear', 10], ['heavyCrossbow', 10], ['ironBow', 6], ['elixir', 10],
   ],
   shrineVault: [
     ['goldBox', 22], ['heavenSeal', 16], ['jadeGuanyin', 14], ['goldChalice', 18], ['secretLetter', 16],
-    ['halberd', 10], ['goldArmor', 10], ['militaryPack', 10], ['elixir', 12], ['ironIngot', 12],
+    ['halberd', 10], ['ironBow', 10], ['goldArmor', 10], ['militaryPack', 10], ['elixir', 12], ['ironIngot', 12],
   ],
   banditBody: [
-    ['bing', 16], ['silverBit', 24], ['timber', 14], ['bandage', 16], ['wine', 14], ['lime', 12], ['sleepWine', 8],
+    ['bing', 16], ['silverBit', 24], ['timber', 14], ['bandage', 16], ['wine', 14], ['lime', 12], ['sleepWine', 8], ['huntingBow', 6],
   ],
   soldierBody: [
-    ['ingot', 18], ['ironIngot', 18], ['salve', 16], ['beef', 14], ['fireBomb', 10], ['ironKey', 8], ['sabre', 10], ['ironArmor', 7], ['signalArrow', 9],
+    ['ingot', 18], ['ironIngot', 18], ['salve', 16], ['beef', 14], ['fireBomb', 10], ['ironKey', 8], ['sabre', 10], ['heavyCrossbow', 8], ['ironArmor', 7], ['signalArrow', 9],
   ],
 }
 

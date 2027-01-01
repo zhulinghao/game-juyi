@@ -666,18 +666,56 @@ export function createHumanoidRig(globalUniforms, config) {
     }
   }
   {
-    // 《绘卷水浒》 Hua Rong Curved Gilded War-Bow (雕弓) + Sheaf Arrow!
+    // 《绘卷水浒》 Curved Recurve War-Bow (雕弓) + Dynamic String & Arrow!
     const w = new THREE.Group()
-    const upperLimb = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.06), goldMat)
-    upperLimb.position.set(0, 0.34, 0.24); upperLimb.rotation.x = -0.34; w.add(upperLimb)
-    const lowerLimb = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.06), goldMat)
-    lowerLimb.position.set(0, -0.34, 0.24); lowerLimb.rotation.x = 0.34; w.add(lowerLimb)
-    const bString = new THREE.Mesh(new THREE.BoxGeometry(0.014, 1.24, 0.014), whiteMat)
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.28, 6), woodMat)
+    grip.position.set(0, 0, 0.24); w.add(grip)
+    const upperLimb = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.84, 0.072), goldMat)
+    upperLimb.position.set(0, 0.42, 0.26); upperLimb.rotation.x = -0.34; w.add(upperLimb)
+    const lowerLimb = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.84, 0.072), goldMat)
+    lowerLimb.position.set(0, -0.42, 0.26); lowerLimb.rotation.x = 0.34; w.add(lowerLimb)
+    const bString = new THREE.Mesh(new THREE.BoxGeometry(0.020, 1.44, 0.020), whiteMat)
     bString.position.set(0, 0, 0.08); w.add(bString)
-    const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 5), steelMat)
-    arrow.rotation.x = Math.PI * 0.5; arrow.position.set(0, 0.04, 0.42); w.add(arrow)
+    const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.24, 5), steelMat)
+    arrow.rotation.x = Math.PI * 0.5; arrow.position.set(0, 0.04, 0.48); w.add(arrow)
+    const fletch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.20), crimsonMat)
+    fletch.position.set(0, -0.52, 0); arrow.add(fletch)
     weaponSocket.add(w)
-    weapons.bow = { group: w, isPolearm: false, baseLocal: new THREE.Vector3(0, 0, 0.2), tipLocal: new THREE.Vector3(0, 0, 1.0) }
+    weapons.bow = {
+      group: w, isPolearm: false, isRanged: true,
+      stringMesh: bString, arrowMesh: arrow,
+      baseLocal: new THREE.Vector3(0, 0, 0.2), tipLocal: new THREE.Vector3(0, 0, 1.0),
+    }
+  }
+  {
+    // 《大宋武备》 Song Heavy Arm-Crossbow (神臂弩): timber stock + steel prod + stirrup + bolt!
+    const w = new THREE.Group()
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 1.08), woodMat)
+    stock.position.set(0, 0, 0.32); w.add(stock)
+    const butt = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.15, 0.36), woodMat)
+    butt.position.set(0, -0.05, -0.26); butt.rotation.x = 0.22; w.add(butt)
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.14), goldMat)
+    latch.position.set(0, 0.075, 0.10); w.add(latch)
+    const prodL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.058, 0.088), armorMat)
+    prodL.position.set(-0.32, 0.02, 0.72); prodL.rotation.y = 0.26; w.add(prodL)
+    const prodR = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.058, 0.088), armorMat)
+    prodR.position.set(0.32, 0.02, 0.72); prodR.rotation.y = -0.26; w.add(prodR)
+    const prodMount = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.13, 0.14), goldMat)
+    prodMount.position.set(0, 0.02, 0.76); w.add(prodMount)
+    const stirrup = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 5, 8), steelMat)
+    stirrup.rotation.x = Math.PI * 0.5; stirrup.position.set(0, -0.01, 0.96); w.add(stirrup)
+    const cString = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.020, 0.020), whiteMat)
+    cString.position.set(0, 0.05, 0.52); w.add(cString)
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.92, 5), steelMat)
+    bolt.rotation.x = Math.PI * 0.5; bolt.position.set(0, 0.085, 0.54); w.add(bolt)
+    const boltTip = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.18, 4), goldMat)
+    boltTip.position.set(0, 0.50, 0); bolt.add(boltTip)
+    weaponSocket.add(w)
+    weapons.crossbow = {
+      group: w, isPolearm: false, isRanged: true,
+      stringMesh: cString, boltMesh: bolt,
+      baseLocal: new THREE.Vector3(0, 0, 0.2), tipLocal: new THREE.Vector3(0, 0, 1.0),
+    }
   }
   {
     // 《绘卷水浒》 Lu Zhishen Ringed Crescent-Spade Monk Staff (水磨禅杖)!
@@ -896,12 +934,86 @@ export class HeroController {
     this.pos = new THREE.Vector3(0, 0, 0)
     this.vel = new THREE.Vector3()
     this.facing = Math.PI
+    this.weaponId = 'staff'
+    this.weaponName = '粗铁哨棒'
     this.weaponModel = 'staff'
     this.dmgMult = 0.86
     this.reachBonus = 0.0
+    this.isRangedWeapon = false
+    this.rangedMode = 'bow'
+    this.rangedBaseDmg = 29
+    this.rangedPoiseDmg = 24
+    this.rangedDrawTime = 0.80
+    this.rangedReloadTime = 1.55
+    this.rangedRecoverTime = 0.24
+    this.rangedDrawMoveMult = 0.44
+    this.rangedReloadMoveMult = 0.45
+    this.rangedStaminaCost = 14
+    this.rangedRange = 17.5
+    this.rangedArrowSpeed = 28
+    this.crossbowLoaded = true
+    this.rangedState = null // null | 'draw' | 'recover' | 'reload'
+    this.rangedTimer = 0
+    this.rangedAimDir = new THREE.Vector3(0, 0, -1)
+    this.rangedReloadHalfTicked = false
+    this.rangedShotNoiseTimer = 0
     this.dmgReduce = 0.05
     this.coldResist = 0.0
     this.hatVisible = false
+
+    // MRT-safe 3D Hero Ranged Aim Sight-Line (visible only while drawing bow / aiming crossbow)
+    {
+      const geo = new THREE.PlaneGeometry(0.14, 1.0)
+      geo.rotateX(-Math.PI * 0.5)
+      geo.translate(0, 0, 0.5)
+      this.rangedAimLineMat = new THREE.ShaderMaterial({
+        glslVersion: THREE.GLSL3,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uPassMode: globalUniforms.uPassMode,
+          uTime: globalUniforms.uTime,
+          uProgress: { value: 0.0 },
+        },
+        vertexShader: /* glsl */ `
+          out vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          layout(location = 0) out vec4 fragColor;
+          layout(location = 1) out vec4 fragNormal;
+          uniform int uPassMode;
+          uniform float uTime;
+          uniform float uProgress;
+          in vec2 vUv;
+          void main() {
+            if (uPassMode == 2 || uPassMode == 1) discard;
+            float t = 1.0 - vUv.y;
+            float halfW = mix(0.85, 0.42, uProgress);
+            float edge = 1.0 - abs(vUv.x - 0.5) * (2.0 / max(0.25, halfW));
+            float core = smoothstep(0.0, 0.82, edge);
+            float fadeEnds = smoothstep(0.0, 0.06, t) * smoothstep(1.0, 0.72, t);
+            float dash = mix(smoothstep(-0.1, 0.25, sin(t * 44.0 - uTime * 10.0)), 1.0, smoothstep(0.65, 0.98, uProgress));
+            vec3 col = mix(vec3(0.74, 0.66, 0.34), vec3(1.18, 0.95, 0.44), uProgress);
+            float alpha = core * fadeEnds * dash * mix(0.32, 0.76, uProgress);
+            if (alpha < 0.04) discard;
+            fragColor = vec4(col, alpha);
+            fragNormal = vec4(0.5, 0.5, 1.0, 0.0);
+          }
+        `,
+      })
+      this.rangedAimLine = new THREE.Mesh(geo, this.rangedAimLineMat)
+      this.rangedAimLine.position.set(0, 1.28, 0)
+      this.rangedAimLine.visible = false
+      this.rangedAimLine.frustumCulled = false
+      this.rig.root.add(this.rangedAimLine)
+    }
 
     this.maxHp = 100
     this.hp = 100
@@ -951,6 +1063,7 @@ export class HeroController {
   startSkillPose(cfg) {
     if (!cfg) return
     this.consumeChannel = null
+    this.cancelRangedAction()
     this.state = 'skill'
     this.skillPose = {
       skillId: cfg.skillId,
@@ -988,8 +1101,33 @@ export class HeroController {
 
   startConsumeChannel(label, duration, onComplete) {
     if (this.dead || this.state === 'hurt' || this.state === 'attack' || this.state === 'dodge') return false
+    this.cancelRangedAction()
     this.consumeChannel = { label, duration, elapsed: 0, onComplete }
     return true
+  }
+
+  cancelRangedAction(onFloatingText = null, reason = null) {
+    if (this.rangedAimLine) this.rangedAimLine.visible = false
+    const wasBusy = Boolean(this.rangedState)
+    this.rangedState = null
+    this.rangedTimer = 0
+    this.rangedReloadHalfTicked = false
+    const bowW = this.rig?.weapons?.bow
+    if (bowW) {
+      if (bowW.stringMesh) bowW.stringMesh.position.z = 0.08
+      if (bowW.arrowMesh) { bowW.arrowMesh.position.z = 0.42; bowW.arrowMesh.visible = true }
+    }
+    const xbW = this.rig?.weapons?.crossbow
+    if (xbW) {
+      if (xbW.stringMesh) xbW.stringMesh.position.z = this.crossbowLoaded ? 0.14 : 0.56
+      if (xbW.boltMesh) xbW.boltMesh.visible = this.crossbowLoaded
+    }
+    if (wasBusy && reason && onFloatingText) onFloatingText(this.pos, reason, '#f0a868')
+  }
+
+  updateRangedAim(aimDir) {
+    if (!aimDir || aimDir.lengthSq() <= 0.001) return
+    this.rangedAimDir.copy(aimDir).setY(0).normalize()
   }
 
   cancelConsumeChannel(onFloatingText = null, reason = '被打断!') {
@@ -1000,11 +1138,35 @@ export class HeroController {
 
   applyEquipmentVisuals(weaponDef, armorDef, packDef) {
     if (weaponDef) {
+      const prevMode = this.rangedMode
+      this.weaponId = weaponDef.id || 'sabre'
+      this.weaponName = weaponDef.name || '兵刃'
       this.weaponModel = weaponDef.weaponModel || 'sabre'
       this.dmgMult = weaponDef.dmgMult || 1.0
       this.reachBonus = weaponDef.reachBonus || 0.0
+      this.isRangedWeapon = Boolean(weaponDef.ranged)
+      this.rangedMode = weaponDef.rangedMode || (this.weaponModel === 'crossbow' ? 'crossbow' : 'bow')
+      this.rangedBaseDmg = weaponDef.baseShotDmg || 29
+      this.rangedPoiseDmg = weaponDef.poiseDmg || 24
+      this.rangedDrawTime = weaponDef.drawTime || 0.80
+      this.rangedReloadTime = weaponDef.reloadTime || 1.55
+      this.rangedRecoverTime = weaponDef.recoverTime || 0.24
+      this.rangedDrawMoveMult = weaponDef.drawMoveMult || 0.44
+      this.rangedReloadMoveMult = weaponDef.reloadMoveMult || 0.45
+      this.rangedStaminaCost = weaponDef.staminaCost || 14
+      this.rangedRange = weaponDef.range || 17.5
+      this.rangedArrowSpeed = weaponDef.arrowSpeed || 28
+      if (this.rangedState) this.cancelRangedAction()
+      if (this.isRangedWeapon && this.rangedMode === 'crossbow' && prevMode !== 'crossbow' && this.crossbowLoaded === undefined) {
+        this.crossbowLoaded = true
+      }
       for (const k of Object.keys(this.rig.weapons)) {
         this.rig.weapons[k].group.visible = k === this.weaponModel
+      }
+      const xbW = this.rig.weapons.crossbow
+      if (xbW) {
+        if (xbW.boltMesh) xbW.boltMesh.visible = this.crossbowLoaded
+        if (xbW.stringMesh) xbW.stringMesh.position.z = this.crossbowLoaded ? 0.14 : 0.56
       }
     }
     if (armorDef) {
@@ -1027,6 +1189,8 @@ export class HeroController {
 
   spawnAt(x, z, heightFn = getTerrainHeight) {
     this._endSkillPose()
+    this.crossbowLoaded = true
+    this.cancelRangedAction()
     this.pos.set(x, heightFn(x, z), z)
     this.vel.set(0, 0, 0)
     this.rig.root.position.copy(this.pos)
@@ -1045,8 +1209,32 @@ export class HeroController {
   }
 
   requestAttack(aimDir = null) {
-    if (this.dead || this.state === 'hurt' || this.state === 'skill') return
+    if (this.dead || this.state === 'hurt' || this.state === 'skill' || this.state === 'dodge') return
     if (this.consumeChannel) this.consumeChannel = null
+
+    if (this.isRangedWeapon) {
+      if (this.state === 'guard') return
+      if (this.rangedState === 'draw' || this.rangedState === 'reload' || this.rangedState === 'recover') return
+      if (this.rangedMode === 'crossbow' && !this.crossbowLoaded) {
+        this.rangedState = 'reload'
+        this.rangedTimer = 0
+        this.rangedReloadHalfTicked = false
+        if (this.audio.playBowDraw) this.audio.playBowDraw(true)
+        return
+      }
+      if (this.stamina < this.rangedStaminaCost) return
+      if (aimDir && aimDir.lengthSq() > 0.01) {
+        this.rangedAimDir.copy(aimDir).setY(0).normalize()
+        this.facing = Math.atan2(this.rangedAimDir.x, this.rangedAimDir.z)
+      } else {
+        this.rangedAimDir.set(Math.sin(this.facing), 0, Math.cos(this.facing))
+      }
+      this.rangedState = 'draw'
+      this.rangedTimer = 0
+      if (this.audio.playBowDraw) this.audio.playBowDraw(this.rangedMode === 'crossbow')
+      return
+    }
+
     if (this.stamina < 12 && this.state !== 'attack') return
     if (this.state === 'attack') {
       const atk = this.getComboSet()[this.attackIndex]
@@ -1078,6 +1266,7 @@ export class HeroController {
   requestDodge(moveDir) {
     if (this.dead || this.state === 'dodge' || this.state === 'hurt' || this.state === 'skill' || this.stamina < 22) return
     if (this.consumeChannel) this.consumeChannel = null
+    if (this.rangedState) this.cancelRangedAction()
     this.stamina = Math.max(0, this.stamina - 24)
     this.state = 'dodge'
     this.dodgeTimer = 0.29
@@ -1095,6 +1284,7 @@ export class HeroController {
     if (this.dead) return
     if (active && (this.state === 'idle' || this.state === 'move' || this.state === 'guard')) {
       if (this.consumeChannel) this.consumeChannel = null
+      if (this.rangedState) this.cancelRangedAction()
       if (this.state !== 'guard') this.guardTimer = 0
       this.state = 'guard'
     } else if (!active && this.state === 'guard') {
@@ -1116,6 +1306,10 @@ export class HeroController {
 
     if (this.consumeChannel) {
       this.cancelConsumeChannel(onFloatingText, '包扎被打断!')
+    }
+    if (this.rangedState === 'draw' || this.rangedState === 'reload') {
+      const label = this.rangedState === 'reload' ? '上弦被打断!' : '拉弓被打断!'
+      this.cancelRangedAction(onFloatingText, label)
     }
 
     if (this.state === 'guard' && fromFront) {
@@ -1199,8 +1393,35 @@ export class HeroController {
     return 'hit'
   }
 
-  update(dt, moveInput, sprinting, stealthInput, world, enemies, callbacks, mood = null) {
+  _fireRangedArrow(world, enemies, callbacks, arrowSys) {
+    const dir = this.rangedAimDir.lengthSq() > 0.001
+      ? this.rangedAimDir.clone().setY(0).normalize()
+      : new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing))
+    this.facing = Math.atan2(dir.x, dir.z)
+    const isCrossbow = this.rangedMode === 'crossbow'
+    const buffDmg = this.activeBuff ? this.activeBuff.dmgMult : 1.0
+    const totalDmg = Math.max(8, Math.round(this.rangedBaseDmg * this.dmgMult * buffDmg * BALANCE.hero.baseDamageMult))
+    const origin = new THREE.Vector3(this.pos.x + dir.x * 0.72, this.pos.y + 1.38, this.pos.z + dir.z * 0.72)
+
+    if (arrowSys) {
+      arrowSys.spawnArrow(origin, dir, totalDmg, 'hero', this.pos, null, {
+        speed: this.rangedArrowSpeed,
+        range: this.rangedRange,
+        poiseDmg: this.rangedPoiseDmg,
+        heavy: isCrossbow,
+        stealthShot: this.stealth,
+        isCrossbow,
+      })
+    }
+    this.effects.spawnSparks(origin.x, origin.y, origin.z, isCrossbow ? 10 : 6, '#fff0b2', isCrossbow ? '#e88b3a' : '#d6c89a')
+    if (this.audio.playBowShot) this.audio.playBowShot(isCrossbow)
+    this.rangedShotNoiseTimer = 0.45
+    if (callbacks?.onHeroRangedFired) callbacks.onHeroRangedFired(isCrossbow)
+  }
+
+  update(dt, moveInput, sprinting, stealthInput, world, enemies, callbacks, mood = null, arrowSys = null) {
     if (this.dead) {
+      if (this.rangedAimLine) this.rangedAimLine.visible = false
       // Dramatic collapse onto the snow during defeat slow-mo transition!
       this.deadFallT = Math.min(1, (this.deadFallT || 0) + dt * 2.4)
       const k = 1 - Math.pow(1 - this.deadFallT, 3)
@@ -1242,9 +1463,11 @@ export class HeroController {
         this.sprintExhausted = true
       }
     }
+    const isRangedSlow = this.isRangedWeapon && (this.rangedState === 'draw' || this.rangedState === 'reload')
     const canSprintState = this.state === 'move' || this.state === 'idle'
-    const actualSprint = !stealthInput && !this.consumeChannel && sprinting && isMoving && !this.sprintExhausted && this.stamina > 0.5 && canSprintState
+    const actualSprint = !stealthInput && !this.consumeChannel && !isRangedSlow && sprinting && isMoving && !this.sprintExhausted && this.stamina > 0.5 && canSprintState
     this.stealth = Boolean(stealthInput) && !actualSprint && this.state !== 'attack' && this.state !== 'dodge'
+    if (this.rangedShotNoiseTimer > 0) this.rangedShotNoiseTimer = Math.max(0, this.rangedShotNoiseTimer - dt)
 
     // Streamlined Water Margin Survival: 「气血 + 寒意」(Blizzard Surge truly bites!)
     this.inShelter = world.isPointInShelter ? world.isPointInShelter(this.pos.x, this.pos.z) : null
@@ -1278,7 +1501,7 @@ export class HeroController {
         this.stamina = Math.max(0, this.stamina - 26 * BALANCE.hero.staminaDrainMult * dt)
         this.staminaRegenDelay = 0.28
         if (this.stamina <= 0.5) this.sprintExhausted = true
-      } else if (this.state !== 'attack' && this.state !== 'dodge' && this.state !== 'guard') {
+      } else if (this.state !== 'attack' && this.state !== 'dodge' && this.state !== 'guard' && this.rangedState !== 'draw') {
         if (this.staminaRegenDelay > 0) {
           this.staminaRegenDelay = Math.max(0, this.staminaRegenDelay - dt)
         } else {
@@ -1288,14 +1511,85 @@ export class HeroController {
       }
     }
 
-    // Dynamic Noise Radius (quiet walking won't wake enemies from behind; sprinting/fighting draws '?' investigation!)
+    // Advance Ranged Draw / Aim / Crossbow Crank-Reload State Machine
+    if (this.isRangedWeapon && this.rangedState) {
+      if (this.state === 'hurt' || this.state === 'dodge' || this.state === 'skill' || this.state === 'guard') {
+        this.cancelRangedAction()
+      } else if (this.rangedState === 'draw') {
+        this.rangedTimer += dt
+        const desiredYaw = Math.atan2(this.rangedAimDir.x, this.rangedAimDir.z)
+        let dYaw = desiredYaw - this.facing
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2
+        this.facing += dYaw * Math.min(1, dt * 18)
+        const prog = Math.min(1, this.rangedTimer / Math.max(0.05, this.rangedDrawTime))
+        if (this.rangedAimLine) {
+          this.rangedAimLine.visible = true
+          const rayLen = Math.min(this.rangedRange, 15.5)
+          this.rangedAimLine.scale.set(1, 1, rayLen)
+          this.rangedAimLineMat.uniforms.uProgress.value = prog
+        }
+        if (this.rangedTimer >= this.rangedDrawTime) {
+          if (this.rangedAimLine) this.rangedAimLine.visible = false
+          this.stamina = Math.max(0, this.stamina - this.rangedStaminaCost)
+          this.staminaRegenDelay = 0.42
+          this._fireRangedArrow(world, enemies, callbacks, arrowSys)
+          if (this.rangedMode === 'crossbow') {
+            this.crossbowLoaded = false
+            this.rangedState = 'reload'
+            this.rangedTimer = 0
+            this.rangedReloadHalfTicked = false
+          } else {
+            this.rangedState = 'recover'
+            this.rangedTimer = 0
+          }
+        }
+      } else if (this.rangedState === 'reload') {
+        if (this.rangedAimLine) this.rangedAimLine.visible = false
+        this.rangedTimer += dt
+        if (!this.rangedReloadHalfTicked && this.rangedTimer >= this.rangedReloadTime * 0.48) {
+          this.rangedReloadHalfTicked = true
+          if (this.audio.playCrossbowReloadTick) this.audio.playCrossbowReloadTick(false)
+        }
+        if (this.rangedTimer >= this.rangedReloadTime) {
+          this.crossbowLoaded = true
+          this.rangedState = null
+          this.rangedTimer = 0
+          this.rangedReloadHalfTicked = false
+          if (this.audio.playCrossbowReloadTick) this.audio.playCrossbowReloadTick(true)
+          if (callbacks?.onFloatingText) callbacks.onFloatingText(this.pos, '弩弦已上', '#9ee0b8')
+        }
+      } else if (this.rangedState === 'recover') {
+        if (this.rangedAimLine) this.rangedAimLine.visible = false
+        this.rangedTimer += dt
+        if (this.rangedTimer >= this.rangedRecoverTime) {
+          this.rangedState = null
+          this.rangedTimer = 0
+        }
+      }
+    } else if (this.rangedAimLine && this.rangedAimLine.visible) {
+      this.rangedAimLine.visible = false
+    }
+
+    // Dynamic Noise Radius (quiet walking won't wake enemies from behind; sprinting/fighting/shooting draws investigation!)
     const heavyNoise = this.carryingHeavy && isMoving ? 2.4 : 0
-    this.noiseRadius = (this.state === 'attack' ? 11.5 : actualSprint ? 9.5 : isMoving ? (this.stealth ? 1.2 : 3.2) : 0.5) + heavyNoise
+    const shotNoise = this.rangedShotNoiseTimer > 0 ? (this.rangedMode === 'crossbow' ? 12.8 : 10.2) : 0
+    this.noiseRadius = Math.max(
+      shotNoise,
+      (this.state === 'attack' ? 11.5 : actualSprint ? 9.5 : isMoving ? (this.stealth ? 1.2 : 3.2) : 0.5) + heavyNoise,
+    )
 
     const speedBuff = this.activeBuff ? this.activeBuff.speedMult : 1.0
     const coldSpeed = this.warmth < 20 ? 0.78 : 1.0
     const heavySpeed = this.carryingHeavy ? BALANCE.hero.heavySlowFactor : 1.0
     const channelSpeed = this.consumeChannel ? 0.48 : 1.0
+    const rangedSpeed = this.rangedState === 'draw'
+      ? this.rangedDrawMoveMult
+      : this.rangedState === 'reload'
+        ? this.rangedReloadMoveMult
+        : this.rangedState === 'recover'
+          ? 0.65
+          : 1.0
 
     if (this.state === 'skill' && this.skillPose) {
       const sp = this.skillPose
@@ -1381,18 +1675,20 @@ export class HeroController {
     } else if (isMoving) {
       this.state = 'move'
       const baseSpeed = this.stealth ? BALANCE.hero.stealthSpeed : actualSprint ? BALANCE.hero.sprintSpeed : BALANCE.hero.walkSpeed
-      const runSpeed = baseSpeed * speedBuff * coldSpeed * heavySpeed * channelSpeed
+      const runSpeed = baseSpeed * speedBuff * coldSpeed * heavySpeed * channelSpeed * rangedSpeed
       this.vel.x = THREE.MathUtils.lerp(this.vel.x, moveInput.x * runSpeed, Math.min(1, dt * 15))
       this.vel.z = THREE.MathUtils.lerp(this.vel.z, moveInput.z * runSpeed, Math.min(1, dt * 15))
-      const desiredYaw = Math.atan2(moveInput.x, moveInput.z)
-      let diff = desiredYaw - this.facing
-      while (diff > Math.PI) diff -= Math.PI * 2
-      while (diff < -Math.PI) diff += Math.PI * 2
-      this.facing += diff * Math.min(1, dt * 16)
-      while (this.facing > Math.PI) this.facing -= Math.PI * 2
-      while (this.facing < -Math.PI) this.facing += Math.PI * 2
+      if (this.rangedState !== 'draw') {
+        const desiredYaw = Math.atan2(moveInput.x, moveInput.z)
+        let diff = desiredYaw - this.facing
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        this.facing += diff * Math.min(1, dt * 16)
+        while (this.facing > Math.PI) this.facing -= Math.PI * 2
+        while (this.facing < -Math.PI) this.facing += Math.PI * 2
+      }
 
-      this.stepSoundAccum += dt * (actualSprint ? 1.38 : this.stealth ? 0.65 : 1.0)
+      this.stepSoundAccum += dt * (actualSprint ? 1.38 : (this.stealth || isRangedSlow) ? 0.62 : 1.0)
       if (this.stepSoundAccum >= 0.28) {
         this.stepSoundAccum = 0
         if (!this.stealth) this.effects.spawnDust(this.pos.x, this.pos.y, this.pos.z, 2, '#b9c0c8')
@@ -1979,6 +2275,86 @@ export class HeroController {
     // Two-Handed Polearm Left-Hand IK Coupling (left hand physically grips spear/halberd shaft!)
     if (gripPolearmTwoHand) {
       lockLeftHandToPolearm(rig, weaponObj)
+    }
+
+    // Ranged Upper-Body Bow Draw / Crossbow Aim / Crossbow Crank-Reload Pose Override!
+    if (this.isRangedWeapon && this.state !== 'dodge' && this.state !== 'hurt' && this.state !== 'skill' && this.state !== 'guard') {
+      const bowW = rig.weapons.bow
+      const xbW = rig.weapons.crossbow
+      if (xbW) {
+        if (xbW.boltMesh) xbW.boltMesh.visible = this.crossbowLoaded
+        if (xbW.stringMesh) {
+          if (this.rangedState === 'reload') {
+            const rp = Math.min(1, this.rangedTimer / Math.max(0.05, this.rangedReloadTime))
+            xbW.stringMesh.position.z = THREE.MathUtils.lerp(0.56, 0.14, rp)
+          } else {
+            xbW.stringMesh.position.z = this.crossbowLoaded ? 0.14 : 0.56
+          }
+        }
+      }
+      if (bowW) {
+        if (this.rangedState === 'draw') {
+          const dp = Math.min(1, this.rangedTimer / Math.max(0.05, this.rangedDrawTime))
+          if (bowW.stringMesh) bowW.stringMesh.position.z = THREE.MathUtils.lerp(0.08, -0.18, dp)
+          if (bowW.arrowMesh) { bowW.arrowMesh.visible = true; bowW.arrowMesh.position.z = THREE.MathUtils.lerp(0.42, 0.18, dp) }
+        } else {
+          if (bowW.stringMesh) bowW.stringMesh.position.z = 0.08
+          if (bowW.arrowMesh) { bowW.arrowMesh.visible = this.rangedState !== 'recover'; bowW.arrowMesh.position.z = 0.42 }
+        }
+      }
+
+      if (this.rangedState === 'draw') {
+        const dp = Math.min(1, this.rangedTimer / Math.max(0.05, this.rangedDrawTime))
+        if (this.rangedMode === 'crossbow') {
+          // Braced two-hand Song Crossbow leveled horizontally straight along +Z toward target!
+          rig.spine.rotation.set(0.08, -0.14, 0)
+          rig.torso.rotation.set(0.06, -0.16, 0)
+          rig.head.rotation.set(-0.04, 0.28, 0)
+          rig.armR.shoulder.rotation.set(-1.34, -0.10, -0.04)
+          rig.armR.elbow.rotation.set(-0.22, 0, 0); rig.armR.elbowCap.rotation.x = -0.11
+          rig.weaponSocket.rotation.set(1.52, 0.14, 0)
+          rig.armL.shoulder.rotation.set(-1.26, 0.52, 0.10)
+          rig.armL.elbow.rotation.set(-0.48, 0, 0); rig.armL.elbowCap.rotation.x = -0.24
+        } else {
+          // Classic Arching Bowstring Pull: bow extended cleanly forward along +Z, left hand draws string & arrow back!
+          rig.spine.rotation.set(0.04, 0.22 * dp + 0.12, 0)
+          rig.torso.rotation.set(0.03, 0.22 * dp + 0.10, 0)
+          rig.head.rotation.set(-0.02, -0.36 * dp - 0.14, 0)
+          rig.armR.shoulder.rotation.set(-1.48, 0.10 - 0.14 * dp, -0.04)
+          rig.armR.elbow.rotation.set(-0.06, 0, 0); rig.armR.elbowCap.rotation.x = -0.03
+          rig.weaponSocket.rotation.set(1.52, -0.06 * dp, 0.04)
+          rig.armL.shoulder.rotation.set(THREE.MathUtils.lerp(-1.32, -0.96, dp), THREE.MathUtils.lerp(0.56, 0.24, dp), THREE.MathUtils.lerp(0.14, 0.48, dp))
+          rig.armL.elbow.rotation.set(THREE.MathUtils.lerp(-0.36, -1.58, dp), 0, 0)
+          rig.armL.elbowCap.rotation.x = rig.armL.elbow.rotation.x * 0.5
+        }
+      } else if (this.rangedState === 'reload') {
+        // Heavy Song Crossbow Cranking / String-Tensioning Reload (crossbow pitched downward ~40° while cranking string!)
+        const rp = Math.min(1, this.rangedTimer / Math.max(0.05, this.rangedReloadTime))
+        const pullWave = Math.sin(rp * Math.PI * 2.0) * 0.5 + 0.5
+        rig.spine.rotation.set(0.24, -0.08, 0)
+        rig.torso.rotation.set(0.22, -0.08, 0)
+        rig.head.rotation.set(0.32, 0.12, 0)
+        rig.armR.shoulder.rotation.set(-0.56, -0.22, -0.14)
+        rig.armR.elbow.rotation.set(-0.52, 0, 0); rig.armR.elbowCap.rotation.x = -0.26
+        rig.weaponSocket.rotation.set(1.78, 0.12, 0.10)
+        rig.armL.shoulder.rotation.set(-0.88 + pullWave * 0.36, 0.44, 0.18)
+        rig.armL.elbow.rotation.set(-0.72 - pullWave * 0.52, 0, 0)
+        rig.armL.elbowCap.rotation.x = rig.armL.elbow.rotation.x * 0.5
+      } else if (this.rangedState === 'recover') {
+        // Crisp post-release follow-through
+        rig.armR.shoulder.rotation.set(-1.32, -0.14, -0.08)
+        rig.armR.elbow.rotation.set(-0.18, 0, 0); rig.armR.elbowCap.rotation.x = -0.09
+        rig.weaponSocket.rotation.set(1.48, 0.08, 0)
+        rig.armL.shoulder.rotation.set(-0.58, -0.15, 0.42)
+        rig.armL.elbow.rotation.set(-1.12, 0, 0); rig.armL.elbowCap.rotation.x = -0.56
+      } else if (this.rangedMode === 'crossbow' && horizSpeed <= 0.35) {
+        // Poised crossbow ready hold leveled at hip/chest
+        rig.armR.shoulder.rotation.set(-0.52, -0.16, -0.14)
+        rig.armR.elbow.rotation.set(-0.62, 0, 0); rig.armR.elbowCap.rotation.x = -0.31
+        rig.weaponSocket.rotation.set(1.24, 0.14, 0)
+        rig.armL.shoulder.rotation.set(-0.62, 0.48, 0.16)
+        rig.armL.elbow.rotation.set(-0.82, 0, 0); rig.armL.elbowCap.rotation.x = -0.41
+      }
     }
 
     // Flowing 3-Segment Asymmetric Cloak, Ponytail & Crimson Ribbons (smooth continuous motion!)
@@ -3245,22 +3621,33 @@ export class ArrowSystem {
     this.arrows = []
     this.enemyMat = createPixelMaterial(globalUniforms, { color: '#ff8a52', emissive: '#e65224', emissiveIntensity: 1.4, edgeProfile: 0.2 })
     this.allyMat = createPixelMaterial(globalUniforms, { color: '#a8f0b8', emissive: '#54d478', emissiveIntensity: 1.4, edgeProfile: 0.2 })
+    this.heroMat = createPixelMaterial(globalUniforms, { color: '#ffe9a8', emissive: '#e8a838', emissiveIntensity: 1.65, edgeProfile: 0.2 })
     this.geo = new THREE.BoxGeometry(0.08, 0.08, 0.95)
+    this.boltGeo = new THREE.BoxGeometry(0.11, 0.11, 1.08)
   }
 
-  spawnArrow(origin, dir, damage, team, shooterPos, shooterAlly = null) {
-    const mesh = new THREE.Mesh(this.geo, team === 'ally' ? this.allyMat : this.enemyMat)
+  spawnArrow(origin, dir, damage, team, shooterPos, shooterAlly = null, opts = null) {
+    const mat = team === 'hero' ? this.heroMat : team === 'ally' ? this.allyMat : this.enemyMat
+    const geo = opts?.isCrossbow ? this.boltGeo : this.geo
+    const mesh = new THREE.Mesh(geo, mat)
     mesh.position.copy(origin)
     mesh.rotation.y = Math.atan2(dir.x, dir.z)
     this.scene.add(mesh)
     this.arrows.push({
       mesh, pos: origin.clone(), dir: dir.clone().normalize(),
-      damage, team, shooterPos: shooterPos.clone(), shooterAlly, life: 0, maxLife: 1.8,
+      damage, team, shooterPos: shooterPos.clone(), shooterAlly,
+      speed: opts?.speed || BALANCE.enemies.arrowSpeed,
+      maxDist: opts?.range || 24,
+      traveled: 0,
+      poiseDmg: opts?.poiseDmg || 24,
+      heavy: Boolean(opts?.heavy),
+      stealthShot: Boolean(opts?.stealthShot),
+      isCrossbow: Boolean(opts?.isCrossbow),
+      life: 0, maxLife: 1.8,
     })
   }
 
   update(dt, hero, enemies, allies, world, callbacks) {
-    const sp = BALANCE.enemies.arrowSpeed
     const segDistSq = (ax, az, bx, bz, px, pz) => {
       const vx = bx - ax, vz = bz - az
       const len2 = vx * vx + vz * vz
@@ -3272,9 +3659,11 @@ export class ArrowSystem {
       const a = this.arrows[i]
       a.life += dt
       const prevX = a.pos.x, prevZ = a.pos.z
-      a.pos.addScaledVector(a.dir, sp * dt)
+      const stepDist = a.speed * dt
+      a.pos.addScaledVector(a.dir, stepDist)
+      a.traveled += stepDist
       a.mesh.position.copy(a.pos)
-      let remove = a.life >= a.maxLife
+      let remove = a.life >= a.maxLife || a.traveled >= a.maxDist
 
       // Check solid wall hit
       if (!remove) {
@@ -3295,6 +3684,39 @@ export class ArrowSystem {
           for (const al of allies) {
             if (!al.downed && segDistSq(prevX, prevZ, a.pos.x, a.pos.z, al.pos.x, al.pos.z) < 0.56 * 0.56) {
               al.takeDamage(a.damage, callbacks.onFloatingText)
+              remove = true; break
+            }
+          }
+        }
+      } else if (!remove && a.team === 'hero') {
+        // Hero Bow / Crossbow Arrow Hit vs Enemies!
+        for (const en of enemies) {
+          if (!en.dead && segDistSq(prevX, prevZ, a.pos.x, a.pos.z, en.pos.x, en.pos.z) < 0.58 * 0.58) {
+            const isAmbush = en.sleepTimer > 0 || (a.stealthShot && en.alertState !== 'combat')
+            if (en.sleepTimer > 0) en.sleepTimer = 0
+            const finalDmg = Math.max(6, Math.round(a.damage * (isAmbush ? 1.55 : 1.0)))
+            const killed = en.takeDamage(finalDmg, a.shooterPos, a.heavy || isAmbush, isAmbush ? Math.max(55, a.poiseDmg) : a.poiseDmg, enemies)
+            this.effects.spawnSparks(en.pos.x, en.pos.y + 1.35, en.pos.z, a.isCrossbow || isAmbush ? 18 : 11, '#fff0b2', '#ff7a32')
+            this.audio.playImpact(a.isCrossbow ? 0.78 : 1.06)
+            if (callbacks.onFloatingText) {
+              const lbl = isAmbush ? `暗箭偷袭 ${finalDmg}!` : a.isCrossbow ? `重矢 ${finalDmg}` : `${finalDmg}`
+              const col = isAmbush ? '#f6d268' : a.isCrossbow ? '#ffb65c' : '#f5ebd4'
+              callbacks.onFloatingText(en.pos, lbl, col)
+            }
+            if ((a.isCrossbow || isAmbush) && callbacks.onHitStop) callbacks.onHitStop(0.032, a.isCrossbow ? 0.16 : 0.10)
+            if (killed && callbacks.onEnemyKilled) callbacks.onEnemyKilled(en, false)
+            remove = true; break
+          }
+        }
+        // Shooting explosive Oil Jars / ceramic jars from afar!
+        if (!remove && world.breakables) {
+          for (const jar of world.breakables) {
+            if (!jar.broken && segDistSq(prevX, prevZ, a.pos.x, a.pos.z, jar.x, jar.z) < 0.65 * 0.65) {
+              jar.broken = true
+              jar.mesh.visible = false
+              this.effects.spawnCeramicShards(jar.x, jar.y, jar.z)
+              this.audio.playJarBreak()
+              if (callbacks.onJarBroken) callbacks.onJarBroken(jar)
               remove = true; break
             }
           }
