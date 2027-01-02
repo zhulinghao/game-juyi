@@ -39,6 +39,8 @@ import {
 } from './uiArt.js'
 import { installWuxiaCursorSystem, WUXIA_CURSORS } from './cursorSystem.js'
 import { createMobileControls } from './mobileControls.js'
+import { isWowArt } from './artStyle.js'
+import { WOW_QILIN_ENDCAP } from '../wow/src/wowAssets.js'
 import { createProceduralTextures } from './textures.js'
 import { createGlobalUniforms } from './pixelMaterial.js'
 import { PixelRenderer } from './pixelRenderer.js'
@@ -159,6 +161,35 @@ function boot() {
   // Synthesize & mount 《大侠立志传》 ink-wash mountain backdrop & crimson brushstroke close buttons
   installOctopathUIArt()
   installWuxiaCursorSystem()
+  /* global __JUYI_WOW_ART__ */
+  if (typeof __JUYI_WOW_ART__ !== 'undefined' ? __JUYI_WOW_ART__ : isWowArt()) {
+    document.body.classList.add('art-wow')
+    // Mount young protagonist 归舟's gilded circular WoW Hero Medallion onto Top-Left Vital Strip
+    const topStrip = document.getElementById('dx-top-strip')
+    if (topStrip && !document.getElementById('wow-hero-medallion')) {
+      const med = document.createElement('div')
+      med.id = 'wow-hero-medallion'
+      med.className = 'wow-hero-medallion'
+      med.innerHTML = `<img src="${getCharacterPixelPortrait('linchong')}" alt="归舟" />`
+      topStrip.prepend(med)
+    }
+    // Mount Twin Carved Bronze Qilin Guardians flanking the ENTIRE Desktop Action Bar!
+    const invBar = document.getElementById('ds-inv-bar')
+    if (invBar && !invBar.querySelector('.wow-bar-qilin')) {
+      const ql = document.createElement('img')
+      ql.className = 'wow-bar-qilin left'
+      ql.src = WOW_QILIN_ENDCAP
+      ql.alt = ''
+      const qr = document.createElement('img')
+      qr.className = 'wow-bar-qilin right'
+      qr.src = WOW_QILIN_ENDCAP
+      qr.alt = ''
+      invBar.appendChild(ql)
+      invBar.appendChild(qr)
+    }
+    const kicker = document.querySelector('.title-kicker')
+    if (kicker) kicker.textContent = '北宋宣和 · 魔兽画风 3D 版'
+  }
   const closeSvg = getBrushCloseSvg()
   document.querySelectorAll('.brush-close-btn').forEach((btn) => { btn.innerHTML = closeSvg })
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { WORLD } from './config.js'
+import { isWowArt } from './artStyle.js'
 
 export const MAX_POINT_LIGHTS = 12
 
@@ -15,6 +16,7 @@ export function createGlobalUniforms(dummyTex) {
 
   return {
     uTime: { value: 0 },
+    uWowStyle: { value: isWowArt() ? 1.0 : 0.0 },
     uPassMode: { value: 0 }, // 0 = main MRT, 1 = planar reflection, 2 = shadow depth
     uClipY: { value: -999.0 },
     uShadowMap: { value: dummyTex },
@@ -52,6 +54,7 @@ export function createGlobalUniforms(dummyTex) {
 
 const SHARED_LIGHTING_GLSL = /* glsl */ `
 uniform float uTime;
+uniform float uWowStyle;
 uniform int uPassMode;
 uniform float uClipY;
 uniform sampler2D uShadowMap;
@@ -89,8 +92,23 @@ float hash21Shared(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+float smoothNoiseShared(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21Shared(i), hash21Shared(i + vec2(1.0, 0.0)), f.x),
+    mix(hash21Shared(i + vec2(0.0, 1.0)), hash21Shared(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
 // 4x4 Bayer ordered dither threshold [0..1) for crisp pixel-art occlusion fade!
+// In WoW HD mode, switches to ultra-fine screen-space Interleaved Gradient Noise so foreground trees fade smoothly without coarse checkerboard blocks!
 float bayer4(vec2 fragCoord) {
+  if (uWowStyle > 0.5) {
+    return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
+  }
   int x = int(mod(floor(fragCoord.x), 4.0));
   int y = int(mod(floor(fragCoord.y), 4.0));
   int idx = y * 4 + x;
@@ -136,8 +154,43 @@ float sampleShadow(vec4 shadowCoord, vec3 N) {
 vec3 computePixelLighting(vec3 albedo, vec3 N, vec3 worldPos, vec4 shadowCoord, float receiveShadow, float wrapLight) {
   float rawNdotL = dot(N, uSunDir);
   float wrapped = clamp((rawNdotL + wrapLight) / (1.0 + wrapLight), 0.0, 1.0);
-  float sunBand = quantizeBand(wrapped, uLightSteps);
   float shadow = receiveShadow > 0.5 ? sampleShadow(shadowCoord, N) : 1.0;
+
+  if (uWowStyle > 0.5) {
+    // Smooth Blizzard Warcraft Stylized Hand-Painted Shading: sculpted warm/cool form contrast without white washout!
+    float smoothSun = pow(clamp((rawNdotL + 0.28) / 1.28, 0.0, 1.0), 1.06);
+    float directFactor = smoothSun * shadow;
+    float hemi = N.y * 0.5 + 0.5;
+    vec3 ambient = mix(uGroundAmbient * 1.10, uSkyAmbient * 1.16, hemi);
+    vec3 shadowBase = albedo * mix(uShadowTint * 1.16, vec3(0.84, 0.89, 1.0), 0.24) * (0.48 + 0.52 * hemi) + albedo * ambient * 0.52;
+    vec3 litSun = albedo * uSunColor * (uSunIntensity * 1.02) * directFactor;
+
+    vec3 viewDir = normalize(cameraPosition - worldPos);
+    vec3 H = normalize(uSunDir + viewDir);
+    float spec = pow(max(dot(N, H), 0.0), 28.0) * shadow * 0.20;
+    float rim = pow(1.0 - max(dot(N, viewDir), 0.0), 3.2) * max(N.y * 0.6 + 0.4, 0.0);
+
+    vec3 color = mix(shadowBase, shadowBase * 0.58 + litSun, clamp(directFactor * 1.12, 0.0, 1.0));
+    color += mix(uSunColor, vec3(1.0, 0.92, 0.78), 0.4) * spec;
+    color += mix(uSkyAmbient, uSunColor, 0.35) * albedo * rim * 0.26;
+
+    for (int i = 0; i < ${MAX_POINT_LIGHTS}; i++) {
+      float intensity = uPointParams[i].y;
+      if (intensity <= 0.001) continue;
+      float radius = uPointParams[i].x * 1.12;
+      vec3 toLight = uPointPos[i] - worldPos;
+      float dist = length(toLight);
+      if (dist >= radius) continue;
+      vec3 L = toLight / max(dist, 0.0001);
+      float ndl = clamp((dot(N, L) + 0.34) / 1.34, 0.0, 1.0);
+      float normDist = clamp(1.0 - dist / radius, 0.0, 1.0);
+      float att = pow(normDist, 1.85) * smoothstep(0.0, 0.25, normDist);
+      color += albedo * uPointColor[i] * (intensity * 1.05) * att * (0.40 + 0.60 * ndl);
+    }
+    return color;
+  }
+
+  float sunBand = quantizeBand(wrapped, uLightSteps);
   float directFactor = sunBand * shadow;
 
   float hemi = N.y * 0.5 + 0.5;
@@ -322,10 +375,9 @@ export function createPixelMaterial(globalUniforms, options = {}) {
         vec3 albedo = texSample.rgb * uBaseColor * vColor;
 
         if (uSnowAmount > 0.01 && N.y > 0.42) {
-          vec2 cell = floor(vWorldPos.xz * 4.5);
-          float sn = hash21Shared(cell);
+          float sn = uWowStyle > 0.5 ? smoothNoiseShared(vWorldPos.xz * 0.85) : hash21Shared(floor(vWorldPos.xz * 4.5));
           float snowMask = smoothstep(0.45, 0.78, N.y + (uSnowCover * uSnowAmount - 0.36) + (sn - 0.5) * 0.28);
-          albedo = mix(albedo, vec3(0.84, 0.87, 0.92), snowMask * clamp(uSnowAmount * (0.45 + uSnowCover * 0.65), 0.0, 0.92));
+          albedo = mix(albedo, vec3(0.86, 0.90, 0.96), snowMask * clamp(uSnowAmount * (0.45 + uSnowCover * 0.65), 0.0, 0.92));
         }
 
         vec3 lit = computePixelLighting(albedo, N, vWorldPos, vShadowCoord, uReceiveShadow, uWrapLight);
@@ -400,33 +452,36 @@ export function createTerrainMaterial(globalUniforms, textures) {
         }
 
         vec2 wp = vWorldPos.xz;
-        vec3 grassCol = texture(uGrassMap, wp * 0.16).rgb;
-        vec3 dirtCol = texture(uDirtMap, wp * 0.2).rgb;
-        vec3 stoneCol = texture(uStoneMap, wp * 0.26).rgb;
+        vec3 grassCol = texture(uGrassMap, wp * (uWowStyle > 0.5 ? 0.11 : 0.16)).rgb;
+        vec3 dirtCol = texture(uDirtMap, wp * (uWowStyle > 0.5 ? 0.14 : 0.2)).rgb;
+        vec3 stoneCol = texture(uStoneMap, wp * (uWowStyle > 0.5 ? 0.15 : 0.26)).rgb;
 
-        vec2 qCell = floor(wp * 4.5);
-        float edgeJitter = (hash21Shared(qCell) - 0.5) * 0.28;
-        float dirtMask = smoothstep(0.3, 0.6, vSplat.r + edgeJitter);
-        float stoneMask = smoothstep(0.36, 0.58, vSplat.g + edgeJitter * 0.6);
+        float edgeJitter = uWowStyle > 0.5
+          ? (smoothNoiseShared(wp * 0.55) - 0.5) * 0.24
+          : (hash21Shared(floor(wp * 4.5)) - 0.5) * 0.28;
+        float dirtMask = smoothstep(0.28, 0.62, vSplat.r + edgeJitter);
+        float stoneMask = smoothstep(0.34, 0.60, vSplat.g + edgeJitter * 0.6);
         float shoreMask = clamp(vSplat.b, 0.0, 1.0);
 
         float patchVar = sin(wp.x * 0.11 + sin(wp.y * 0.1)) * 0.5 + 0.5;
-        grassCol *= mix(vec3(0.84, 0.85, 0.82), vec3(1.12, 1.05, 0.90), patchVar);
+        grassCol *= mix(vec3(0.86, 0.88, 0.88), vec3(1.10, 1.06, 0.98), patchVar);
 
         vec3 albedo = mix(grassCol, dirtCol, dirtMask);
         albedo = mix(albedo, stoneCol, stoneMask);
         albedo = mix(albedo, albedo * vec3(0.55, 0.64, 0.72), shoreMask * 0.68);
 
-        // Crisp pixelated drifting snow patches across the autumn/winter steppe (less snow on trodden roads)
+        // Snow patches: painterly smooth alpine drifts in WoW mode vs crisp pixelated patches in Classic!
         float macroSnow = sin(wp.x * 0.09 + 1.4) * cos(wp.y * 0.08 - 0.8) * 0.5 + 0.5;
         float midSnow = sin(wp.x * 0.28 - wp.y * 0.22) * 0.5 + 0.5;
-        float cellSnow = hash21Shared(floor(wp * 3.5));
+        float cellSnow = uWowStyle > 0.5
+          ? smoothNoiseShared(wp * 0.45) * 0.65 + smoothNoiseShared(wp * 1.4) * 0.35
+          : hash21Shared(floor(wp * 3.5));
         float snowField = macroSnow * 0.45 + midSnow * 0.3 + cellSnow * 0.25;
         float roadClear = dirtMask * 0.36 + stoneMask * 0.14;
         float snowThreshold = 1.02 - uSnowCover * 0.78 + roadClear;
-        float snowPatch = smoothstep(snowThreshold - 0.06, snowThreshold + 0.08, snowField) * (1.0 - shoreMask * 0.7);
-        vec3 snowCol = mix(vec3(0.76, 0.81, 0.88), vec3(0.89, 0.91, 0.95), cellSnow);
-        albedo = mix(albedo, snowCol, snowPatch * 0.88);
+        float snowPatch = smoothstep(snowThreshold - (uWowStyle > 0.5 ? 0.14 : 0.06), snowThreshold + (uWowStyle > 0.5 ? 0.14 : 0.08), snowField) * (1.0 - shoreMask * 0.7);
+        vec3 snowCol = mix(vec3(0.78, 0.84, 0.92), vec3(0.92, 0.95, 0.99), cellSnow);
+        albedo = mix(albedo, snowCol, snowPatch * (uWowStyle > 0.5 ? 0.62 : 0.88));
 
         vec3 N = normalize(vWorldNormal);
         vec3 lit = computePixelLighting(albedo, N, vWorldPos, vShadowCoord, 1.0, 0.16);
@@ -885,8 +940,8 @@ export function createWaterMaterial(globalUniforms) {
       void main() {
         if (uPassMode >= 1) discard;
 
-        // Quantized world-space pixel grid so waves, glints, and ice fractures stay razor-crisp HD-2D!
-        vec2 p = floor(vWorldPos.xz * 7.5) / 7.5;
+        // Quantized pixel grid in Classic HD-2D vs silky smooth continuous waves in WoW high-res mode!
+        vec2 p = uWowStyle > 0.5 ? vWorldPos.xz : (floor(vWorldPos.xz * 7.5) / 7.5);
         vec3 V = normalize(cameraPosition - vWorldPos);
 
         // Multi-directional flowing winter water ripples + hero wading rings
@@ -907,7 +962,7 @@ export function createWaterMaterial(globalUniforms) {
         vec2 ndc = (vClipPos.xy / vClipPos.w) * 0.5 + 0.5;
         vec2 refUv = vec2(ndc.x, 1.0 - ndc.y);
         vec2 distort = vec2(wave * 0.0082, (w1 - w2) * 0.0042);
-        distort = floor(distort * uResolution + 0.5) / uResolution;
+        if (uWowStyle < 0.5) distort = floor(distort * uResolution + 0.5) / uResolution;
         vec3 refl = texture(uReflectionTex, clamp(refUv + distort, vec2(0.01), vec2(0.99))).rgb;
 
         // Depth-graded Song ink-jade water (clear glacial teal shallows -> abyssal ink-indigo center)
@@ -1062,7 +1117,7 @@ export function createIceMaterial(globalUniforms) {
 
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        vec2 p = floor(vWorldPos.xz * 8.0) / 8.0;
+        vec2 p = uWowStyle > 0.5 ? vWorldPos.xz : (floor(vWorldPos.xz * 8.0) / 8.0);
 
         // Crisp crystalline facets: glacier cyan-blue vertical edge vs frosted bright snow-ice top!
         float isTop = smoothstep(0.55, 0.86, N.y);
@@ -1119,6 +1174,7 @@ export function createFlameMaterial(globalUniforms) {
       layout(location = 1) out vec4 fragNormal;
 
       uniform float uTime;
+      uniform float uWowStyle;
       uniform int uPassMode;
       uniform float uClipY;
 
@@ -1142,13 +1198,16 @@ export function createFlameMaterial(globalUniforms) {
         if (uPassMode == 2) discard;
         if (uPassMode == 1 && vWorldPos.y < uClipY) discard;
 
-        vec2 qUv = floor(vec2(vUv.x * 16.0, vUv.y * 20.0)) / vec2(16.0, 20.0);
+        vec2 qUv = uWowStyle > 0.5 ? vUv : floor(vec2(vUv.x * 16.0, vUv.y * 20.0)) / vec2(16.0, 20.0);
         float n = noise(vec2(qUv.x * 5.0, qUv.y * 4.5 - uTime * 5.2));
         float shape = (1.0 - vUv.y) * 1.15 + n * 0.55 - 0.25;
         if (shape < 0.24) discard;
 
         vec3 col;
-        if (shape > 0.95) col = vec3(1.85, 1.48, 0.42);
+        if (uWowStyle > 0.5) {
+          col = mix(vec3(0.88, 0.20, 0.08), vec3(1.55, 0.78, 0.16), smoothstep(0.24, 0.74, shape));
+          col = mix(col, vec3(1.95, 1.65, 0.62), smoothstep(0.72, 1.02, shape));
+        } else if (shape > 0.95) col = vec3(1.85, 1.48, 0.42);
         else if (shape > 0.72) col = vec3(1.55, 0.74, 0.16);
         else if (shape > 0.46) col = vec3(1.22, 0.32, 0.11);
         else col = vec3(0.76, 0.14, 0.09);

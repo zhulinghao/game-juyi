@@ -1,0 +1,214 @@
+/* =========================================================================
+   《聚义 · 魔兽画风 3D 版》Blizzard Carved-Bronze & Gilded-Iron UI Theme
+   - 100% 保留原版《聚义》全部玩法交互、按钮位置与 14/14 + 10/10 移动端/浏览器高度响应式骨架
+   - 仅将视觉质感切换为魔兽世界雕铜锻铁、鎏金麒麟动作条、蓝石深底、羊皮纸与宝石级资源条
+   ========================================================================= */
+
+body.art-wow {
+  --ink-void: #0b111c;
+  --ink-panel: rgba(20, 22, 30, 0.94);
+  --bronze: #a68246;
+  --bronze-dim: rgba(186, 146, 76, 0.46);
+  --gold: #e6b84c;
+  --gold-hi: #ffe488;
+}
+
+/* Smooth HD rendering on portraits & emblems in WoW stylized art mode */
+body.art-wow .ws-portrait-clip img,
+body.art-wow .dx-partner-box img,
+body.art-wow .tome-hero-badge-clip img,
+body.art-wow .dx-ally-ava img,
+body.art-wow .pd-merc-ava img,
+body.art-wow .wow-hero-medallion img {
+  image-rendering: auto !important;
+}
+
+/* 1. TOP-LEFT HERO UNIT FRAME (WoW Circular Gilded Portrait + Beveled Glass Bars!) */
+body.art-wow .dx-top-strip {
+  background: linear-gradient(180deg, #32281e 0%, #191410 56%, #110d0a 100%);
+  border: 2.5px solid #080605;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 148, 0.34), inset 0 0 0 1.5px #8e6c38, 0 8px 22px rgba(0, 0, 0, 0.86);
+  padding: 5px 14px 5px 6px;
+}
+
+.wow-hero-medallion {
+  position: relative;
+  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  overflow: hidden;
+  border: 2.5px solid #080605;
+  box-shadow: 0 0 0 2px #d8a846, inset 0 0 8px rgba(0, 0, 0, 0.75), 0 4px 10px rgba(0, 0, 0, 0.8);
+  background: radial-gradient(circle at 40% 30%, #2b3850, #121722);
+}
+.wow-hero-medallion img {
+  width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block;
+}
+body.art-wow.is-mobile-ui .wow-hero-medallion { width: 30px; height: 30px; }
+body.art-wow.is-portrait.is-compact-w .wow-hero-medallion { width: 26px; height: 26px; }
+body.art-wow.is-ultra-short-h .wow-hero-medallion { width: 24px; height: 24px; }
+
+body.art-wow .dx-vital-bar {
+  height: 9px;
+  background: #0c0a09;
+  border: 1.5px solid #080605;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(176, 138, 72, 0.35);
+}
+body.art-wow .liq-hp {
+  background: linear-gradient(180deg, #3ce062 0%, #1d9a3a 58%, #126624 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
+}
+body.art-wow .ds-badge.danger .liq-hp {
+  background: linear-gradient(180deg, #f04838 0%, #a81c14 60%, #6e100a 100%);
+}
+body.art-wow .liq-wm {
+  background: linear-gradient(180deg, #f5c23c 0%, #c87e16 62%, #804a0a 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 245, 200, 0.28);
+}
+body.art-wow .liq-wm.cold {
+  background: linear-gradient(180deg, #52b8ff 0%, #2472b8 62%, #144478 100%);
+}
+body.art-wow .stam-fill {
+  background: linear-gradient(180deg, #48c4f5 0%, #1d7ab2 60%, #104a72 100%);
+}
+
+/* 2. TOP-RIGHT CARVED BRONZE WOW CIRCULAR MINIMAP */
+body.art-wow .minimap-lens {
+  border: 3px solid #080605;
+  box-shadow: 0 0 0 2.5px #c49844, 0 0 0 5px #1d150e, 0 8px 22px rgba(0, 0, 0, 0.85);
+}
+body.art-wow .dx-orbit-btn,
+body.art-wow .dx-menu-circle {
+  background: radial-gradient(circle at 35% 30%, #4d3b28, #1c150f);
+  border: 2px solid #080605;
+  box-shadow: inset 0 0 0 1.2px #c89a46, 0 4px 10px rgba(0, 0, 0, 0.84);
+  color: #ffe69c;
+}
+body.art-wow .raid-lockout-pill {
+  background: linear-gradient(180deg, #32261c, #17110d);
+  border: 2px solid #080605;
+  box-shadow: inset 0 0 0 1px #a68242, 0 4px 12px rgba(0, 0, 0, 0.82);
+  color: #ffe690;
+}
+
+/* 3. BOTTOM WOW ACTION BAR WITH FLANKING GILDED BRONZE QILIN END-CAPS! */
+body.art-wow .ds-inv-bar {
+  overflow: visible;
+}
+body.art-wow .dx-belt-dock {
+  position: relative;
+  background: linear-gradient(180deg, #3a2d21 0%, #201812 56%, #130f0b 100%);
+  border: 2.5px solid #080605;
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 148, 0.36), inset 0 0 0 1.5px #8e6c38, 0 10px 26px rgba(0, 0, 0, 0.90);
+}
+.wow-bar-qilin {
+  position: absolute;
+  bottom: -6px;
+  width: 60px; height: 92px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.88));
+}
+.wow-bar-qilin.left { left: -54px; }
+.wow-bar-qilin.right { right: -54px; transform: scaleX(-1); }
+body.is-mobile-ui .wow-bar-qilin,
+body.is-compact-w .wow-bar-qilin { display: none !important; }
+@media (max-width: 1120px) {
+  .wow-bar-qilin { display: none !important; }
+}
+
+body.art-wow .ds-slot {
+  background: radial-gradient(circle at 50% 35%, #232024 0%, #100e10 100%);
+  border: 2px solid #080605;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px #9e7c44, inset 0 4px 10px rgba(0, 0, 0, 0.88), 0 4px 10px rgba(0, 0, 0, 0.78);
+}
+body.art-wow .ds-slot:hover {
+  box-shadow: inset 0 0 0 2px #ffe078, 0 0 14px rgba(255, 209, 0, 0.45), 0 6px 12px rgba(0, 0, 0, 0.85);
+}
+body.art-wow .dx-skill-slot {
+  box-shadow: 0 0 0 2px #d4a246, inset 0 0 8px rgba(255, 212, 92, 0.25), 0 5px 14px rgba(0, 0, 0, 0.88);
+}
+body.art-wow .dx-wing-btn {
+  background: linear-gradient(180deg, #4b3928 0%, #261c14 58%, #18120d 100%);
+  border: 2px solid #080605;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 148, 0.32), inset 0 0 0 1px #8c6a38;
+  color: #ffe8a6;
+}
+body.art-wow .dx-center-emblem {
+  background: linear-gradient(135deg, #ebb84c 0%, #925c16 100%);
+  border: 2.5px solid #080605;
+  box-shadow: inset 0 0 0 1.5px #fff0b4, 0 5px 14px rgba(0, 0, 0, 0.88);
+}
+
+/* 4. WOW BLIZZARD BUTTONS, STRONGHOLD, MODALS & PARCHMENT DIALOGUES */
+body.art-wow .dx-book,
+body.art-wow .inv-panel.tome-book {
+  background-color: #1c191a;
+  border: 3px solid #080605;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #96723c, inset 0 0 0 4.5px #14100d, 0 26px 70px rgba(0, 0, 0, 0.94);
+}
+body.art-wow .ds-btn {
+  background: linear-gradient(180deg, #4b3a29 0%, #281e16 55%, #19130e 100%);
+  border: 2px solid #080605;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 148, 0.34), inset 0 0 0 1px rgba(176, 138, 72, 0.45), 0 4px 10px rgba(0, 0, 0, 0.78);
+  color: #f6e8c8;
+}
+body.art-wow .ds-btn.gold,
+body.art-wow .ds-btn.parch,
+body.art-wow .dx-depart-plaque {
+  background: linear-gradient(180deg, #e8b648 0%, #a86d1a 60%, #72440c 100%);
+  border: 2px solid #080605;
+  color: #1b0e04;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55);
+  box-shadow: inset 0 1.5px 0 rgba(255, 244, 196, 0.65), 0 6px 16px rgba(0, 0, 0, 0.85);
+}
+body.art-wow .ds-btn.crimson {
+  background: linear-gradient(180deg, #b23226 0%, #741912 60%, #4b0e0a 100%);
+  border: 2px solid #080605;
+  box-shadow: inset 0 1px 0 rgba(255, 196, 162, 0.42), 0 4px 12px rgba(0, 0, 0, 0.82);
+  color: #ffe8a8;
+}
+body.art-wow .title-menu-btn.focused,
+body.art-wow .title-menu-btn:hover {
+  background: linear-gradient(180deg, #eab84a 0%, #a66a18 62%, #72430c 100%) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 244, 196, 0.65), 0 0 18px rgba(255, 206, 84, 0.35), 0 6px 18px rgba(0, 0, 0, 0.82) !important;
+}
+body.art-wow .dx-home-top-plaque {
+  background: linear-gradient(180deg, #35291f 0%, #1a140f 100%);
+  border: 2.5px solid #080605; border-top: none;
+  box-shadow: inset 0 0 0 1.5px #8e6c38, 0 8px 24px rgba(0, 0, 0, 0.86);
+}
+body.art-wow .dx-home-dock-left,
+body.art-wow .dx-home-dock-right {
+  background: linear-gradient(180deg, rgba(38, 30, 22, 0.96), rgba(18, 14, 11, 0.98));
+  border-top: 2.5px solid #080605;
+  box-shadow: inset 0 2px 0 #9e793e, 0 -10px 28px rgba(0, 0, 0, 0.84);
+}
+body.art-wow .dx-fac-banner {
+  background: linear-gradient(180deg, #a83024 0%, #681610 100%);
+  border-top: 1.5px solid #f0c268;
+  border-bottom: 1.5px solid #090705;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+}
+
+/* Mobile Touch Controls in WoW Gilded-Bronze Style */
+body.art-wow .mob-joy-base {
+  background: radial-gradient(circle, rgba(22, 26, 38, 0.38), rgba(10, 12, 18, 0.76));
+  border: 2.5px solid #080605;
+  box-shadow: inset 0 0 0 1.5px rgba(222, 178, 92, 0.62), 0 6px 18px rgba(0, 0, 0, 0.78);
+}
+body.art-wow .mob-joy-knob {
+  background: radial-gradient(circle at 35% 30%, #f5c85a, #945e16);
+}
+body.art-wow .mob-btn {
+  border: 2.5px solid #080605;
+  box-shadow: inset 0 0 0 1.5px #d4a64c, 0 6px 16px rgba(0, 0, 0, 0.84);
+}
+body.art-wow .mob-attack {
+  background: radial-gradient(circle at 35% 30%, #d8442e 0%, #841b12 68%, #4a0c08 100%);
+  box-shadow: 0 0 0 2px #ffd100, 0 0 18px rgba(255, 200, 60, 0.45), 0 6px 18px rgba(0, 0, 0, 0.88);
+}

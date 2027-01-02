@@ -2755,6 +2755,15 @@
     body.is-mobile-ui .dx-dlg-box { padding: 16px 20px 18px 34px; min-height: 104px; }
     body.is-mobile-ui .dx-dlg-text { font-size: 13.5px; line-height: 1.65; }
 
+    /* Wide Phone Landscape (e.g. iPhone 14/15 844x390, height <= 430px) — keep clear gap between minimap & action wheel */
+    body.is-mobile-ui.is-short-h .tr-cluster { transform: scale(0.66); top: 4px; right: 4px; }
+    body.is-mobile-ui.is-short-h .mob-act-cluster {
+      right: max(8px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      transform: scale(0.82); transform-origin: bottom right;
+    }
+    body.is-mobile-ui.is-short-h .ds-inv-bar { bottom: max(4px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.72); }
+
     /* Small Phone Landscape (e.g. iPhone SE 667x375, Android 640x360) */
     body.is-mobile-ui.is-short-h.is-compact-w .dx-top-strip {
       max-width: calc(100vw - 134px); padding: 3px 8px; gap: 6px;

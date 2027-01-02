@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { WORLD, fbm2, mulberry32 } from './config.js'
+import { isWowArt } from './artStyle.js'
 import { rollLoot } from './items.js'
 import {
   createPixelMaterial,
@@ -1717,16 +1718,20 @@ export function buildExtractionWorld(scene, globalUniforms, textures, seed = 202
     rockCount++
   }
 
-  // 8,500 Dry Rustling Winter Reeds across 240x240!
-  const grassCount = 8500
-  const bladeGeo = new THREE.PlaneGeometry(0.14, 0.56, 1, 2); bladeGeo.translate(0, 0.28, 0)
+  // 8,500 Dry Rustling Winter Reeds across 240x240! (In WoW HD mode, softer frosted winter sedge instead of sharp dark spikes)
+  const wowArt = isWowArt()
+  const grassCount = wowArt ? 4200 : 8500
+  const bladeH = wowArt ? 0.38 : 0.56
+  const bladeGeo = new THREE.PlaneGeometry(wowArt ? 0.19 : 0.14, bladeH, 1, 2); bladeGeo.translate(0, bladeH * 0.5, 0)
   const bladePos = bladeGeo.attributes.position
-  for (let i = 0; i < bladePos.count; i++) bladePos.setX(i, bladePos.getX(i) * (1 - (bladePos.getY(i) / 0.56) * 0.72))
+  for (let i = 0; i < bladePos.count; i++) bladePos.setX(i, bladePos.getX(i) * (1 - (bladePos.getY(i) / bladeH) * (wowArt ? 0.58 : 0.72)))
   bladeGeo.computeVertexNormals()
   const grassInst = new THREE.InstancedMesh(bladeGeo, mats.grass, grassCount)
   grassInst.frustumCulled = false
   const dummy = new THREE.Object3D(), instCol = new THREE.Color()
-  const reedTints = ['#8a7c58', '#9e8b62', '#7a7254', '#b09e74', '#6d6852']
+  const reedTints = wowArt
+    ? ['#b8b39a', '#c9c1a6', '#a2aba2', '#d2cdba', '#98a098']
+    : ['#8a7c58', '#9e8b62', '#7a7254', '#b09e74', '#6d6852']
   let placedGrass = 0
   for (let a = 0; a < grassCount * 2 && placedGrass < grassCount; a++) {
     const gx = (rng() - 0.5) * 212, gz = (rng() - 0.5) * 212

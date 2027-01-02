@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { BALANCE } from './balance.js'
 import { createPixelMaterial } from './pixelMaterial.js'
 import { getTerrainHeight } from './world.js'
+import { isWowArt } from './artStyle.js'
 
 function evalCubicBezier(p0, p1, p2, p3, t, out = new THREE.Vector3()) {
   const u = 1 - t
@@ -124,6 +125,19 @@ const POLEARM_COMBO = [
 ]
 
 function createTaperedTorsoGeo(topW, topD, botW, botD, h) {
+  if (isWowArt()) {
+    // Smooth 12-segment organic sculpted Warcraft torso/armor profile (zero blocky cube edges!)
+    const geo = new THREE.CylinderGeometry(0.5, 0.5, h, 12, 3)
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const yNorm = Math.max(0, Math.min(1, (pos.getY(i) + h * 0.5) / h))
+      const bulge = 1.0 + Math.sin(yNorm * Math.PI) * 0.08
+      pos.setX(i, pos.getX(i) * THREE.MathUtils.lerp(botW, topW, Math.pow(yNorm, 0.72)) * bulge)
+      pos.setZ(i, pos.getZ(i) * THREE.MathUtils.lerp(botD, topD, Math.pow(yNorm, 0.75)) * bulge)
+    }
+    geo.computeVertexNormals()
+    return geo
+  }
   const geo = new THREE.BoxGeometry(1, h, 1, 1, 2, 1)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
@@ -192,8 +206,10 @@ export function createHumanoidRig(globalUniforms, config) {
   const hatMat = makeMat(config.hat || '#78694b')
   const hatTrimMat = makeMat('#3a3124')
   const hairMat = makeMat(config.hair || '#161820', { side: THREE.DoubleSide })
-  const steelMat = makeMat('#e2eaf2', { emissive: '#385068', emissiveIntensity: 0.25 })
-  const goldMat = makeMat('#d6a84c')
+  const wow = isWowArt()
+  const limbSeg = wow ? 12 : 6
+  const steelMat = makeMat(wow ? '#eef4fc' : '#e2eaf2', { emissive: wow ? '#4c749a' : '#385068', emissiveIntensity: wow ? 0.38 : 0.25 })
+  const goldMat = makeMat(wow ? '#ebb84e' : '#d6a84c', wow ? { emissive: '#6e4810', emissiveIntensity: 0.14 } : {})
   const woodMat = makeMat('#4c3020')
   const crimsonMat = makeMat('#ba2c24', { side: THREE.DoubleSide })
   const packMat = makeMat('#7a6850')
@@ -265,21 +281,39 @@ export function createHumanoidRig(globalUniforms, config) {
   if (config.isHero) {
     const chestPlate = new THREE.Mesh(createTaperedTorsoGeo(0.47, 0.31, 0.34, 0.24, 0.32), armorMat)
     chestPlate.position.set(0, 0.27, 0.01); torso.add(chestPlate)
-    const pauldronL = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.24, 6), armorMat)
-    pauldronL.position.set(-0.34, 0.38, 0); pauldronL.rotation.z = 0.42; torso.add(pauldronL)
+    if (wow) {
+      // Sculpted sleek Song ranger shoulder guard + gilded trim clasp (preserves young nimble hero silhouette!)
+      const pDome = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), armorMat)
+      pDome.position.set(-0.34, 0.39, 0); pDome.rotation.z = 0.45; torso.add(pDome)
+      const pRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 7, 12), goldMat)
+      pRim.rotation.x = Math.PI * 0.5; pRim.rotation.y = -0.45; pRim.position.set(-0.34, 0.36, 0); torso.add(pRim)
+      const clasp = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), goldMat)
+      clasp.position.set(0, 0.34, 0.175); torso.add(clasp)
+    } else {
+      const pauldronL = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.24, 6), armorMat)
+      pauldronL.position.set(-0.34, 0.38, 0); pauldronL.rotation.z = 0.42; torso.add(pauldronL)
+    }
 
     backpackMesh = new THREE.Group()
     backpackMesh.position.set(0.08, 0.08, -0.22)
     backpackMesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.18), packMat))
-    const bagRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.36, 6), accentMat)
+    const bagRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.36, limbSeg), accentMat)
     bagRoll.rotation.z = Math.PI * 0.5; bagRoll.position.y = 0.22; backpackMesh.add(bagRoll)
     torso.add(backpackMesh)
   } else if (!config.isNpc && style !== 'shixiu' && style !== 'shiqian' && style !== 'likui' && style !== 'wusong') {
     const breastplate = new THREE.Mesh(createTaperedTorsoGeo(0.5, 0.32, 0.38, 0.25, 0.42), armorMat)
     breastplate.position.set(0, 0.22, 0.01); torso.add(breastplate)
     for (const s of [-1, 1]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.28), accentMat)
-      p.position.set(s * 0.35, 0.36, 0); p.rotation.z = -s * 0.34; torso.add(p)
+      if (wow) {
+        // Sculpted domed Warcraft pauldrons with gilded trim rim for armored warriors & officers!
+        const pDome = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), accentMat)
+        pDome.position.set(s * 0.35, 0.38, 0); pDome.rotation.z = -s * 0.42; torso.add(pDome)
+        const pRim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 7, 12), goldMat)
+        pRim.rotation.x = Math.PI * 0.5; pRim.rotation.y = s * 0.42; pRim.position.set(s * 0.35, 0.35, 0); torso.add(pRim)
+      } else {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.28), accentMat)
+        p.position.set(s * 0.35, 0.36, 0); p.rotation.z = -s * 0.34; torso.add(p)
+      }
     }
   }
 
@@ -369,15 +403,26 @@ export function createHumanoidRig(globalUniforms, config) {
   head.position.y = 0.08
   neck.add(head)
 
-  const cranium = new THREE.Mesh(createTaperedTorsoGeo(0.22, 0.23, 0.16, 0.19, 0.27), skinMat)
+  const cranium = wow
+    ? (() => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), skinMat)
+        m.scale.set(0.90, 1.08, 0.96)
+        return m
+      })()
+    : new THREE.Mesh(createTaperedTorsoGeo(0.22, 0.23, 0.16, 0.19, 0.27), skinMat)
   cranium.position.y = 0.14; head.add(cranium)
 
   let bambooHat = null, ponytail = null, scarfTail = null
   if (!config.bald) {
-    const hairCap = new THREE.Mesh(createTaperedTorsoGeo(0.24, 0.25, 0.22, 0.24, 0.14), hairMat)
-    hairCap.position.set(0, 0.24, -0.02); head.add(hairCap)
-    const hairBack = new THREE.Mesh(createTaperedTorsoGeo(0.23, 0.12, 0.2, 0.1, 0.19), hairMat)
-    hairBack.position.set(0, 0.16, -0.09); head.add(hairBack)
+    if (wow) {
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat)
+      hairCap.scale.set(0.92, 1.04, 0.98); hairCap.position.set(0, 0.16, -0.015); head.add(hairCap)
+    } else {
+      const hairCap = new THREE.Mesh(createTaperedTorsoGeo(0.24, 0.25, 0.22, 0.24, 0.14), hairMat)
+      hairCap.position.set(0, 0.24, -0.02); head.add(hairCap)
+      const hairBack = new THREE.Mesh(createTaperedTorsoGeo(0.23, 0.12, 0.2, 0.1, 0.19), hairMat)
+      hairBack.position.set(0, 0.16, -0.09); head.add(hairBack)
+    }
   }
 
   if (config.isHero) {
@@ -488,8 +533,8 @@ export function createHumanoidRig(globalUniforms, config) {
     shoulder.position.set(sideSign * 0.17, 0.0, 0)
     clavicle.add(shoulder)
     // Seamless spherical shoulder cap
-    shoulder.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.085, 1), tunicMat))
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.066, UPPER_ARM_LEN, 6), tunicMat)
+    shoulder.add(new THREE.Mesh(wow ? new THREE.SphereGeometry(0.088, 10, 8) : new THREE.IcosahedronGeometry(0.085, 1), tunicMat))
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.068, UPPER_ARM_LEN, limbSeg), tunicMat)
     upper.position.y = -UPPER_ARM_LEN * 0.5
     shoulder.add(upper)
 
@@ -497,15 +542,15 @@ export function createHumanoidRig(globalUniforms, config) {
     const elbowCap = new THREE.Group()
     elbowCap.position.y = -UPPER_ARM_LEN
     shoulder.add(elbowCap)
-    elbowCap.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.068, 1), armorMat))
+    elbowCap.add(new THREE.Mesh(wow ? new THREE.SphereGeometry(0.070, 10, 8) : new THREE.IcosahedronGeometry(0.068, 1), armorMat))
 
     const elbow = new THREE.Group()
     elbow.position.y = -UPPER_ARM_LEN
     shoulder.add(elbow)
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, FOREARM_LEN, 6), armorMat)
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.054, FOREARM_LEN, limbSeg), armorMat)
     forearm.position.y = -FOREARM_LEN * 0.5
     elbow.add(forearm)
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 6), accentMat)
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.060, 0.05, limbSeg), accentMat)
     cuff.position.y = -FOREARM_LEN + 0.04
     elbow.add(cuff)
 
@@ -528,11 +573,11 @@ export function createHumanoidRig(globalUniforms, config) {
     pelvis.add(hip)
 
     // Seamless hip ball joint + sculpted tapered muscular thigh / riding-trouser cuisse
-    hip.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.105, 1), pantsMat))
-    const thighUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.114, 0.095, THIGH_LEN * 0.55, 7), pantsMat)
+    hip.add(new THREE.Mesh(wow ? new THREE.SphereGeometry(0.108, 10, 8) : new THREE.IcosahedronGeometry(0.105, 1), pantsMat))
+    const thighUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.096, THIGH_LEN * 0.55, limbSeg), pantsMat)
     thighUpper.position.y = -THIGH_LEN * 0.26
     hip.add(thighUpper)
-    const thighLower = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.078, THIGH_LEN * 0.52, 7), pantsMat)
+    const thighLower = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.080, THIGH_LEN * 0.52, limbSeg), pantsMat)
     thighLower.position.y = -THIGH_LEN * 0.74
     hip.add(thighLower)
 
@@ -541,24 +586,28 @@ export function createHumanoidRig(globalUniforms, config) {
     kneeCap.position.y = -THIGH_LEN
     hip.add(kneeCap)
     // Inner knee ball joint prevents ANY hollow gap even at 120° crouch/sprint fold!
-    kneeCap.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.082, 1), pantsMat))
-    // Sculpted faceted Song knee-cap armor plate projecting cleanly forward (+Z)!
-    const patella = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.13, 0.075), kneeArmorMat)
+    kneeCap.add(new THREE.Mesh(wow ? new THREE.SphereGeometry(0.084, 10, 8) : new THREE.IcosahedronGeometry(0.082, 1), pantsMat))
+    // Sculpted Song knee-cap armor plate projecting cleanly forward (+Z)!
+    const patella = wow
+      ? (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), kneeArmorMat); m.scale.set(0.95, 1.05, 0.75); return m })()
+      : new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.13, 0.075), kneeArmorMat)
     patella.position.set(0, 0.005, 0.068)
     kneeCap.add(patella)
-    const patellaRim = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.032, 0.082), accentMat)
-    patellaRim.position.set(0, 0.055, 0.068)
-    kneeCap.add(patellaRim)
+    if (!wow) {
+      const patellaRim = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.032, 0.082), accentMat)
+      patellaRim.position.set(0, 0.055, 0.068)
+      kneeCap.add(patellaRim)
+    }
 
     // Articulated Knee Hinge Pivot -> Sculpted Athletic Calf & Wrapped Song Gaiter (绑腿)
     const knee = new THREE.Group()
     knee.position.y = -THIGH_LEN
     hip.add(knee)
 
-    const calfUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.084, SHIN_LEN * 0.36, 7), shinMat)
+    const calfUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.086, SHIN_LEN * 0.36, limbSeg), shinMat)
     calfUpper.position.set(0, -SHIN_LEN * 0.18, -0.012) // Subtle natural gastrocnemius calf curve!
     knee.add(calfUpper)
-    const calfLower = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.056, SHIN_LEN * 0.68, 7), shinMat)
+    const calfLower = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.058, SHIN_LEN * 0.68, limbSeg), shinMat)
     calfLower.position.set(0, -SHIN_LEN * 0.66, -0.004)
     knee.add(calfLower)
 
@@ -566,11 +615,13 @@ export function createHumanoidRig(globalUniforms, config) {
     const ankle = new THREE.Group()
     ankle.position.y = -SHIN_LEN
     knee.add(ankle)
-    ankle.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 1), bootMat))
-    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.068, 0.14, 6), bootMat)
+    ankle.add(new THREE.Mesh(wow ? new THREE.SphereGeometry(0.064, 10, 8) : new THREE.IcosahedronGeometry(0.06, 1), bootMat))
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.070, 0.14, limbSeg), bootMat)
     bootShaft.position.y = -0.01
     ankle.add(bootShaft)
-    const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.27), bootMat)
+    const bootSole = wow
+      ? (() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), bootMat); m.scale.set(0.95, 0.62, 1.85); return m })()
+      : new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.27), bootMat)
     bootSole.position.set(0, -0.075, 0.07)
     ankle.add(bootSole)
 

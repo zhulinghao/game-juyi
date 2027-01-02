@@ -1,16 +1,33 @@
 import * as THREE from 'three'
 import { fbm2, hash2, mulberry32 } from './config.js'
+import { isWowArt } from './artStyle.js'
+import { WOW_ENV_TEXTURES } from '../wow/src/wowAssets.js'
+
+function loadWowImageTexture(dataUri, repeatX = 1, repeatY = 1) {
+  const tex = new THREE.TextureLoader().load(dataUri)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(repeatX, repeatY)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.anisotropy = 8
+  return tex
+}
 
 function makeCanvasTexture(width, height, drawFn, repeat = true) {
+  const wow = isWowArt()
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')
   drawFn(ctx, width, height)
   const tex = new THREE.CanvasTexture(canvas)
-  tex.magFilter = THREE.NearestFilter
-  tex.minFilter = THREE.NearestFilter
-  tex.generateMipmaps = false
+  tex.magFilter = wow ? THREE.LinearFilter : THREE.NearestFilter
+  tex.minFilter = wow ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter
+  tex.generateMipmaps = wow
+  if (wow) tex.anisotropy = 8
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping
   tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping
@@ -419,6 +436,118 @@ export function createProceduralTextures() {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, 2, 2)
   })
+
+  /* global __JUYI_WOW_ART__ */
+  if (typeof __JUYI_WOW_ART__ !== 'undefined' ? __JUYI_WOW_ART__ : isWowArt()) {
+    // World of Warcraft Blizzard Hand-Painted High-Res Seamless World Textures!
+    // (Tree-shaken out of Classic build automatically via compile-time __JUYI_BUILD_STYLE__!)
+    const wowSnow = loadWowImageTexture(WOW_ENV_TEXTURES.snowGround, 1, 1)
+    const wowCobble = loadWowImageTexture(WOW_ENV_TEXTURES.cobbleRoad, 1, 1)
+    const wowTimber = loadWowImageTexture(WOW_ENV_TEXTURES.timberWall, 1, 1)
+    const wowRoof = loadWowImageTexture(WOW_ENV_TEXTURES.pagodaRoof, 1, 1)
+
+    const wowShrineWall = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, '#8d2d26'); g.addColorStop(0.55, '#76241f'); g.addColorStop(1, '#581a17')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+      // Painterly weathered lime plaster patches & warm dark timber horizontal beams
+      const rng = mulberry32(3197)
+      for (let i = 0; i < 42; i++) {
+        const px = rng() * w, py = rng() * h, r = 10 + rng() * 26
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, r)
+        rg.addColorStop(0, i % 4 === 0 ? 'rgba(182,164,142,0.22)' : 'rgba(54,18,14,0.18)')
+        rg.addColorStop(1, 'rgba(0,0,0,0)')
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.fillStyle = '#382016'
+      ctx.fillRect(0, 0, w, 12); ctx.fillRect(0, h - 14, w, 14)
+      ctx.fillStyle = '#c49646'
+      ctx.fillRect(0, 12, w, 3); ctx.fillRect(0, h - 17, w, 3)
+    })
+
+    const wowDirt = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      // Seamless multi-octave Blizzard hand-painted packed-earth & frosted trail texture (ZERO flat ovals!)
+      writePixels(ctx, w, h, (x, y) => {
+        const u = x / w
+        const v = y / h
+        const a = u * Math.PI * 2
+        const b = v * Math.PI * 2
+        // Torus-projected periodic coordinates for seamless tiling
+        const nx1 = Math.cos(a) * 1.45 + 2.3
+        const ny1 = Math.sin(a) * 1.45 + Math.cos(b) * 1.45 + 4.1
+        const nx2 = Math.sin(b) * 2.6 + Math.cos(a * 2.0) * 0.9 + 6.7
+        const ny2 = Math.cos(b * 2.0) * 1.8 + Math.sin(a) * 1.6 + 1.9
+        const broad = fbm2(nx1, ny1, 4)
+        const stroke = fbm2(nx2 * 1.8, ny2 * 0.85, 3)
+        const grit = fbm2(nx1 * 4.2 + 9.1, ny2 * 4.2 + 3.7, 2)
+        const pebble = hash2(Math.floor(x / 3), Math.floor(y / 3))
+        const frost = Math.max(0, (broad - 0.63) * 2.5)
+        let r = 82 + broad * 46 + (stroke - 0.5) * 26 + (grit - 0.5) * 14
+        let g = 68 + broad * 38 + (stroke - 0.5) * 20 + (grit - 0.5) * 11
+        let bl = 54 + broad * 28 + (stroke - 0.5) * 14 + (grit - 0.5) * 10
+        if (pebble > 0.93) {
+          r += 24; g += 22; bl += 18
+        } else if (pebble < 0.06) {
+          r -= 16; g -= 14; bl -= 12
+        }
+        // Soft winter frost-dust blend along edges of soil ridges
+        r = r * (1 - frost * 0.42) + 214 * frost * 0.42
+        g = g * (1 - frost * 0.42) + 224 * frost * 0.42
+        bl = bl * (1 - frost * 0.42) + 236 * frost * 0.42
+        return [r, g, bl]
+      })
+    })
+
+    const wowPineBough = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, '#1e4234'); g.addColorStop(0.6, '#2b5e49'); g.addColorStop(1, '#3b785c')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+      const rng = mulberry32(8211)
+      for (let i = 0; i < 240; i++) {
+        const x = rng() * w, y = rng() * h, len = 14 + rng() * 26
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(84,148,112,0.55)' : i % 3 === 1 ? 'rgba(22,52,40,0.65)' : 'rgba(54,112,84,0.55)'
+        ctx.lineWidth = 2.5 + rng() * 2.5
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 16, y + len); ctx.stroke()
+      }
+    })
+
+    const wowPineSnow = makeCanvasTexture(256, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, w, h)
+      g.addColorStop(0, '#e6f0fa'); g.addColorStop(0.5, '#f4f8ff'); g.addColorStop(1, '#d2e2f2')
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+      const rng = mulberry32(4117)
+      for (let i = 0; i < 70; i++) {
+        const x = rng() * w, y = rng() * h, r = 12 + rng() * 32
+        const rg = ctx.createRadialGradient(x, y, 2, x, y, r)
+        rg.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(164,190,222,0.28)')
+        rg.addColorStop(1, 'rgba(255,255,255,0)')
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
+      }
+    })
+
+    return {
+      grass: wowSnow,
+      dirt: wowDirt,
+      stone: wowCobble,
+      flagstone: wowCobble,
+      shrineWall: wowShrineWall,
+      bark,
+      leafCluster,
+      pineLeafCluster,
+      oakLeafCluster,
+      pineBough: wowPineBough,
+      pineSnow: wowPineSnow,
+      strongholdBanner,
+      roofTile: wowRoof,
+      wood: wowTimber,
+      woodFloor: wowTimber,
+      hay,
+      banner,
+      wineBanner,
+      convoyCloth,
+      white,
+    }
+  }
 
   return {
     grass,

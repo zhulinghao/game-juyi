@@ -1,4 +1,5 @@
 import { createItemInstance } from './items.js'
+import { isWowArt } from './artStyle.js'
 
 /**
  * 3-Slot Local Save Manager + Onboarding Guide Milestone State
@@ -6,7 +7,7 @@ import { createItemInstance } from './items.js'
  *   auto-migration from v4 single-slot save, JSON backup export/import, and playtime tracking.
  */
 
-const SLOTS_KEY = 'shuihu_save_slots_v1'
+const SLOTS_KEY = isWowArt() ? 'shuihu_wow_save_slots_v1' : 'shuihu_save_slots_v1'
 const LEGACY_V4_KEY = 'shuihu_snow_stronghold_v4'
 
 export const GUIDE_STEPS = [

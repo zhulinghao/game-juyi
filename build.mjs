@@ -18,6 +18,7 @@ const devRes = await build({
   format: 'iife',
   target: 'es2020',
   minify: false,
+  define: { __JUYI_BUILD_STYLE__: '"classic"', __JUYI_WOW_ART__: 'false' },
 })
 
 const tpl = await readFile('src/page.html', 'utf8')
@@ -34,6 +35,7 @@ const minRes = await build({
   format: 'iife',
   target: 'es2020',
   minify: true,
+  define: { __JUYI_BUILD_STYLE__: '"classic"', __JUYI_WOW_ART__: 'false' },
 })
 const standalone = tpl.replace(
   '/*__GAME_SCRIPT__*/',
@@ -43,26 +45,29 @@ await writeFile('dist/聚义.html', standalone)
 await writeFile('dist/pages/index.html', standalone)
 
 // =========================================================================
-// 2. World of Warcraft-Style 3D RPG Edition (dist/聚义_魔兽版.html & dist/pages/wow/index.html)
+// 2. World of Warcraft Stylized High-Res 3D Edition (100% Same Gameplay & Characters!)
+//    Built from the EXACT same src/main.js + src/page.html with WoW 3D Engine & Blizzard UI Skin
 // =========================================================================
-if (existsSync('wow/src/wowMain.js') && existsSync('wow/page.html')) {
-  const wowMin = await build({
-    entryPoints: ['wow/src/wowMain.js'],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    target: 'es2020',
-    minify: true,
-  })
-  const wowTpl = await readFile('wow/page.html', 'utf8')
-  const wowStandalone = wowTpl.replace(
+const wowMin = await build({
+  entryPoints: ['src/main.js'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  target: 'es2020',
+  minify: true,
+  define: { __JUYI_BUILD_STYLE__: '"wow"', __JUYI_WOW_ART__: 'true' },
+})
+const wowCss = await readFile('src/wowTheme.css', 'utf8')
+const wowStandalone = tpl
+  .replace('<title>聚义</title>', '<title>聚义 · 魔兽画风 3D 版</title>')
+  .replace('</style>', `\n${wowCss}\n  </style>`)
+  .replace(
     '/*__GAME_SCRIPT__*/',
-    () => `<script>\n${wowMin.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}\n</script>`,
+    () => `<script>window.__JUYI_ART_STYLE__='wow';</script>\n<script>\n${wowMin.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}\n</script>`,
   )
-  await writeFile('dist/聚义_魔兽质感版.html', wowStandalone)
-  await writeFile('dist/pages/wow/index.html', wowStandalone)
-  console.log('Built WoW Edition dist/pages/wow/index.html:', Buffer.byteLength(wowStandalone), 'bytes')
-}
+await writeFile('dist/聚义_魔兽画风版.html', wowStandalone)
+await writeFile('dist/pages/wow/index.html', wowStandalone)
+console.log('Built WoW Art-Style Edition dist/pages/wow/index.html:', Buffer.byteLength(wowStandalone), 'bytes')
 
 if (existsSync('assets/audio')) {
   await cp('assets/audio', 'dist/audio', { recursive: true, force: true })

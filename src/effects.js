@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mulberry32 } from './config.js'
+import { isWowArt } from './artStyle.js'
 import { createEmissiveParticleMaterial } from './pixelMaterial.js'
 
 /**
@@ -21,7 +22,9 @@ export class EffectsSystem {
     this.hearthPositions = []
     this.signalSmokePos = null
 
-    const cubeGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11)
+    const cubeGeo = isWowArt()
+      ? new THREE.IcosahedronGeometry(0.062, 0)
+      : new THREE.BoxGeometry(0.11, 0.11, 0.11)
     this.particleMat = createEmissiveParticleMaterial(globalUniforms, {
       color: '#ffffff',
       intensity: 1.25,

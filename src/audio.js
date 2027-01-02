@@ -14,7 +14,7 @@
  */
 
 const AUDIO_PREFS_KEY = 'shuihu_audio_prefs_v2'
-const AUDIO_BASE_URL = './audio'
+const AUDIO_BASE_URL = (typeof window !== 'undefined' && (window.location.pathname || '').includes('/wow')) ? '../audio' : './audio'
 
 const BGM_TRACKS = {
   title: `${AUDIO_BASE_URL}/bgm/bgm_title.m4a`,

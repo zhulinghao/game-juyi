@@ -1,30 +1,38 @@
 import * as THREE from 'three'
 import { WORLD } from './config.js'
+import { isWowArt } from './artStyle.js'
 
 export class PixelRenderer {
   constructor(canvas, globalUniforms) {
     this.canvas = canvas
     this.globalUniforms = globalUniforms
+    this.wowMode = isWowArt()
     this.pixelHeight = 270
-    this.pixelSnapEnabled = true
-    this.edgesEnabled = true
+    this.pixelSnapEnabled = !this.wowMode
+    this.edgesEnabled = !this.wowMode
     this.bloomEnabled = true
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: this.wowMode,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.wowMode ? 1.75 : 2))
     this.renderer.autoClear = false
 
     const dummyData = new Uint8Array([255, 255, 255, 255])
     this.dummyTex = new THREE.DataTexture(dummyData, 1, 1, THREE.RGBAFormat)
     this.dummyTex.needsUpdate = true
 
-    this.camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.5, 185)
-    this.reflectCamera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.5, 185)
+    if (this.wowMode) {
+      const initAsp = (window.innerWidth || 1280) / Math.max(1, window.innerHeight || 720)
+      this.camera = new THREE.PerspectiveCamera(initAsp < 0.85 ? 48 : 38, initAsp, 0.5, 260)
+      this.reflectCamera = new THREE.PerspectiveCamera(initAsp < 0.85 ? 48 : 38, initAsp, 0.5, 260)
+    } else {
+      this.camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.5, 185)
+      this.reflectCamera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.5, 185)
+    }
     this.shadowCamera = new THREE.OrthographicCamera(-34, 34, 34, -34, 1, 120)
 
     this.lowW = 480
@@ -55,22 +63,42 @@ export class PixelRenderer {
 
   _initRenderTargets(viewW, viewH) {
     const aspect = Math.max(0.35, viewW / Math.max(1, viewH))
-    if (aspect < 1.0) {
+    if (this.wowMode) {
+      // High-resolution smooth antialiased Warcraft 3D render targets (ZERO pixelation!)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const maxDim = 1600
+      let rw = Math.round(viewW * dpr)
+      let rh = Math.round(viewH * dpr)
+      const biggest = Math.max(rw, rh)
+      if (biggest > maxDim) {
+        const s = maxDim / biggest
+        rw = Math.round(rw * s)
+        rh = Math.round(rh * s)
+      }
+      this.lowW = Math.max(320, rw)
+      this.lowH = Math.max(200, rh)
+      this.padW = this.lowW
+      this.padH = this.lowH
+    } else if (aspect < 1.0) {
       // Portrait screens: keep crisp HD-2D density with true aspect ratio (zero horizontal stretch!)
       this.lowW = Math.max(200, Math.round(this.pixelHeight * 0.82))
       this.lowH = Math.max(this.pixelHeight, Math.round(this.lowW / aspect))
+      this.padW = this.lowW + 2
+      this.padH = this.lowH + 2
     } else {
       this.lowH = this.pixelHeight
       this.lowW = Math.max(200, Math.round(this.lowH * aspect))
+      this.padW = this.lowW + 2
+      this.padH = this.lowH + 2
     }
-    this.padW = this.lowW + 2
-    this.padH = this.lowH + 2
 
     if (this.gBufferRT) this.gBufferRT.dispose()
     if (this.reflectionRT) this.reflectionRT.dispose()
     if (this.edgeRT) this.edgeRT.dispose()
     if (this.bloomA) this.bloomA.dispose()
     if (this.bloomB) this.bloomB.dispose()
+
+    const filterMode = this.wowMode ? THREE.LinearFilter : THREE.NearestFilter
 
     const depthTex = new THREE.DepthTexture(this.padW, this.padH)
     depthTex.format = THREE.DepthFormat
@@ -81,29 +109,33 @@ export class PixelRenderer {
     this.gBufferRT = new THREE.WebGLRenderTarget(this.padW, this.padH, {
       count: 2,
       type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
+      minFilter: filterMode,
+      magFilter: filterMode,
       depthTexture: depthTex,
       stencilBuffer: false,
     })
 
-    this.reflectionRT = new THREE.WebGLRenderTarget(this.padW, this.padH, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      stencilBuffer: false,
-    })
+    this.reflectionRT = new THREE.WebGLRenderTarget(
+      this.wowMode ? Math.max(256, Math.floor(this.padW * 0.5)) : this.padW,
+      this.wowMode ? Math.max(256, Math.floor(this.padH * 0.5)) : this.padH,
+      {
+        type: THREE.HalfFloatType,
+        minFilter: filterMode,
+        magFilter: filterMode,
+        stencilBuffer: false,
+      },
+    )
 
     this.edgeRT = new THREE.WebGLRenderTarget(this.padW, this.padH, {
       type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
+      minFilter: filterMode,
+      magFilter: filterMode,
       depthBuffer: false,
       stencilBuffer: false,
     })
 
-    const bw = Math.max(64, Math.floor(this.lowW / 2))
-    const bh = Math.max(64, Math.floor(this.lowH / 2))
+    const bw = Math.max(64, Math.floor(this.lowW / (this.wowMode ? 4 : 2)))
+    const bh = Math.max(64, Math.floor(this.lowH / (this.wowMode ? 4 : 2)))
     this.bloomA = new THREE.WebGLRenderTarget(bw, bh, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
@@ -333,6 +365,7 @@ export class PixelRenderer {
         uPadSize: { value: new THREE.Vector2(482, 272) },
         uLowSize: { value: new THREE.Vector2(480, 270) },
         uBloomStrength: { value: 0.35 },
+        uWowMode: { value: this.wowMode ? 1.0 : 0.0 },
         uDangerPulse: { value: 0.0 },
         uColdPulse: { value: 0.0 },
         uInkDesat: { value: 0.0 },
@@ -351,6 +384,7 @@ export class PixelRenderer {
         uniform vec2 uPadSize;
         uniform vec2 uLowSize;
         uniform float uBloomStrength;
+        uniform float uWowMode;
         uniform float uDangerPulse;
         uniform float uColdPulse;
         uniform float uInkDesat;
@@ -370,14 +404,22 @@ export class PixelRenderer {
         }
 
         void main() {
-          vec2 padCoord = (vUv * uLowSize + vec2(1.0) + uSubPixelOffset) / uPadSize;
+          vec2 padCoord = uWowMode > 0.5 ? vUv : (vUv * uLowSize + vec2(1.0) + uSubPixelOffset) / uPadSize;
           vec3 col = texture(uPixelTex, padCoord).rgb;
           vec3 bloom = texture(uBloomTex, padCoord).rgb;
-          col += bloom * uBloomStrength;
+          col += bloom * uBloomStrength * (uWowMode > 0.5 ? 1.08 : 1.0);
 
           vec2 centered = vUv * 2.0 - 1.0;
           float edgeDist = dot(centered * vec2(0.45, 0.52), centered * vec2(0.45, 0.52));
-          col *= (1.0 - edgeDist * 0.34);
+          col *= (1.0 - edgeDist * (uWowMode > 0.5 ? 0.24 : 0.34));
+
+          if (uWowMode > 0.5) {
+            // Blizzard Azeroth / Kun-Lai stylized vibrancy + soft ACES highlight roll-off so white cloaks & snow keep rich sculpted folds!
+            col = mix(col, acesLite(col * 1.12), 0.54);
+            float lumW = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(lumW), col, 1.14);
+            col *= vec3(1.03, 1.01, 0.99);
+          }
 
           // Cold frostbite edge mist when Body Warmth is low!
           if (uColdPulse > 0.01) {
@@ -422,8 +464,50 @@ export class PixelRenderer {
   }
 
   updateCamera(targetPos, yaw, pitch, zoomHeight, shakeOffset) {
-    const aspect = this.padW / this.padH
+    const aspect = this.padW / Math.max(1, this.padH)
     const portraitBoost = aspect < 1.0 ? Math.min(1.72, 1.0 + (1.0 - aspect) * 1.25) : 1.0
+
+    if (this.wowMode) {
+      // True 3D World of Warcraft Perspective Camera (matched 1:1 to Classic gameplay framing + dramatic 3D depth!)
+      const fov = aspect < 0.78 ? 50 : aspect < 1.1 ? 43 : 38
+      this.camera.fov = fov
+      this.camera.aspect = aspect
+      this.camera.near = 0.5
+      this.camera.far = 260.0
+      this.camera.updateProjectionMatrix()
+
+      const halfSpan = (zoomHeight * portraitBoost) * 0.5
+      const dist = halfSpan / Math.tan(THREE.MathUtils.degToRad(fov * 0.5))
+      const wowPitch = Math.max(0.36, pitch - 0.10) // Slightly lower heroic WoW 3D angle to showcase roofs, pines & hero silhouettes!
+      const cosP = Math.cos(wowPitch)
+      const camOffset = new THREE.Vector3(
+        Math.sin(yaw) * cosP * dist,
+        Math.sin(wowPitch) * dist,
+        Math.cos(yaw) * cosP * dist,
+      )
+      const desiredTarget = targetPos.clone().add(shakeOffset)
+      desiredTarget.y += 0.35
+      const desiredPos = desiredTarget.clone().add(camOffset)
+
+      this.camera.position.copy(desiredPos)
+      this.camera.lookAt(desiredTarget)
+      this.camera.updateMatrixWorld(true)
+      this.globalUniforms.uCamForward.value.copy(camOffset).negate().normalize()
+      this.subPixelOffset.set(0, 0)
+
+      const wy = WORLD.waterY
+      this.reflectCamera.fov = fov
+      this.reflectCamera.aspect = aspect
+      this.reflectCamera.near = 0.5
+      this.reflectCamera.far = 260.0
+      this.reflectCamera.updateProjectionMatrix()
+      this.reflectCamera.position.set(desiredPos.x, 2 * wy - desiredPos.y, desiredPos.z)
+      this.reflectCamera.up.set(0, 1, 0)
+      this.reflectCamera.lookAt(desiredTarget.x, 2 * wy - desiredTarget.y, desiredTarget.z)
+      this.reflectCamera.updateMatrixWorld(true)
+      return
+    }
+
     const frustumH = zoomHeight * portraitBoost * (this.padH / this.lowH)
     const frustumW = frustumH * aspect
 
