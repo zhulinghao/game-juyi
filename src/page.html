@@ -34,7 +34,8 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
-      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+      position: fixed; inset: 0;
+      width: 100%; height: var(--app-h, 100dvh); overflow: hidden; overscroll-behavior: none;
       background: var(--ink-void); color: var(--ivory);
       font-family: var(--font-ui);
       -webkit-font-smoothing: antialiased;
@@ -267,7 +268,7 @@
     /* =====================================================================
        CONCEPT 1: 《大侠立志传》局内搜打撤主 HUD (通透墨韵 · 十二时辰罗盘 · 翼状宣纸牌)
        ===================================================================== */
-    .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .hud { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); pointer-events: none; z-index: 10; }
 
     /* Top-Left Sleek Translucent Status Ribbon */
     .dx-top-strip {
@@ -478,7 +479,7 @@
     .depart-panel {
       position: relative;
       width: min(1140px, 94vw);
-      height: min(640px, 90vh);
+      height: min(640px, calc(var(--app-h, 100dvh) - 24px));
       background: #070606;
       border: 1.5px solid rgba(196, 166, 106, 0.55);
       box-shadow: 0 24px 72px rgba(0, 0, 0, 0.88);
@@ -713,7 +714,7 @@
     /* =====================================================================
        CONCEPT 3: 3D 梁山聚义寨家园 (《大侠立志传》家园 1:1 构图!)
        ===================================================================== */
-    .camp-hud { position: fixed; inset: 0; z-index: 16; display: none; pointer-events: none; }
+    .camp-hud { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 16; display: none; pointer-events: none; }
     .camp-hud.show { display: block; }
 
     .dx-home-top-plaque {
@@ -927,7 +928,7 @@
        CONCEPT 2: 《大侠立志传》墨韵双栏背包 / 披挂 & 梁山名册
        ===================================================================== */
     .modal-bg {
-      position: fixed; inset: 0; z-index: 42; background: rgba(9, 8, 7, 0.68);
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 42; background: rgba(9, 8, 7, 0.68);
       display: flex; align-items: center; justify-content: center;
       opacity: 0; visibility: hidden; pointer-events: none;
       transition: opacity 0.22s ease, visibility 0.22s ease;
@@ -1788,7 +1789,7 @@
     .loading-tip { font-size: 12px; color: var(--ivory-dim); line-height: 1.6; border-top: 1px solid var(--bronze-dim); padding-top: 10px; }
 
     .title-screen {
-      position: fixed; inset: 0; z-index: 80;
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 80;
       display: none; align-items: center; justify-content: flex-start;
       padding-left: clamp(42px, 8vw, 118px);
       background: linear-gradient(90deg, rgba(14, 12, 10, 0.90) 0%, rgba(16, 14, 12, 0.65) 38%, rgba(14, 12, 10, 0) 72%);
@@ -2600,7 +2601,7 @@
        ===================================================================== */
     #gl-canvas { touch-action: none; }
     .mobile-touch-layer {
-      position: fixed; inset: 0; z-index: 28; pointer-events: none;
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 28; pointer-events: none;
       display: none;
     }
     .mobile-touch-layer.show { display: block; }
@@ -2728,7 +2729,7 @@
     body.is-mobile-ui .dx-depart-plaque { bottom: calc(60px + env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); padding: 7px 16px; font-size: 13px; }
     body.is-mobile-ui .dx-market-ghost-btn { bottom: calc(104px + env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); padding: 5px 12px; font-size: 11.5px; }
     body.is-mobile-ui .tome-stage {
-      width: min(98vw, 1080px); height: calc(100dvh - 18px); max-height: calc(100dvh - 18px);
+      width: min(98vw, 1080px); height: calc(var(--app-h, 100dvh) - 16px); max-height: calc(var(--app-h, 100dvh) - 16px);
     }
     body.is-mobile-ui .inv-panel.tome-book {
       grid-template-columns: 1.15fr 18px 0.85fr; padding: 8px;
@@ -2747,7 +2748,7 @@
     body.is-mobile-ui .tome-slate-title { font-size: 14px; letter-spacing: 1px; }
     body.is-mobile-ui .tome-slate-desc { font-size: 11px; line-height: 1.45; }
     body.is-mobile-ui .plot-drawer { width: min(350px, 88vw); }
-    body.is-mobile-ui .depart-panel { width: calc(100vw - 14px); height: calc(100dvh - 18px); }
+    body.is-mobile-ui .depart-panel { width: calc(100vw - 14px); height: calc(var(--app-h, 100dvh) - 16px); }
     body.is-mobile-ui .cm-float-card { width: min(272px, 56vw); padding: 10px 12px; bottom: 10px; right: 10px; }
     body.is-mobile-ui .title-left { padding-left: 24px; max-width: 82vw; }
     body.is-mobile-ui .dx-dlg-portrait { width: 150px; height: 200px; margin-right: -24px; }
@@ -2834,7 +2835,7 @@
 
     /* Portrait Martial Tome — Stacked Vertical Ancient Scroll Mode! */
     body.is-portrait.is-compact-w .tome-stage {
-      flex-direction: column; width: calc(100vw - 12px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px);
+      flex-direction: column; width: calc(100vw - 12px); height: calc(var(--app-h, 100dvh) - 14px); max-height: calc(var(--app-h, 100dvh) - 14px);
     }
     body.is-portrait.is-compact-w .tome-close-float { top: -4px; right: 0; }
     body.is-portrait.is-compact-w .tome-left-flags {
@@ -2873,7 +2874,7 @@
     body.is-portrait.is-compact-w .tome-gear-pane.open { grid-template-columns: 1fr; gap: 10px; }
 
     /* Portrait Campaign Map & Dialogues */
-    body.is-portrait.is-compact-w .depart-panel { width: calc(100vw - 12px); height: calc(100dvh - 16px); }
+    body.is-portrait.is-compact-w .depart-panel { width: calc(100vw - 12px); height: calc(var(--app-h, 100dvh) - 14px); }
     body.is-portrait.is-compact-w .cm-vision-crest {
       top: 10px; left: 10px; transform: none; max-width: calc(100% - 66px);
       padding: 4px 10px; font-size: 11px; gap: 6px;
@@ -2912,6 +2913,95 @@
     body.is-mobile-ui.is-tablet .tome-stage { width: min(96vw, 980px); height: min(88dvh, 616px); }
     body.is-mobile-ui.is-tablet .tome-wheel-stage { transform: scale(0.86); }
     body.is-mobile-ui.is-tablet .tome-preview-frame { height: 146px; }
+
+    /* Ultra-Short Real Browser Landscape (H <= 355px: Safari/WeChat/Chrome with URL bar + toolbar, e.g. 844x295, 667x275!) */
+    body.is-short-h .title-screen { padding: 10px 24px; }
+    body.is-short-h .title-left { width: min(460px, 88vw); padding-left: 0; gap: 8px; }
+    body.is-short-h .title-kicker { font-size: 11px; letter-spacing: 2px; }
+    body.is-short-h .title-main { font-size: 36px; letter-spacing: 6px; }
+    body.is-short-h .song-seal { width: 32px; height: 32px; font-size: 11px; }
+    body.is-short-h .title-vision-sub { margin-top: 2px; font-size: 11.5px; letter-spacing: 1.5px; }
+    body.is-short-h .title-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    body.is-short-h .title-menu-btn { padding: 6px 10px; }
+    body.is-short-h .tmb-lbl { font-size: 13.5px; letter-spacing: 1px; }
+    body.is-short-h .tmb-sub { display: none; }
+    body.is-short-h .title-foot { padding-top: 6px; gap: 6px; }
+
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .dx-top-strip,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .dx-top-strip {
+      top: 4px; left: 6px; padding: 3px 8px; gap: 6px;
+      transform: scale(0.84); transform-origin: top left; max-width: calc(100vw - 118px);
+    }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .dx-menu-circle,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .dx-menu-circle { top: 38px; left: 6px; width: 28px; height: 28px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .tr-cluster,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tr-cluster { top: 4px; right: 4px; transform: scale(0.48); transform-origin: top right; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-zone,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-zone { left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); width: 96px; height: 96px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-base,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-base { width: 80px; height: 80px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-knob,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-knob { width: 34px; height: 34px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-act-cluster,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-act-cluster { right: max(6px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); transform: scale(0.62); transform-origin: bottom right; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .ds-inv-bar,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .ds-inv-bar { bottom: 3px; transform: translateX(-50%) scale(0.58); }
+
+    body.is-mobile-ui.is-ultra-short-h .dx-home-top-plaque { padding: 3px 12px; gap: 8px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-home-name { font-size: 13px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-home-res { font-size: 10.5px; gap: 7px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-vision-ribbon { top: 31px; padding: 2px 8px; font-size: 10.5px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-home-dock-right { padding: 4px 10px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-depart-plaque { bottom: 44px; padding: 5px 14px; font-size: 12px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-market-ghost-btn { bottom: 78px; padding: 3px 10px; font-size: 10.5px; }
+    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-zone { bottom: 44px; width: 90px; height: 90px; }
+    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-base { width: 74px; height: 74px; }
+    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-knob { width: 32px; height: 32px; }
+
+    body.is-mobile-ui.is-ultra-short-h .tome-stage { height: calc(var(--app-h, 100dvh) - 8px); max-height: calc(var(--app-h, 100dvh) - 8px); }
+    body.is-mobile-ui.is-ultra-short-h .tome-close-float { top: 2px; right: 2px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .inv-panel.tome-book,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .inv-panel.tome-book { grid-template-columns: 1.08fr 0.92fr; padding: 5px; gap: 5px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-spine-rings { display: none; }
+    body.is-mobile-ui.is-ultra-short-h .tome-left-page { padding: 4px 6px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .tome-wheel-stage,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tome-wheel-stage { min-height: 0; height: 100%; transform: scale(0.48); }
+    body.is-mobile-ui.is-ultra-short-h .tome-wheel-foot { font-size: 9.5px; padding-top: 2px; }
+    body.is-mobile-ui.is-short-h.is-ultra-short-h .tome-preview-frame,
+    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tome-preview-frame { display: none; }
+    body.is-mobile-ui.is-ultra-short-h .tome-detail-slate { padding: 5px 8px; gap: 4px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-left-flags { padding: 4px 0; gap: 3px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-flag-tab { width: 42px; min-height: 32px; font-size: 11px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-flag-tab.active { width: 48px; margin-left: -6px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-right-roster { width: 40px; padding: 4px 0; gap: 3px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-hero-badge { width: 36px; height: 38px; }
+    body.is-mobile-ui.is-ultra-short-h .cm-float-card { width: 248px; padding: 7px 9px; gap: 4px; bottom: 6px; right: 8px; }
+    body.is-mobile-ui.is-ultra-short-h .cm-fc-title { font-size: 14.5px; }
+    body.is-mobile-ui.is-ultra-short-h .cm-fc-brief { font-size: 10.5px; line-height: 1.38; }
+    body.is-mobile-ui.is-ultra-short-h .cm-fc-cta { padding: 5px 14px; font-size: 11.5px; }
+
+    /* Short Portrait Browser (e.g. iPhone SE Safari Portrait 375x530, WeChat 360x640) */
+    body.is-portrait.is-med-h .mob-joy-zone { bottom: calc(68px + env(safe-area-inset-bottom)); width: 106px; height: 106px; }
+    body.is-portrait.is-med-h .mob-joy-base { width: 88px; height: 88px; }
+    body.is-portrait.is-med-h .mob-joy-knob { width: 36px; height: 36px; }
+    body.is-portrait.is-med-h .mob-act-cluster { bottom: calc(66px + env(safe-area-inset-bottom)); transform: scale(0.72); }
+    body.is-portrait.is-med-h .tome-wheel-stage { min-height: 196px; height: 196px; transform: scale(0.48); }
+    body.is-portrait.is-med-h .tome-preview-frame { height: 70px; padding: 3px 6px; }
+    body.is-portrait.is-med-h #tome-skill-preview { transform: scale(0.62); transform-origin: center center; white-space: nowrap; }
+    body.is-portrait.is-med-h .tome-detail-slate { padding: 6px 8px; gap: 4px; }
+    body.is-portrait.is-med-h .tome-slate-title { font-size: 13.5px; }
+    body.is-portrait.is-med-h .tome-slate-desc { font-size: 10.5px; line-height: 1.4; }
+    body.is-portrait.is-med-h .tome-hero-badge { width: 40px; height: 44px; }
+    @media (max-height: 580px) {
+      body.is-portrait .tome-preview-frame { display: none; }
+      body.is-portrait .tome-wheel-stage { min-height: 186px; height: 186px; transform: scale(0.46); }
+    }
+
+    /* Laptop Browser Desktop Height (e.g. 1280x610, 1366x660 with Chrome tabs + bookmarks + taskbar!) */
+    body:not(.is-mobile-ui).is-med-h .tome-stage { height: min(580px, calc(var(--app-h, 100dvh) - 22px)); max-height: calc(var(--app-h, 100dvh) - 22px); }
+    body:not(.is-mobile-ui).is-med-h .tome-wheel-stage { min-height: 290px; transform: scale(0.84); }
+    body:not(.is-mobile-ui).is-med-h .tome-preview-frame { height: 136px; }
+    body:not(.is-mobile-ui).is-med-h .depart-panel { height: min(580px, calc(var(--app-h, 100dvh) - 22px)); }
 
     /* Universal Narrow-Viewport Modal Grid Collapse (zero horizontal overflow on ANY phone!) */
     @media (max-width: 680px) {

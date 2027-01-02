@@ -183,8 +183,17 @@ function boot() {
   const canvas = document.getElementById('gl-canvas')
   const textures = createProceduralTextures()
   const globalUniforms = createGlobalUniforms(textures.white)
+  const getRealViewport = () => {
+    const vv = window.visualViewport
+    const w = Math.max(240, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth))
+    const h = Math.max(200, Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight))
+    return { w, h }
+  }
+  const initVp = getRealViewport()
+  document.documentElement.style.setProperty('--app-w', `${initVp.w}px`)
+  document.documentElement.style.setProperty('--app-h', `${initVp.h}px`)
   const pixelRenderer = new PixelRenderer(canvas, globalUniforms)
-  pixelRenderer.resize(window.innerWidth, window.innerHeight)
+  pixelRenderer.resize(initVp.w, initVp.h)
 
   const audio = new AudioEngine()
   const mapUI = new MapAndLabelUI()
@@ -7075,7 +7084,18 @@ function boot() {
   })
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   canvas.addEventListener('wheel', (e) => { if (!isBlockingModalOpen()) { e.preventDefault(); camZoom = THREE.MathUtils.clamp(camZoom + e.deltaY * 0.006, 6.8, 28.0) } }, { passive: false })
-  window.addEventListener('resize', () => pixelRenderer.resize(window.innerWidth, window.innerHeight))
+  const handleClassicResize = () => {
+    const { w, h } = getRealViewport()
+    document.documentElement.style.setProperty('--app-w', `${w}px`)
+    document.documentElement.style.setProperty('--app-h', `${h}px`)
+    pixelRenderer.resize(w, h)
+  }
+  window.addEventListener('resize', handleClassicResize)
+  window.addEventListener('orientationchange', () => setTimeout(handleClassicResize, 80))
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleClassicResize)
+    window.visualViewport.addEventListener('scroll', handleClassicResize)
+  }
 
   function isKeybindHeld(actionId) {
     const bound = keybinds[actionId]

@@ -246,12 +246,17 @@ export function createMobileControls({
 
   let manualOverride = null
   function syncViewportClasses() {
-    const w = window.innerWidth
-    const h = window.innerHeight
+    const vv = window.visualViewport
+    const w = Math.max(240, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth))
+    const h = Math.max(200, Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight))
+    document.documentElement.style.setProperty('--app-w', `${w}px`)
+    document.documentElement.style.setProperty('--app-h', `${h}px`)
     if (manualOverride === null) enabled = detectMobileTouchDevice()
     document.body.classList.toggle('is-mobile-ui', enabled)
     document.body.classList.toggle('is-portrait', h > w)
-    document.body.classList.toggle('is-short-h', h <= 450)
+    document.body.classList.toggle('is-ultra-short-h', h <= 355)
+    document.body.classList.toggle('is-short-h', h <= 460)
+    document.body.classList.toggle('is-med-h', h <= 645)
     document.body.classList.toggle('is-compact-w', w <= 740)
     document.body.classList.toggle('is-xs-w', w <= 430)
     document.body.classList.toggle('is-tablet', enabled && Math.min(w, h) >= 600 && Math.max(w, h) <= 1366)
@@ -260,6 +265,10 @@ export function createMobileControls({
   syncViewportClasses()
   window.addEventListener('resize', syncViewportClasses)
   window.addEventListener('orientationchange', () => setTimeout(syncViewportClasses, 80))
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportClasses)
+    window.visualViewport.addEventListener('scroll', syncViewportClasses)
+  }
 
   return {
     isEnabled: () => enabled,

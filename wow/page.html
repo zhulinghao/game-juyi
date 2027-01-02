@@ -19,16 +19,17 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
-      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+      position: fixed; inset: 0;
+      width: 100%; height: var(--app-h, 100dvh); overflow: hidden; overscroll-behavior: none;
       background: #0c1320; color: #f4ecda; font-family: var(--font-ui);
     }
     #wow-canvas {
-      position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); display: block; touch-action: none;
     }
 
     /* World-space overlays (Nameplates, Scrolling Combat Text, Zone Banner) */
     #wow-nameplates, #wow-sct-layer {
-      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6;
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); pointer-events: none; overflow: hidden; z-index: 6;
     }
     #wow-sct-layer { z-index: 9; }
 
@@ -120,7 +121,7 @@
     /* =====================================================================
        TOP-LEFT: ICONIC WORLD OF WARCRAFT UNIT FRAMES (PLAYER + TARGET + PARTY)
        ===================================================================== */
-    .wow-hud { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+    .wow-hud { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 15; pointer-events: none; }
     .wow-unit-row {
       position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
       display: flex; align-items: flex-start; gap: 16px; pointer-events: none;
@@ -278,7 +279,7 @@
        BOTTOM-CENTER: ICONIC WOW ACTION BAR + TWIN GILDED QILIN END-CAPS!
        ===================================================================== */
     .wow-bottom-dock {
-      position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom));
+      position: fixed; left: 50%; top: auto; bottom: max(8px, env(safe-area-inset-bottom));
       transform: translateX(-50%); z-index: 18;
       display: flex; flex-direction: column; align-items: center; gap: 6px;
       pointer-events: none;
@@ -410,7 +411,7 @@
        CLASSIC WOW INTERACTIVE MODALS (QUEST / CHARACTER / BAG / HALL / MAP / LOOT)
        ===================================================================== */
     .wow-modal-bg {
-      position: fixed; inset: 0; z-index: 45;
+      position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 45;
       background: rgba(6, 8, 14, 0.62);
       display: flex; align-items: center; justify-content: center;
       opacity: 0; visibility: hidden; pointer-events: none;
@@ -418,7 +419,7 @@
     }
     .wow-modal-bg.open { opacity: 1; visibility: visible; pointer-events: auto; }
     .wow-win {
-      width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); display: flex; flex-direction: column;
+      width: min(560px, calc(100vw - 16px)); max-height: calc(var(--app-h, 100dvh) - 18px); display: flex; flex-direction: column;
       background: linear-gradient(180deg, #27201a 0%, #16120f 100%);
       border: 3px solid #090705; border-radius: 7px;
       box-shadow: inset 0 0 0 2px #8a6a3c, 0 24px 60px rgba(0, 0, 0, 0.92);
@@ -474,9 +475,14 @@
     }
     .wow-loot-popup.open { display: flex; }
 
-    /* World Map Modal (reusing AI-painted Panoramic Northern Song Map!) */
-    .wow-map-win { width: min(1040px, 95vw); }
-    .wow-map-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #14100c; border: 2px solid #090705; overflow: hidden; }
+    /* World Map Modal (reusing AI-painted Panoramic Northern Song Map — height-clamped for short browser viewports!) */
+    .wow-map-win { width: min(1040px, calc(100vw - 16px)); }
+    .wow-map-stage {
+      position: relative;
+      width: min(100%, calc((var(--app-h, 100dvh) - 116px) * 16 / 9));
+      aspect-ratio: 16 / 9; margin: 0 auto;
+      background: #14100c; border: 2px solid #090705; overflow: hidden;
+    }
     .wow-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wow-map-pin {
       position: absolute; transform: translate(-50%, -50%);
@@ -495,7 +501,7 @@
        MOBILE & TABLET FULL-RESOLUTION ADAPTIVE TOUCH CONTROLS
        (Portrait 360x800/390x844/430x932 · Small Landscape 667x375 · Modern 844x390 · Tablet 768x1024/1024x768)
        ===================================================================== */
-    .wow-mob-layer { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none; }
+    .wow-mob-layer { position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 22; pointer-events: none; display: none; }
     body.is-mobile .wow-mob-layer { display: block; }
     /* Keep WoW Cast Bar visible on mobile while swapping desktop action bar for touch wheel! */
     body.is-mobile .wow-action-stage { display: none; }
@@ -637,7 +643,43 @@
     body.is-mobile.is-tablet .wow-micro-bar { bottom: 14px; transform: translateX(-50%) scale(0.96); }
     body.is-mobile.is-tablet .wow-bottom-dock { bottom: 72px; }
 
-    /* Non-touch Desktop Medium/Narrow Window Graceful Adaptation (zero overlap on 1280x720 & smaller!) */
+    /* Ultra-Short Real Browser Landscape (H <= 355px: Safari/WeChat/Chrome with URL bar + toolbar, e.g. 844x295, 667x275!) */
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-unit-row,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wow-unit-row { top: 4px; left: 6px; transform: scale(0.56); gap: 8px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-party-col,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wow-party-col { top: 46px; left: 6px; transform: scale(0.56); }
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-tr-wrap,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wow-tr-wrap { top: 4px; right: 6px; transform: scale(0.50); gap: 4px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-zone-banner { top: 5%; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wzb-main { font-size: 16px; letter-spacing: 1.5px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wzb-sub { font-size: 10px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wm-joy-zone,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wm-joy-zone { left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); width: 96px; height: 96px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wm-joy-base,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wm-joy-base { width: 80px; height: 80px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wm-joy-knob,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wm-joy-knob { width: 34px; height: 34px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wm-wheel,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wm-wheel { right: max(6px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); transform: scale(0.62); }
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-micro-bar,
+    body.is-mobile.is-short-h.is-compact-w.is-ultra-short-h .wow-micro-bar { bottom: 4px; transform: translateX(-50%) scale(0.70); padding: 3px 5px; }
+    body.is-mobile.is-short-h.is-ultra-short-h .wow-bottom-dock { bottom: 44px; }
+    body.is-short-h .wow-win-hdr { padding: 6px 12px; }
+    body.is-short-h .wow-win-title { font-size: 14.5px; }
+    body.is-short-h .wow-win-body { padding: 8px 10px; gap: 6px; }
+    body.is-short-h .wow-map-stage { width: min(100%, calc((var(--app-h, 100dvh) - 86px) * 16 / 9)); }
+    body.is-short-h .wow-map-pin { font-size: 9.5px; padding: 2px 5px; }
+
+    /* Short Portrait Browser (e.g. iPhone SE Safari Portrait 375x530, WeChat 360x640) */
+    body.is-mobile.is-portrait.is-med-h .wow-unit-row { transform: scale(0.70); gap: 5px; }
+    body.is-mobile.is-portrait.is-med-h .wow-party-col { top: calc(110px + env(safe-area-inset-top)); transform: scale(0.68); }
+    body.is-mobile.is-portrait.is-med-h .wow-tr-wrap { transform: scale(0.64); }
+    body.is-mobile.is-portrait.is-med-h .wm-joy-zone { bottom: calc(56px + env(safe-area-inset-bottom)); width: 108px; height: 108px; }
+    body.is-mobile.is-portrait.is-med-h .wm-joy-base { width: 90px; height: 90px; }
+    body.is-mobile.is-portrait.is-med-h .wm-joy-knob { width: 36px; height: 36px; }
+    body.is-mobile.is-portrait.is-med-h .wm-wheel { bottom: calc(56px + env(safe-area-inset-bottom)); transform: scale(0.72); }
+
+    /* Non-touch Desktop Medium/Narrow Window Graceful Adaptation (zero overlap on 1280x720 & 1280x610!) */
     @media (max-width: 1440px) {
       body:not(.is-mobile) .wow-bottom-dock { transform: translateX(-50%) scale(0.84); transform-origin: bottom center; }
       body:not(.is-mobile) .wow-micro-bar { transform: scale(0.84); transform-origin: bottom right; }

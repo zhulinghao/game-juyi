@@ -67,18 +67,28 @@ function bootWowGame() {
 
   let isMobile = detectMobile()
   let manualMobileOverride = null
+  const getRealViewport = () => {
+    const vv = window.visualViewport
+    const w = Math.max(240, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth))
+    const h = Math.max(200, Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight))
+    return { w, h }
+  }
   const applyViewportClasses = () => {
-    const w = window.innerWidth
-    const h = window.innerHeight
+    const { w, h } = getRealViewport()
+    document.documentElement.style.setProperty('--app-w', `${w}px`)
+    document.documentElement.style.setProperty('--app-h', `${h}px`)
     if (manualMobileOverride === null) isMobile = detectMobile()
     document.body.classList.toggle('is-mobile', isMobile)
     document.body.classList.toggle('is-portrait', h > w)
-    document.body.classList.toggle('is-short-h', h <= 450)
+    document.body.classList.toggle('is-ultra-short-h', h <= 355)
+    document.body.classList.toggle('is-short-h', h <= 460)
+    document.body.classList.toggle('is-med-h', h <= 645)
     document.body.classList.toggle('is-compact-w', w <= 740)
     document.body.classList.toggle('is-xs-w', w <= 430)
     document.body.classList.toggle('is-tablet', isMobile && Math.min(w, h) >= 600 && Math.max(w, h) <= 1366)
+    return { w, h }
   }
-  applyViewportClasses()
+  const initVp = applyViewportClasses()
   const applyMobileClass = applyViewportClasses
 
   // =========================================================================
@@ -86,7 +96,7 @@ function bootWowGame() {
   // =========================================================================
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2))
-  renderer.setSize(window.innerWidth, window.innerHeight)
+  renderer.setSize(initVp.w, initVp.h)
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.12
   renderer.shadowMap.enabled = true
@@ -95,11 +105,11 @@ function bootWowGame() {
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog('#364d68', 68, 215)
 
-  const computeResponsiveFov = () => {
-    const asp = window.innerWidth / Math.max(1, window.innerHeight)
+  const computeResponsiveFov = (w = initVp.w, h = initVp.h) => {
+    const asp = w / Math.max(1, h)
     return asp < 0.75 ? 68 : asp < 1.15 ? 60 : 54
   }
-  const camera = new THREE.PerspectiveCamera(computeResponsiveFov(), window.innerWidth / Math.max(1, window.innerHeight), 0.3, 380)
+  const camera = new THREE.PerspectiveCamera(computeResponsiveFov(initVp.w, initVp.h), initVp.w / Math.max(1, initVp.h), 0.3, 380)
 
   const hemiLight = new THREE.HemisphereLight('#c4dcff', '#7d664e', 1.12)
   scene.add(hemiLight)
@@ -1710,15 +1720,19 @@ function bootWowGame() {
   }, { passive: true })
 
   const handleViewportResize = () => {
-    applyViewportClasses()
-    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight)
-    camera.fov = computeResponsiveFov()
+    const { w, h } = applyViewportClasses()
+    camera.aspect = w / Math.max(1, h)
+    camera.fov = computeResponsiveFov(w, h)
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2))
-    renderer.setSize(window.innerWidth, window.innerHeight)
+    renderer.setSize(w, h)
   }
   window.addEventListener('resize', handleViewportResize)
   window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 80))
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleViewportResize)
+    window.visualViewport.addEventListener('scroll', handleViewportResize)
+  }
 
   // =========================================================================
   // 11. MAIN 60FPS WOW SIMULATION & ANIMATION LOOP
