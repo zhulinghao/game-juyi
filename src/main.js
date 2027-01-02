@@ -399,6 +399,7 @@ function boot() {
   const encDock = document.getElementById('enc-dock')
   const lootDrawer = document.getElementById('loot-drawer')
   const plotDrawerEl = document.getElementById('plot-drawer')
+  let mobileCtrl = null
   const stamTrackWrap = document.getElementById('stam-track-wrap')
   const stealthTabBtn = document.getElementById('btn-toggle-stealth')
   const devTabBtn = document.getElementById('btn-toggle-dev')
@@ -591,6 +592,21 @@ function boot() {
     const campEl = document.getElementById('camp-skill-slots')
     if (raidEl) raidEl.innerHTML = html
     if (campEl) campEl.innerHTML = html
+    if (mobileCtrl && mobileCtrl.syncSkillIcons) {
+      ensureHeroSkills()
+      const mobSlots = [0, 1].map((i) => {
+        const sid = save.equippedSkills[i]
+        const def = sid ? SKILLS[sid] : null
+        if (!def) return null
+        return {
+          id: def.id,
+          name: def.name,
+          icon: TOME_UI_ASSETS?.skillMedallions?.[def.id] || '',
+          color: def.badgeColor || '#f0c05a',
+        }
+      })
+      mobileCtrl.syncSkillIcons(mobSlots)
+    }
   }
 
   function updateSkillCooldownUI() {
@@ -612,6 +628,12 @@ function boot() {
           slotEl.classList.remove('cooling')
           cdEl.textContent = ''
         }
+      }
+    }
+    if (mobileCtrl && mobileCtrl.syncSkillCooldown) {
+      for (let i = 0; i < 2; i++) {
+        const sid = save.equippedSkills[i]
+        mobileCtrl.syncSkillCooldown(i, sid ? skillMgr.getCooldown(sid) : 0)
       }
     }
   }
@@ -1114,6 +1136,22 @@ function boot() {
   function getTutorialSteps() {
     const k = getTutorialKeyLabels()
     const hasDrillCode = knownCodes.has('drillVault')
+    if (mobileCtrl && mobileCtrl.isEnabled()) {
+      return [
+        { idx: 0, title: '搜刮路旁演武木箱', hint: '左摇杆走近木箱，点金色【搜刮】收入物资' },
+        { idx: 1, title: '将重宝锁入安全暗袋', hint: '点右上【囊】开行囊，选玉佩点【暗袋】锁稳即开前栅' },
+        { idx: 2, title: '穿窄道演练翻滚闪避', hint: '沿石道前行，点右下【滚】翻滚一次即降下横栏' },
+        { idx: 3, title: '潜行背刺或试剑破敌', hint: '点【潜】绕背，或点【斩】/绝学击败 2 名巡哨' },
+        {
+          idx: 4,
+          title: hasDrillCode ? '走北后门无声旋开金库' : '绕后盗码 或 强破金库',
+          hint: hasDrillCode
+            ? '密押到手！绕北后门点金色按钮无声开库（另赏 150 银）'
+            : '绕西墙窃密押走北后门 0 警报盗宝，或正面硬闯',
+        },
+        { idx: 5, title: '赴正北【山寨北渡】撤离', hint: '走入北渡光圈点金色按钮点火，坚守 6 秒归寨' },
+      ]
+    }
     return [
       { idx: 0, title: '搜刮路旁演武木箱', hint: `走近暖炉旁木箱按 [${k.interact}]，收入奇珍与蒙汗药酒` },
       { idx: 1, title: '将重宝锁入安全暗袋', hint: `按 [${k.inv}] 打开行囊，把羊脂玉佩放入最右暗袋即可开启前栅` },
@@ -1312,18 +1350,27 @@ function boot() {
     if (mmBox) mmBox.title = `点击展开大舆图 (${kM})`
     const thBtn = document.getElementById('btn-toggle-help')
     if (thBtn) thBtn.title = `江湖手札 (${kH})`
+    const isMob = Boolean(mobileCtrl && mobileCtrl.isEnabled())
     const cmBtn = document.getElementById('btn-chud-manage')
-    if (cmBtn) cmBtn.textContent = `私库 [${kB}]`
+    if (cmBtn) cmBtn.textContent = isMob ? '私库' : `私库 [${kB}]`
     const csBtn = document.getElementById('btn-chud-skills')
     if (csBtn) {
-      csBtn.textContent = `武学 [${kI}]`
+      csBtn.textContent = isMob ? '武学' : `武学 [${kI}]`
       csBtn.title = `打开暗黑武经星盘与披挂行囊 (${kI})`
     }
     const bmStBtn = document.getElementById('btn-bm-stash')
     if (bmStBtn) {
-      bmStBtn.textContent = `私库 [${kB}]`
+      bmStBtn.textContent = isMob ? '私库' : `私库 [${kB}]`
       bmStBtn.title = `查看梁山私库 (${kB})`
     }
+    const takeAllBtn = document.getElementById('btn-take-all')
+    if (takeAllBtn) takeAllBtn.textContent = isMob ? '一键全收' : `全收 [${formatKeyShort(keybinds.takeAll)}]`
+    const dlgNext = document.getElementById('camp-dlg-next')
+    if (dlgNext) dlgNext.textContent = isMob ? '轻触继续 ▾' : '点击 / 空格 继续 ▾'
+    const cutAdv = document.getElementById('cut-advance-hint')
+    if (cutAdv) cutAdv.textContent = isMob ? '轻触继续' : '点击 / 空格 继续'
+    const cutSkip = document.getElementById('btn-cut-skip')
+    if (cutSkip) cutSkip.textContent = isMob ? '跳过 ▶' : '[Esc 跳过]'
     const depBtn = document.getElementById('btn-chud-depart')
     if (depBtn) depBtn.title = `打开北宋山河大舆图出征 (${kG})`
     const campSk = document.getElementById('camp-skill-slots')
@@ -1857,6 +1904,7 @@ function boot() {
     campFocusPlotId = null
     renderCampOpeningDialogue()
     campDlgEl?.classList.add('open')
+    document.body.classList.add('camp-dlg-open')
     syncHudForSceneMode()
   }
 
@@ -1887,6 +1935,7 @@ function boot() {
     if (audio.playScrollOpen) audio.playScrollOpen()
     renderCampOpeningDialogue()
     campDlgEl?.classList.add('open')
+    document.body.classList.add('camp-dlg-open')
     syncHudForSceneMode()
     return true
   }
@@ -1910,6 +1959,7 @@ function boot() {
     campDlgOpen = false
     lastCampDlgPortrait = null
     campDlgEl?.classList.remove('open')
+    document.body.classList.remove('camp-dlg-open')
     const cb = activeCampDlgOnFinish
     activeCampDlgOnFinish = null
     activeCampDlgScript = CAMP_OPENING_SCRIPT
@@ -2212,6 +2262,7 @@ function boot() {
   // FLOATING DON'T STARVE PARCHMENT TOOLTIP & CURSOR ITEM
   // =========================================================================
   function showItemTooltip(def, anchorEl, customHint = null) {
+    if (mobileCtrl && mobileCtrl.isEnabled()) { hideTooltip(); return }
     if (!def) { hideTooltip(); return }
     const r = RARITY[def.rarity] || RARITY.common
     const isTool = def.type === 'tactical'
@@ -2660,12 +2711,59 @@ function boot() {
     `
   }
 
+  function findBestQuickSupplySlot() {
+    // Prefer urgent healing / warmth from belt, else first belt item, else first usable food/med/drink in bag
+    const needHeal = hero && hero.hp < hero.maxHp * 0.65
+    const needWarm = hero && hero.warmth < 45
+    let best = null
+    const scoreItem = (it, src, idx) => {
+      const d = getItemDef(it)
+      if (!d) return -1
+      if (d.type === 'med') return needHeal ? 100 : 40
+      if (d.type === 'drink') return needWarm ? 95 : 35
+      if (d.type === 'food') return needHeal ? 80 : 30
+      if (src === 'belt') return 25 - idx
+      return -1
+    }
+    let bestScore = -1
+    for (let i = 0; i < belt.length; i++) {
+      if (!belt[i]) continue
+      const sc = scoreItem(belt[i], 'belt', i)
+      if (sc > bestScore) { bestScore = sc; best = { src: 'belt', idx: i, inst: belt[i], def: getItemDef(belt[i]) } }
+    }
+    if (!best) {
+      for (let i = 0; i < bag.length; i++) {
+        if (!bag[i]) continue
+        const sc = scoreItem(bag[i], 'bag', i)
+        if (sc > bestScore) { bestScore = sc; best = { src: 'bag', idx: i, inst: bag[i], def: getItemDef(bag[i]) } }
+      }
+    }
+    return best
+  }
+
+  function useMobileQuickSupply() {
+    if (sceneMode !== 'raid') return
+    const best = findBestQuickSupplySlot()
+    if (!best) { openInventory('bag'); return }
+    useItemFromSlot(best.src, best.idx)
+  }
+
   function renderBottomBar() {
     ensureBagLength()
     const cap = getBagCapacity()
     const bagCnt = getBagCount()
     if (hudBagBadgeEl) hudBagBadgeEl.textContent = `${bagCnt}`
     if (wingBagCntEl) wingBagCntEl.textContent = `${bagCnt}/${cap}`
+    const mobBagBadge = document.getElementById('mob-bag-badge')
+    if (mobBagBadge) mobBagBadge.textContent = bagCnt > 0 ? `${bagCnt}` : ''
+    if (mobileCtrl && mobileCtrl.syncQuickSupply) {
+      const sup = findBestQuickSupplySlot()
+      mobileCtrl.syncQuickSupply(sup ? {
+        icon: getPixelIcon(sup.def.id),
+        qty: sup.inst.qty || 1,
+        name: sup.def.name,
+      } : null)
+    }
 
     const beltHtml = []
     for (let i = 0; i < 4; i++) beltHtml.push(renderBeltSlotHtml(belt[i], i))
@@ -3461,9 +3559,10 @@ function boot() {
     }
     grid.innerHTML = cells.join('')
     const takeAllKey = formatKeyShort(keybinds.takeAll)
+    const isMobLoot = Boolean(mobileCtrl && mobileCtrl.isEnabled())
     document.getElementById('ld-status').textContent = rev < total
       ? `${hasShiqianActive() ? '时迁快手翻找中' : '翻找中'} (${rev}/${total})...`
-      : `共 ${total} 件 · 点击或按 [${takeAllKey}] 收入`
+      : isMobLoot ? `共 ${total} 件 · 轻触单拿或一键全收` : `共 ${total} 件 · 点击或按 [${takeAllKey}] 收入`
   }
 
   function takeRevealedFromLiveLoot(idx) {
@@ -5008,6 +5107,14 @@ function boot() {
     const lvEl = document.getElementById('pd-lv-tag')
     const bodyEl = document.getElementById('pd-body')
     const tipEl = document.getElementById('pd-foot-tip')
+    const mobTabsEl = document.getElementById('pd-mob-tabs')
+    if (mobTabsEl) {
+      mobTabsEl.innerHTML = CAMP_BUILDINGS.map((b) => {
+        const blv = save.camp[b.id] || 0
+        const act = b.id === activePlotDrawer ? ' active' : ''
+        return `<button type="button" class="pd-mob-tab${act}" data-pd-switch="${b.id}">${b.short || b.name.slice(0, 3)}${blv > 0 ? `<em>${blv}</em>` : ''}</button>`
+      }).join('')
+    }
 
     const bDef = CAMP_BUILDINGS.find((b) => b.id === activePlotDrawer)
     if (bDef) {
@@ -5254,6 +5361,21 @@ function boot() {
     const repStory = e.target.closest('[data-pd-story-replay]')
     if (repStory) { playStoryChapterBeat(repStory.dataset.pdStoryReplay, { markSeen: false }); return }
   })
+
+  document.getElementById('pd-mob-tabs')?.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-pd-switch]')
+    if (sw) openPlotDrawer(sw.dataset.pdSwitch)
+  })
+  document.getElementById('mob-btn-menu-tr')?.addEventListener('click', openPauseModal)
+  document.getElementById('mob-btn-bag-tr')?.addEventListener('click', () => {
+    if (sceneMode === 'raid') invOpen && invTab === 'bag' ? closeInventory() : openInventory('bag')
+  })
+  document.getElementById('mob-camp-build')?.addEventListener('click', () => openPlotDrawer(selectedCampPlotId || 'hall'))
+  document.getElementById('mob-camp-skills')?.addEventListener('click', () => openInventory('skills'))
+  document.getElementById('mob-camp-stash')?.addEventListener('click', openStashModal)
+  document.getElementById('mob-camp-market')?.addEventListener('click', () => enterBlackMarket(false))
+  document.getElementById('mob-camp-menu')?.addEventListener('click', openPauseModal)
+  document.getElementById('mob-camp-depart')?.addEventListener('click', () => openDepartModal())
 
   // Clean Single-Purpose Event Listeners for Camp HUD, Black Market HUD, Stash, Vendors & Settlement
   document.getElementById('btn-close-stash')?.addEventListener('click', closeStashModal)
@@ -6655,15 +6777,29 @@ function boot() {
     return { enemy: target, dir, dist }
   }
 
+  function getMobileFallbackAimDir() {
+    if (mobileCtrl && mobileCtrl.isEnabled()) {
+      const mv = computeMoveInput()
+      if (mv.lengthSq() > 0.01) return mv
+      if (hero) return new THREE.Vector3(Math.sin(hero.facing), 0, Math.cos(hero.facing)).normalize()
+    }
+    return getMouseAimDir()
+  }
+
   function resolveCombatAimDir(maxRange = MELEE_LOCK_RANGE, fallbackMouseDir = null) {
-    const locked = findNearestLockEnemy(maxRange)
+    const isMob = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+    const effectiveRange = isMob ? Math.max(maxRange, maxRange > 10 ? 20.0 : 7.2) : maxRange
+    const locked = findNearestLockEnemy(effectiveRange)
     if (locked) return locked.dir
-    return fallbackMouseDir || getMouseAimDir()
+    return fallbackMouseDir || getMobileFallbackAimDir()
   }
 
   function performHeroAttack(fallbackAimDir = null) {
     closeLiveLoot()
-    const lockRange = hero?.isRangedWeapon ? Math.min(hero.rangedRange || 17.5, 17.5) : MELEE_LOCK_RANGE
+    const isMob = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+    const lockRange = hero?.isRangedWeapon
+      ? Math.min(hero.rangedRange || (isMob ? 20.0 : 17.5), isMob ? 20.0 : 17.5)
+      : (isMob ? 7.2 : MELEE_LOCK_RANGE)
     const resolvedAim = resolveCombatAimDir(lockRange, fallbackAimDir)
     hero.requestAttack(resolvedAim)
     // Misdeed check: swinging weapon or drawing bow/crossbow inside a shop triggers In-Store Security FIRST!
@@ -7052,6 +7188,7 @@ function boot() {
 
   canvas.addEventListener('mousedown', (e) => {
     audio.unlock()
+    if (mobileCtrl && mobileCtrl.isEnabled()) return
     mouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1
     mouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1
     if (isBlockingModalOpen()) return
@@ -7136,10 +7273,10 @@ function boot() {
     return false
   }
 
-  const mobileCtrl = createMobileControls({
+  mobileCtrl = createMobileControls({
     canvas,
     isBlocked: () => titleOpen || loadingBusy || isBlockingModalOpen(),
-    onAttack: () => performHeroAttack(getMouseAimDir()),
+    onAttack: () => performHeroAttack(getMobileFallbackAimDir()),
     onDodge: () => {
       if (!hero) return
       if (sceneMode === 'raid') closeLiveLoot()
@@ -7152,6 +7289,8 @@ function boot() {
     },
     onInteract: () => triggerContextInteract(),
     onStealthToggle: () => { if (sceneMode === 'raid') stealthToggle = !stealthToggle },
+    onCastSkill: (idx) => { if (sceneMode === 'raid' || sceneMode === 'camp') castHeroSkillSlot(idx) },
+    onUseQuickSupply: () => useMobileQuickSupply(),
     onCameraRotate: (dx, dy) => {
       camYaw -= dx * 0.0075
       camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0045, 0.44, 0.90)
@@ -7160,7 +7299,15 @@ function boot() {
       camZoom = THREE.MathUtils.clamp(camZoom + delta, 6.8, 28.0)
     },
     onUnlockAudio: () => audio.unlock(),
+    onMobileChange: () => {
+      syncKeybindLabels()
+      renderBottomBar()
+      renderSkillHudSlots()
+    },
   })
+  syncKeybindLabels()
+  renderSkillHudSlots()
+  renderBottomBar()
   const initMobBtn = document.getElementById('btn-pause-mobile')
   if (initMobBtn) initMobBtn.textContent = mobileCtrl.isEnabled() ? '触控摇杆：已开启' : '触控摇杆：已关闭'
 
@@ -8026,7 +8173,7 @@ function boot() {
         if (liveLoot && moveInput.lengthSq() > 0.1) closeLiveLoot()
         prevHp = hero.hp; prevWarmth = hero.warmth
         if (hero.isRangedWeapon && hero.rangedState === 'draw') {
-          const liveAim = resolveCombatAimDir(Math.min(hero.rangedRange || 17.5, 17.5), getMouseAimDir())
+          const liveAim = resolveCombatAimDir(Math.min(hero.rangedRange || 17.5, 17.5), getMobileFallbackAimDir())
           hero.updateRangedAim(liveAim)
         }
         hero.update(dt, moveInput, sprinting, crouching, world, enemies, callbacks, liveMood, arrowSys)
@@ -8192,10 +8339,13 @@ function boot() {
 
     // Update 《大侠立志传》 Sleek Top Status Ribbon, Delayed-Damage HP Ghost Bar & 12-Shichen Ring
     if (hero) {
+      const isMobHud = Boolean(mobileCtrl && mobileCtrl.isEnabled())
       hudPoi.textContent = getCurrentAreaName()
       hudLootVal.textContent = sceneMode === 'camp'
         ? `寨库 ${save.totalSilver} 银`
-        : `盘缠 ${raidSilver} 银 · 携宝 ${getTotalCarriedValue()} 银`
+        : isMobHud
+          ? `${raidSilver + getTotalCarriedValue()} 银`
+          : `盘缠 ${raidSilver} 银 · 携宝 ${getTotalCarriedValue()} 银`
       barStam.style.width = `${Math.max(0, hero.stamina)}%`
 
       if (sceneMode === 'raid') {
@@ -8229,7 +8379,9 @@ function boot() {
         hudPhase.textContent = liveMood.label ? liveMood.label.split(' · ')[0] : '残阳'
         hudClock.textContent = formatClock(remSec)
         hudCountdown.textContent = formatClock(remSec)
-        hudLockoutLbl.textContent = ferryFrozen ? (activeMapDef.freezeLabel || '冰渡已封 · 封山') : (activeMapDef.lockoutLabel || '暴雪封山')
+        hudLockoutLbl.textContent = isMobHud
+          ? (remSec <= 60 ? '封山' : '')
+          : (ferryFrozen ? (activeMapDef.freezeLabel || '冰渡已封 · 封山') : (activeMapDef.lockoutLabel || '暴雪封山'))
         raidLockoutRow.classList.toggle('warn', remSec <= 90 && remSec > 45)
         raidLockoutRow.classList.toggle('urgent', remSec <= 45)
         if (raidUrgentBannerEl) {
@@ -8370,13 +8522,20 @@ function boot() {
         sceneMode,
         activeInteract,
         stealthOn: stealthToggle,
+        isRanged: Boolean(hero?.isRangedWeapon),
+        rangedState: hero?.rangedState || null,
       })
     }
 
     if (!titleOpen) {
       const shownInteract = isBlockingModalOpen() ? null : activeInteract
       if (sceneMode === 'camp') {
-        if (!stashModalOpen && !activePlotDrawer && !departModalOpen && !raidResultOpen) {
+        if (mobileCtrl && mobileCtrl.isEnabled()) {
+          if (campPinLayerEl && campPinLayerEl.childElementCount > 0) {
+            campPinLayerEl.innerHTML = ''
+            campPinLayerEl.dataset.sig = ''
+          }
+        } else if (!stashModalOpen && !activePlotDrawer && !departModalOpen && !raidResultOpen) {
           mapUI.renderCampFacilityPins(
             pixelRenderer.camera,
             CAMP_WORLD.plots,

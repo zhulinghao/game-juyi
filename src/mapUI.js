@@ -305,6 +305,16 @@ export class MapAndLabelUI {
   toggleFullMap(force = null) {
     this.fullOpen = force === null ? !this.fullOpen : force
     this.fullModal.classList.toggle('open', this.fullOpen)
+    if (this.fullOpen) {
+      const vv = window.visualViewport
+      const vw = Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth)
+      const vh = Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight)
+      const cw = Math.max(240, Math.min(780, vw - 36))
+      const ch = Math.max(170, Math.min(620, vh - 118))
+      if (this.fullCanvas._cssW !== cw || this.fullCanvas._cssH !== ch) {
+        this._setupCanvas(this.fullCanvas, cw, ch)
+      }
+    }
     return this.fullOpen
   }
 
@@ -947,7 +957,7 @@ export class MapAndLabelUI {
       }
     }
 
-    if (activeInteract && activeInteract.worldPos) {
+    if (activeInteract && activeInteract.worldPos && !document.body.classList.contains('is-mobile-ui')) {
       const p = toScreen(activeInteract.worldPos.x, activeInteract.worldPos.y, activeInteract.worldPos.z)
       if (p) {
         htmlParts.push(
@@ -1058,11 +1068,15 @@ export class MapAndLabelUI {
   /**
    * Projects clickable 《大侠立志传》 Cinnabar Tapered Facility Banners directly above
    * the 5 physical 3D Stronghold buildings without destroying DOM nodes on every frame!
+   * Includes a screen-space de-overlapping repulsion pass on mobile so 3D pins NEVER collide with each other or HUD!
    */
   renderCampFacilityPins(camera, plots, campLevels, selectedPlotId, pinLayerEl, extraPortals = []) {
     if (!pinLayerEl) return
-    const W = window.innerWidth
-    const H = window.innerHeight
+    const vv = window.visualViewport
+    const W = Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth)
+    const H = Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight)
+    const isMob = document.body.classList.contains('is-mobile-ui')
+    const visPortals = isMob ? extraPortals.filter((pt) => pt.id !== 'blackmarket') : extraPortals
     const proj = new THREE.Vector3()
     const subVerb = {
       refugee: '庇护 / 升级',
@@ -1072,25 +1086,33 @@ export class MapAndLabelUI {
       tavern: '酒肆 / 升级',
       watchtower: '哨塔 / 升级',
     }
-    const sig = `camp|${selectedPlotId}|${plots.map((p) => campLevels[p.id] || 0).join(',')}|${extraPortals.map((x) => x.id).join(',')}`
+    const sig = `camp|${isMob ? 'm' : 'd'}|${selectedPlotId}|${plots.map((p) => campLevels[p.id] || 0).join(',')}|${visPortals.map((x) => x.id).join(',')}`
     if (pinLayerEl.dataset.sig !== sig) {
       pinLayerEl.dataset.sig = sig
       const plotHtml = plots.map((p) => {
         const lv = campLevels[p.id] || 0
         const sel = p.id === selectedPlotId
         const cls = `dx-fac-pin${sel ? ' selected' : ''}${lv === 0 ? ' unbuilt' : ''}`
-        const subHtml = sel
-          ? `<div class="dx-fac-enter" data-fac-open="${p.id}">${lv === 0 ? '兴建 Lv.1' : (subVerb[p.id] || '管理 / 升级')}</div>`
-          : `<div class="dx-fac-lv">${lv > 0 ? `Lv.${lv}` : '待兴建'}</div>`
-        return `<div class="${cls}" data-fac-id="${p.id}"><div class="dx-fac-banner">${p.name}</div>${subHtml}</div>`
+        const title = isMob ? (p.short || p.name) : p.name
+        const subHtml = isMob
+          ? (lv > 0 ? `<div class="dx-fac-lv">Lv.${lv}</div>` : '')
+          : sel
+            ? `<div class="dx-fac-enter" data-fac-open="${p.id}">${lv === 0 ? '兴建 Lv.1' : (subVerb[p.id] || '管理 / 升级')}</div>`
+            : `<div class="dx-fac-lv">${lv > 0 ? `Lv.${lv}` : '待兴建'}</div>`
+        return `<div class="${cls}" data-fac-id="${p.id}"><div class="dx-fac-banner">${title}</div>${subHtml}</div>`
       }).join('')
-      const portalHtml = extraPortals.map((pt) =>
+      const portalHtml = visPortals.map((pt) =>
         `<div class="dx-fac-pin is-portal" data-portal-id="${pt.id}"><div class="dx-fac-banner">${pt.label}</div><div class="dx-fac-lv">${pt.sub}</div></div>`,
       ).join('')
       pinLayerEl.innerHTML = plotHtml + portalHtml
     }
 
+    const padX = isMob ? 50 : 92
+    const minY = isMob ? (H <= 360 ? 54 : 84) : 92
+    const maxY = isMob ? (H <= 360 ? H - 62 : H - 156) : H - 148
+    const items = []
     const els = pinLayerEl.children
+
     for (let i = 0; i < plots.length; i++) {
       const p = plots[i]
       const el = els[i]
@@ -1099,41 +1121,84 @@ export class MapAndLabelUI {
       const py = getCampTerrainHeight(p.x, p.z) + (lv > 0 ? 4.8 : 2.9)
       proj.set(p.x, py, p.z).project(camera)
       if (proj.z > 1) { el.style.display = 'none'; continue }
-      const sx = Math.max(92, Math.min(W - 92, (proj.x * 0.5 + 0.5) * W))
-      const sy = Math.max(92, Math.min(H - 148, (-proj.y * 0.5 + 0.5) * H))
-      el.style.display = 'flex'
-      el.style.left = `${sx.toFixed(0)}px`
-      el.style.top = `${sy.toFixed(0)}px`
+      items.push({
+        el,
+        x: Math.max(padX, Math.min(W - padX, (proj.x * 0.5 + 0.5) * W)),
+        y: Math.max(minY, Math.min(maxY, (-proj.y * 0.5 + 0.5) * H)),
+        w: isMob ? 86 : 126,
+        h: isMob ? 30 : 48,
+      })
     }
-    for (let j = 0; j < extraPortals.length; j++) {
-      const pt = extraPortals[j]
+    for (let j = 0; j < visPortals.length; j++) {
+      const pt = visPortals[j]
       const el = els[plots.length + j]
       if (!el) continue
       const py = getCampTerrainHeight(pt.x, pt.z) + (pt.yOffset || 4.8)
       proj.set(pt.x, py, pt.z).project(camera)
       if (proj.z > 1) { el.style.display = 'none'; continue }
-      const sx = Math.max(92, Math.min(W - 92, (proj.x * 0.5 + 0.5) * W))
-      const sy = Math.max(92, Math.min(H - 148, (-proj.y * 0.5 + 0.5) * H))
-      el.style.display = 'flex'
-      el.style.left = `${sx.toFixed(0)}px`
-      el.style.top = `${sy.toFixed(0)}px`
+      items.push({
+        el,
+        x: Math.max(padX, Math.min(W - padX, (proj.x * 0.5 + 0.5) * W)),
+        y: Math.max(minY, Math.min(maxY, (-proj.y * 0.5 + 0.5) * H)),
+        w: isMob ? 86 : 126,
+        h: isMob ? 30 : 48,
+      })
+    }
+
+    // Screen-space repulsion pass on mobile so NO two 3D facility pins EVER overlap!
+    if (isMob && items.length > 1) {
+      for (let iter = 0; iter < 8; iter++) {
+        for (let a = 0; a < items.length; a++) {
+          for (let b = a + 1; b < items.length; b++) {
+            const ia = items[a], ib = items[b]
+            const dx = ib.x - ia.x
+            const dy = ib.y - ia.y
+            const minDx = (ia.w + ib.w) * 0.5 + 4
+            const minDy = (ia.h + ib.h) * 0.5 + 4
+            if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+              const penY = (minDy - Math.abs(dy)) * 0.55
+              const penX = (minDx - Math.abs(dx)) * 0.28
+              const sy = dy >= 0 ? 1 : -1
+              const sx = dx >= 0 ? 1 : -1
+              ia.y -= sy * penY; ib.y += sy * penY
+              ia.x -= sx * penX; ib.x += sx * penX
+            }
+          }
+        }
+        for (const it of items) {
+          it.x = Math.max(padX, Math.min(W - padX, it.x))
+          it.y = Math.max(minY, Math.min(maxY, it.y))
+        }
+      }
+    }
+
+    for (const it of items) {
+      it.el.style.display = 'flex'
+      it.el.style.left = `${it.x.toFixed(0)}px`
+      it.el.style.top = `${it.y.toFixed(0)}px`
     }
   }
 
   renderBlackMarketPins(camera, vendors, returnGate, heightFn, pinLayerEl) {
     if (!pinLayerEl) return
-    const W = window.innerWidth
-    const H = window.innerHeight
+    const vv = window.visualViewport
+    const W = Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth)
+    const H = Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight)
+    const isMob = document.body.classList.contains('is-mobile-ui')
     const proj = new THREE.Vector3()
-    const sig = `bm|${vendors.map((v) => v.id).join(',')}`
+    const sig = `bm|${isMob ? 'm' : 'd'}|${vendors.map((v) => v.id).join(',')}`
     if (pinLayerEl.dataset.sig !== sig) {
       pinLayerEl.dataset.sig = sig
       const vHtml = vendors.map((v) =>
-        `<div class="dx-fac-pin is-portal" data-bm-vendor="${v.id}"><div class="dx-fac-banner">${v.name}</div><div class="dx-fac-lv">${v.sub}</div></div>`,
+        `<div class="dx-fac-pin is-portal" data-bm-vendor="${v.id}"><div class="dx-fac-banner">${v.name}</div>${isMob ? '' : `<div class="dx-fac-lv">${v.sub}</div>`}</div>`,
       ).join('')
-      const gHtml = `<div class="dx-fac-pin is-return" data-bm-return="1"><div class="dx-fac-banner">归寨石阶</div><div class="dx-fac-lv">回梁山聚义寨</div></div>`
+      const gHtml = isMob ? '' : `<div class="dx-fac-pin is-return" data-bm-return="1"><div class="dx-fac-banner">归寨石阶</div><div class="dx-fac-lv">回梁山聚义寨</div></div>`
       pinLayerEl.innerHTML = vHtml + gHtml
     }
+    const padX = isMob ? 50 : 92
+    const minY = isMob ? 64 : 88
+    const maxY = isMob ? H - 104 : H - 96
+    const items = []
     const els = pinLayerEl.children
     for (let i = 0; i < vendors.length; i++) {
       const v = vendors[i]
@@ -1142,24 +1207,53 @@ export class MapAndLabelUI {
       const py = heightFn(v.x, v.z) + 3.85
       proj.set(v.x, py, v.z).project(camera)
       if (proj.z > 1) { el.style.display = 'none'; continue }
-      const sx = Math.max(92, Math.min(W - 92, (proj.x * 0.5 + 0.5) * W))
-      const sy = Math.max(88, Math.min(H - 96, (-proj.y * 0.5 + 0.5) * H))
-      el.style.display = 'flex'
-      el.style.left = `${sx.toFixed(0)}px`
-      el.style.top = `${sy.toFixed(0)}px`
+      items.push({
+        el,
+        x: Math.max(padX, Math.min(W - padX, (proj.x * 0.5 + 0.5) * W)),
+        y: Math.max(minY, Math.min(maxY, (-proj.y * 0.5 + 0.5) * H)),
+        w: isMob ? 88 : 126,
+        h: isMob ? 28 : 48,
+      })
     }
-    const retEl = els[vendors.length]
+    const retEl = !isMob ? els[vendors.length] : null
     if (retEl && returnGate) {
       const py = heightFn(returnGate.x, returnGate.z) + 4.8
       proj.set(returnGate.x, py, returnGate.z).project(camera)
       if (proj.z > 1) retEl.style.display = 'none'
       else {
-        const sx = Math.max(92, Math.min(W - 92, (proj.x * 0.5 + 0.5) * W))
-        const sy = Math.max(88, Math.min(H - 96, (-proj.y * 0.5 + 0.5) * H))
-        retEl.style.display = 'flex'
-        retEl.style.left = `${sx.toFixed(0)}px`
-        retEl.style.top = `${sy.toFixed(0)}px`
+        items.push({
+          el: retEl,
+          x: Math.max(padX, Math.min(W - padX, (proj.x * 0.5 + 0.5) * W)),
+          y: Math.max(minY, Math.min(maxY, (-proj.y * 0.5 + 0.5) * H)),
+          w: 126,
+          h: 48,
+        })
       }
+    }
+    if (isMob && items.length > 1) {
+      for (let iter = 0; iter < 6; iter++) {
+        for (let a = 0; a < items.length; a++) {
+          for (let b = a + 1; b < items.length; b++) {
+            const ia = items[a], ib = items[b]
+            const dx = ib.x - ia.x, dy = ib.y - ia.y
+            const minDx = (ia.w + ib.w) * 0.5 + 4, minDy = (ia.h + ib.h) * 0.5 + 4
+            if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+              const penY = (minDy - Math.abs(dy)) * 0.55
+              const sy = dy >= 0 ? 1 : -1
+              ia.y -= sy * penY; ib.y += sy * penY
+            }
+          }
+        }
+        for (const it of items) {
+          it.x = Math.max(padX, Math.min(W - padX, it.x))
+          it.y = Math.max(minY, Math.min(maxY, it.y))
+        }
+      }
+    }
+    for (const it of items) {
+      it.el.style.display = 'flex'
+      it.el.style.left = `${it.x.toFixed(0)}px`
+      it.el.style.top = `${it.y.toFixed(0)}px`
     }
   }
 }

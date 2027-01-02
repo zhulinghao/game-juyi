@@ -2597,431 +2597,583 @@
     }
 
     /* =====================================================================
-       CLASSIC VERSION MOBILE TOUCH CONTROLS & RESPONSIVE LAYOUT
+       NATIVE MOBILE ARPG RESET (《大侠立志传》手游 + 《暖雪》手游 + 《暗黑破坏神：不朽》实机基准)
+       - 88%+ 纯净 3D 视野：彻底移除桌面端底栏/堆叠标签/冗余快捷键
+       - 隐形玻璃浮动摇杆 + 右手标准扇形战斗轮盘（斩/射、滚、挡、绝学1/2、1点钟药葫芦、内侧金色交互）
+       - 贴边全屏手游背包/武学/大地图页签，适配竖屏、横屏与 275px 极限浏览器高度
        ===================================================================== */
+    html, body {
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.is-mobile-ui {
+      touch-action: manipulation;
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+    }
     #gl-canvas { touch-action: none; }
+
+    /* Mobile-only DOM containers stay 100% hidden on Desktop */
+    .mob-tr-rail, .mob-camp-tr, .mob-camp-rail, .mob-camp-depart, .pd-mob-tabs { display: none; }
+
+    /* ---- FLOATING TOUCH LAYER ---- */
     .mobile-touch-layer {
       position: fixed; top: 0; left: 0; width: 100%; height: var(--app-h, 100dvh); z-index: 28; pointer-events: none;
       display: none;
     }
     .mobile-touch-layer.show { display: block; }
+
+    /* Whisper-Light Glass Floating Joystick (Hero's Adventure / Warm Snow style: nearly invisible until touched!) */
     .mob-joy-zone {
-      position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
-      width: 152px; height: 152px; pointer-events: auto; touch-action: none;
+      position: absolute; left: max(6px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom));
+      width: 148px; height: 148px; pointer-events: auto; touch-action: none;
       display: flex; align-items: center; justify-content: center;
     }
     .mob-joy-base {
-      position: relative; width: 118px; height: 118px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(28, 22, 17, 0.44) 0%, rgba(12, 9, 7, 0.72) 100%);
-      border: 2.5px solid #090605;
-      box-shadow: inset 0 0 0 1.5px rgba(196, 156, 94, 0.42), 0 6px 18px rgba(0, 0, 0, 0.65);
+      position: relative; width: 108px; height: 108px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 246, 224, 0.04) 0%, rgba(16, 12, 9, 0.24) 100%);
+      border: 1.5px solid rgba(232, 206, 152, 0.30);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+      opacity: 0.34;
+      transition: opacity 0.16s ease, box-shadow 0.14s ease;
+    }
+    .mob-joy-base.active {
+      opacity: 0.94;
+      background: radial-gradient(circle, rgba(255, 244, 214, 0.10) 0%, rgba(14, 10, 8, 0.46) 100%);
+      border-color: rgba(238, 200, 122, 0.72);
+      box-shadow: inset 0 0 0 1.5px rgba(242, 206, 124, 0.32), 0 4px 16px rgba(0, 0, 0, 0.55);
     }
     .mob-joy-base.sprinting {
-      box-shadow: inset 0 0 0 2px #f4cf6a, 0 0 16px rgba(244, 207, 106, 0.45), 0 6px 18px rgba(0, 0, 0, 0.7);
+      border-color: #ffd870;
+      box-shadow: inset 0 0 0 2px rgba(255, 216, 112, 0.65), 0 0 18px rgba(255, 204, 88, 0.45);
     }
-    .mob-joy-ring {
-      position: absolute; inset: 14px; border-radius: 50%;
-      border: 1px dashed rgba(214, 178, 108, 0.34); pointer-events: none;
+    .mob-joy-chev {
+      position: absolute; width: 7px; height: 7px; pointer-events: none;
+      border-top: 1.6px solid rgba(240, 214, 162, 0.48);
+      border-right: 1.6px solid rgba(240, 214, 162, 0.48);
     }
+    .mob-joy-chev.n { top: 8px; left: 50%; transform: translateX(-50%) rotate(-45deg); }
+    .mob-joy-chev.s { bottom: 8px; left: 50%; transform: translateX(-50%) rotate(135deg); }
+    .mob-joy-chev.w { left: 8px; top: 50%; transform: translateY(-50%) rotate(-135deg); }
+    .mob-joy-chev.e { right: 8px; top: 50%; transform: translateY(-50%) rotate(45deg); }
     .mob-joy-knob {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: 48px; height: 48px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 32%, #e0b458 0%, #8f5c20 68%, #472a0d 100%);
-      border: 2.5px solid #090605;
-      box-shadow: inset 0 2px 2px rgba(255, 240, 194, 0.48), 0 4px 12px rgba(0, 0, 0, 0.8);
+      width: 42px; height: 42px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, rgba(245, 218, 154, 0.72) 0%, rgba(164, 116, 48, 0.62) 72%, rgba(72, 46, 18, 0.72) 100%);
+      border: 1.8px solid rgba(255, 232, 174, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
       pointer-events: none;
     }
+
+    /* Right-Thumb ARPG Combat Arc (Warm Snow + Diablo Immortal geometry!) */
     .mob-act-cluster {
-      position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
-      width: 210px; height: 210px; pointer-events: none;
+      position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+      width: 236px; height: 210px; pointer-events: none;
+      transform-origin: bottom right;
     }
     .mob-btn {
       position: absolute; pointer-events: auto; touch-action: none;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      border-radius: 50%; border: 2.5px solid #090605; cursor: pointer;
-      background: radial-gradient(circle at 38% 30%, #4b392a 0%, #241a13 70%, #150f0b 100%);
-      box-shadow: inset 0 0 0 1.5px rgba(204, 166, 102, 0.48), 0 6px 16px rgba(0, 0, 0, 0.78);
+      border-radius: 50%; border: 2px solid #090605; cursor: pointer;
+      background: radial-gradient(circle at 38% 30%, rgba(68, 52, 38, 0.88) 0%, rgba(26, 20, 15, 0.90) 74%, rgba(14, 10, 8, 0.94) 100%);
+      box-shadow: inset 0 0 0 1.4px rgba(214, 176, 112, 0.54), 0 4px 14px rgba(0, 0, 0, 0.72);
       color: #f6e7c8; font-family: var(--font-serif); font-weight: 900;
       text-shadow: 0 1.5px 3px #000;
       transition: transform 0.08s ease, filter 0.08s ease;
     }
-    .mob-btn.pressed, .mob-btn:active { transform: scale(0.91); filter: brightness(1.22); }
-    .mob-attack {
-      right: 6px; bottom: 8px; width: 76px; height: 76px; font-size: 24px;
-      background: radial-gradient(circle at 35% 30%, #c84232 0%, #7d1e16 68%, #470e0a 100%);
-      box-shadow: inset 0 0 0 2px #f2be68, 0 0 16px rgba(214, 72, 52, 0.42), 0 6px 18px rgba(0, 0, 0, 0.85);
-    }
-    .mob-dodge { right: 94px; bottom: 8px; width: 58px; height: 58px; font-size: 18px; }
-    .mob-guard { right: 90px; bottom: 78px; width: 54px; height: 54px; font-size: 17px; }
-    .mob-stealth { right: 152px; bottom: 52px; width: 46px; height: 46px; font-size: 15px; }
-    .mob-stealth.active {
-      background: radial-gradient(circle, #2a6e58, #14382c);
-      box-shadow: inset 0 0 0 2px #78f0cc, 0 4px 12px rgba(0, 0, 0, 0.8);
-    }
-    .mob-interact {
-      right: 10px; bottom: 98px; width: auto; min-width: 82px; height: 42px; padding: 0 14px;
-      border-radius: 99px; flex-direction: row; gap: 6px; font-size: 13px;
-      background: linear-gradient(180deg, #d8a446 0%, #99621e 100%);
-      color: #1a0e05; text-shadow: none;
-      box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.55), 0 0 16px rgba(242, 196, 86, 0.55), 0 5px 14px rgba(0, 0, 0, 0.85);
-    }
-    .mob-interact .mob-ico { font-size: 13px; }
-    .mob-interact .mob-lbl { font-family: var(--font-ui); font-size: 12px; font-weight: 900; white-space: nowrap; }
+    .mob-btn.pressed, .mob-btn:active { transform: scale(0.90); filter: brightness(1.25); }
 
-    /* Responsive Full-Viewport Scaling for Classic HUD & Modals
-       (Portrait 360x800/390x844/430x932 · Small Landscape 667x375 · Modern 844x390 · Tablet 768x1024/1024x768) */
+    /* Primary Attack Anchor (bottom-right inner corner) */
+    .mob-attack {
+      right: 8px; bottom: 8px; width: 68px; height: 68px; font-size: 24px;
+      background: radial-gradient(circle at 35% 30%, #c84232 0%, #7d1e16 68%, #470e0a 100%);
+      box-shadow: inset 0 0 0 2px #f2be68, 0 0 16px rgba(214, 72, 52, 0.42), 0 5px 16px rgba(0, 0, 0, 0.84);
+    }
+    .mob-attack.is-ranged {
+      background: radial-gradient(circle at 35% 30%, #2d6f8a 0%, #174156 68%, #0d2432 100%);
+      box-shadow: inset 0 0 0 2px #8adbf5, 0 0 16px rgba(90, 196, 236, 0.42), 0 5px 16px rgba(0, 0, 0, 0.84);
+    }
+    .mob-attack.is-drawing { animation: mobPulseDraw 0.6s ease-in-out infinite alternate; }
+    @keyframes mobPulseDraw { from { filter: brightness(1.0); } to { filter: brightness(1.32); } }
+
+    /* 7:30 Dodge Roll · 9:30 Guard · 11:00 Skill Q · 12:15 Skill R · 1:00 Potion Gourd · Outer-Left Stealth Badge */
+    .mob-dodge { right: 88px; bottom: 8px; width: 48px; height: 48px; font-size: 16px; }
+    .mob-guard { right: 90px; bottom: 64px; width: 46px; height: 46px; font-size: 15px; }
+    .mob-stealth {
+      right: 146px; bottom: 10px; width: 36px; height: 36px; font-size: 12.5px;
+      background: rgba(24, 20, 16, 0.78);
+    }
+    .mob-stealth.active {
+      background: radial-gradient(circle, #2a7860, #123c2f);
+      box-shadow: inset 0 0 0 2px #78f5cc, 0 0 12px rgba(108, 240, 194, 0.42);
+      color: #d6fff0;
+    }
+    .mob-skill-orb {
+      overflow: hidden; padding: 0;
+      box-shadow: inset 0 0 0 2px var(--sk-col, #f0c05a), 0 0 12px rgba(0, 0, 0, 0.75);
+    }
+    .mob-skill-orb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .mob-skill-orb.cooling img { filter: grayscale(0.85) brightness(0.38); }
+    .mob-sk-cd {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-ui); font-size: 15px; font-weight: 900; color: #fff6d6;
+      text-shadow: 0 1px 4px #000; pointer-events: none;
+    }
+    .mob-skill-0 { right: 54px; bottom: 112px; width: 48px; height: 48px; }
+    .mob-skill-1 { right: 108px; bottom: 120px; width: 44px; height: 44px; }
+
+    /* 1:00 Quick-Supply Gourd (Warm Snow / Diablo Immortal anti-misclick potion slot!) */
+    .mob-potion {
+      right: 6px; bottom: 92px; width: 42px; height: 42px; padding: 5px;
+      background: radial-gradient(circle at 38% 30%, rgba(128, 36, 28, 0.90), rgba(44, 14, 12, 0.94));
+      box-shadow: inset 0 0 0 1.8px #f29a68, 0 4px 12px rgba(0, 0, 0, 0.8);
+    }
+    .mob-potion img { width: 24px; height: 24px; image-rendering: pixelated; pointer-events: none; }
+    .mob-pot-qty {
+      position: absolute; right: 2px; bottom: 1px; min-width: 14px; padding: 0 3px; border-radius: 99px;
+      background: #0d0a08; border: 1px solid #e6b858;
+      font-family: var(--font-ui); font-size: 10px; font-weight: 900; color: #ffe69a; line-height: 13px;
+    }
+    .mob-pot-qty:empty { display: none; }
+
+    /* Contextual Golden Interact Pill (Diablo Immortal inward-left hand button, zero overlap!) */
+    .mob-interact {
+      right: 148px; bottom: 68px; width: auto; min-width: 78px; height: 38px; padding: 0 12px;
+      border-radius: 99px; flex-direction: row; gap: 5px; font-size: 12px;
+      background: linear-gradient(180deg, #e2ae4c 0%, #9b631c 100%);
+      color: #1a0e05; text-shadow: none;
+      box-shadow: inset 0 1px 0 rgba(255, 244, 196, 0.65), 0 0 14px rgba(242, 196, 86, 0.55), 0 4px 12px rgba(0, 0, 0, 0.85);
+    }
+    .mob-interact .mob-ico { font-size: 12px; }
+    .mob-interact .mob-lbl { font-family: var(--font-ui); font-size: 11.5px; font-weight: 900; white-space: nowrap; }
+
+    /* In Camp/BlackMarket, place golden interact pill neatly right above the bottom-right Depart button */
+    .mobile-touch-layer.is-camp-mode .mob-act-cluster { bottom: max(58px, calc(54px + env(safe-area-inset-bottom))); }
+    .mobile-touch-layer.is-camp-mode .mob-interact { right: 4px; bottom: 6px; }
+
+    /* =====================================================================
+       MOBILE RAID HUD — STRICT 88%+ OPEN WORLD (ZERO BOTTOM-CENTER HOTBAR!)
+       ===================================================================== */
+    body.is-mobile-ui .ds-inv-bar,
+    body.is-mobile-ui .dx-bl-log,
+    body.is-mobile-ui .dx-loc-chip,
+    body.is-mobile-ui .dx-menu-circle,
+    body.is-mobile-ui .hud-key-bead,
+    body.is-mobile-ui .dx-orbit-btn,
+    body.is-mobile-ui .dx-diamond-map,
+    body.is-mobile-ui .dx-shichen-svg,
+    body.is-mobile-ui #btn-title-keybinds,
+    body.is-mobile-ui #btn-title-dev,
+    body.is-mobile-ui #btn-pause-keybinds,
+    body.is-mobile-ui .ds-tooltip {
+      display: none !important;
+    }
+
+    /* Top-Left Razor-Slim 1-Row Vital Strip (Warm Snow / Hero's Adventure style!) */
     body.is-mobile-ui .dx-top-strip {
-      top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
-      padding: 4px 10px; gap: 8px; transform-origin: top left;
-      max-width: calc(100vw - 154px); flex-wrap: nowrap; overflow: hidden;
+      position: fixed; top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+      padding: 4px 9px 7px 6px; gap: 7px; border-radius: 7px;
+      flex-wrap: nowrap; overflow: visible; max-width: calc(100vw - 118px);
+      background: rgba(16, 13, 10, 0.72);
+      border: 1.5px solid rgba(196, 158, 96, 0.45);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
     }
-    body.is-mobile-ui .dx-vital-body { min-width: 56px; }
-    body.is-mobile-ui .dx-vital-bar { width: 62px; }
+    body.is-mobile-ui .dx-vital-ico { width: 18px; height: 18px; border-width: 1.5px; }
+    body.is-mobile-ui .dx-vital-ico img { width: 12px; height: 12px; }
+    body.is-mobile-ui .dx-vital-body { min-width: 44px; gap: 2px; }
+    body.is-mobile-ui .dx-vital-top { font-size: 10.5px; line-height: 1; }
     body.is-mobile-ui .dx-vital-top span:first-child { display: none; }
-    body.is-mobile-ui .dx-loc-chip, body.is-mobile-ui .dx-bl-log { display: none !important; }
-    body.is-mobile-ui .autosave-pill {
-      top: auto; bottom: calc(58px + env(safe-area-inset-bottom)); left: 50%; right: auto;
-      transform: translateX(-50%);
+    body.is-mobile-ui .dx-vital-bar { width: 46px; height: 5px; }
+    /* Stamina sits as an ultra-sleek hairline bar right along the bottom edge of the top-left strip! */
+    body.is-mobile-ui #stam-track-wrap {
+      position: absolute; left: 6px; right: 6px; bottom: 2px; gap: 0; pointer-events: none;
     }
+    body.is-mobile-ui #stam-track-wrap .dx-vital-top { display: none; }
+    body.is-mobile-ui #stam-track-wrap .dx-vital-body { min-width: 0; width: 100%; }
+    body.is-mobile-ui #stam-track-wrap .dx-vital-bar { width: 100% !important; height: 2.5px; border: none; background: rgba(255, 255, 255, 0.12); }
+    body.is-mobile-ui .dx-coin-chip { font-size: 11px; gap: 3px; white-space: nowrap; }
+    body.is-mobile-ui .dx-coin-chip img { width: 13px; height: 13px; }
+
+    /* Top-Right Compact Translucent Radar + Diablo Immortal 2-Icon Vertical Rail ([≡] + [囊]) */
     body.is-mobile-ui .tr-cluster {
-      transform: scale(0.76); transform-origin: top right;
       top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right));
+      display: flex; flex-direction: row; align-items: flex-start; gap: 5px;
+      transform: none; width: auto; height: auto; padding: 0;
     }
-    body.is-mobile-ui .ds-inv-bar {
-      bottom: max(6px, env(safe-area-inset-bottom));
-      transform: translateX(-50%) scale(0.78); transform-origin: bottom center;
+    body.is-mobile-ui .tr-radar-col {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
     }
-    body.is-mobile-ui .dx-wing-bar { display: none; }
-    body.is-mobile-ui .dx-menu-circle {
-      top: calc(50px + env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
-      right: auto; bottom: auto; width: 32px; height: 32px;
+    body.is-mobile-ui .dx-shichen-ring-wrap {
+      position: relative; top: auto; right: auto;
+      width: 60px; height: 60px; cursor: pointer;
     }
-    body.is-mobile-ui .hud-key-bead { display: none !important; }
-    body.is-mobile-ui .dx-home-top-plaque {
-      padding: 5px 16px; gap: 12px; max-width: calc(100vw - 72px);
-      clip-path: none; border-radius: 0 0 8px 8px;
+    body.is-mobile-ui .minimap-lens {
+      inset: 0; top: 0; left: 0; width: 60px; height: 60px;
+      border: 2px solid rgba(204, 166, 102, 0.72);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.72);
     }
-    body.is-mobile-ui .dx-home-name { font-size: 14.5px; letter-spacing: 1.8px; white-space: nowrap; }
-    body.is-mobile-ui .dx-home-res { gap: 10px; font-size: 11.5px; white-space: nowrap; }
-    body.is-mobile-ui .dx-home-bottom { padding: 0; height: auto; }
-    body.is-mobile-ui .dx-home-dock-left { display: none; }
-    body.is-mobile-ui .dx-home-dock-right {
-      left: 0; right: 0; width: 100%; height: auto;
-      padding: 6px 12px max(8px, env(safe-area-inset-bottom));
-      justify-content: center; flex-wrap: nowrap; gap: 10px;
+    body.is-mobile-ui #minimap-canvas { width: 100% !important; height: 100% !important; }
+    body.is-mobile-ui .raid-lockout-pill {
+      position: static; top: auto; right: auto;
+      margin: 0; padding: 1px 7px; font-size: 10px; gap: 3px; border-radius: 99px;
+      background: rgba(14, 11, 9, 0.76); border: 1px solid rgba(196, 158, 96, 0.42);
     }
-    body.is-mobile-ui:not(.is-tablet) .dx-home-dock-right .dx-partner-strip,
-    body.is-mobile-ui:not(.is-tablet) .dx-home-dock-right .dx-skill-group { display: none; }
-    body.is-mobile-ui .mobile-touch-layer.is-camp-mode .mob-joy-zone {
-      bottom: calc(64px + env(safe-area-inset-bottom));
+    body.is-mobile-ui #hud-lockout-lbl:empty { display: none; }
+    body.is-mobile-ui .convoy-pill { position: static; top: auto; right: auto; margin-top: 2px; font-size: 9.5px; padding: 1px 6px; }
+
+    body.is-mobile-ui .mob-tr-rail {
+      display: flex; flex-direction: column; gap: 5px; pointer-events: auto;
+    }
+    .mob-tr-btn {
+      position: relative; width: 32px; height: 32px; border-radius: 7px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 16, 13, 0.84);
+      border: 1.5px solid rgba(206, 168, 102, 0.62);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.68);
+      color: #f6e4be; font-family: var(--font-serif); font-size: 13px; font-weight: 900;
+    }
+    .mob-tr-btn:active { transform: scale(0.92); filter: brightness(1.2); }
+    .mob-bag-badge {
+      position: absolute; right: -4px; bottom: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+      border-radius: 99px; background: #b83226; border: 1px solid #ffe49c;
+      font-family: var(--font-ui); font-size: 9.5px; font-weight: 900; color: #fff6dc;
+      display: flex; align-items: center; justify-content: center; line-height: 1;
+    }
+    .mob-bag-badge:empty { display: none; }
+
+    /* Top-Center Crisis Banners & Top-Left Tutorial Strip — Zero Overlap Below Top Row */
+    body.is-mobile-ui .top-center {
+      top: max(46px, calc(42px + env(safe-area-inset-top)));
+      max-width: calc(100vw - 120px);
+    }
+    body.is-mobile-ui .dx-tl-sub {
+      top: max(46px, calc(42px + env(safe-area-inset-top)));
       left: max(8px, env(safe-area-inset-left));
-      width: 112px; height: 112px;
+      width: min(204px, calc(100vw - 126px));
     }
-    body.is-mobile-ui .mobile-touch-layer.is-camp-mode .mob-joy-base { width: 92px; height: 92px; }
-    body.is-mobile-ui .mobile-touch-layer.is-camp-mode .mob-joy-knob { width: 38px; height: 38px; }
-    body.is-mobile-ui .mobile-touch-layer.is-camp-mode .mob-act-cluster {
-      bottom: calc(64px + env(safe-area-inset-bottom));
+    body.is-mobile-ui .tut-strip { padding: 5px 8px; gap: 2px; }
+    body.is-mobile-ui .tut-title { font-size: 11.5px; }
+    body.is-mobile-ui .tut-hint { font-size: 10px; line-height: 1.35; }
+    body.is-mobile-ui .autosave-pill {
+      top: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; right: auto;
+      transform: translateX(-50%); font-size: 10px; padding: 2px 9px;
     }
-    body.is-mobile-ui .dx-vision-ribbon {
-      top: calc(40px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-      max-width: calc(100vw - 20px); font-size: 11px; padding: 4px 10px;
+
+    /* =====================================================================
+       MOBILE 3D STRONGHOLD (CAMP) — EXACT 《大侠立志传》手游 CLEAN LAYOUT!
+       92% Pure 3D World · Zero 7-Pin Wall · Right-Edge Slim Menu Rail!
+       ===================================================================== */
+    body.is-mobile-ui .camp-hud .dx-vision-ribbon,
+    body.is-mobile-ui .camp-hud .dx-home-bottom,
+    body.is-mobile-ui .camp-hud .dx-depart-plaque,
+    body.is-mobile-ui .camp-hud .dx-market-ghost-btn,
+    body.is-mobile-ui #btn-chud-menu {
+      display: none !important;
     }
-    body.is-mobile-ui .dx-depart-plaque { bottom: calc(60px + env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); padding: 7px 16px; font-size: 13px; }
-    body.is-mobile-ui .dx-market-ghost-btn { bottom: calc(104px + env(safe-area-inset-bottom)); right: max(10px, env(safe-area-inset-right)); padding: 5px 12px; font-size: 11.5px; }
+    body.is-mobile-ui .camp-hud .dx-home-top-plaque {
+      left: max(8px, env(safe-area-inset-left)); right: auto; transform: none;
+      top: max(6px, env(safe-area-inset-top));
+      max-width: calc(100vw - 108px); padding: 4px 10px; gap: 8px;
+      flex-direction: row; clip-path: none; border-radius: 7px;
+      background: rgba(16, 13, 10, 0.74); border: 1.5px solid rgba(196, 158, 96, 0.45);
+    }
+    body.is-mobile-ui .camp-hud .dx-home-name { display: none; }
+    .res-lbl { font-style: normal; }
+    body.is-mobile-ui .res-lbl { display: none; }
+    body.camp-dlg-open.is-mobile-ui .camp-hud { opacity: 0; pointer-events: none; }
+    body.is-mobile-ui .camp-hud .dx-home-res { gap: 10px; font-size: 11.5px; flex-wrap: nowrap; overflow: hidden; }
+    body.is-mobile-ui .camp-hud .dx-home-res > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+    body.is-mobile-ui .camp-hud .dx-home-res > span:last-child { display: none; }
+
+    /* Top-Right Compact Market + Menu Pill (Hero's Adventure exact top-right dock!) */
+    body.is-mobile-ui .mob-camp-tr {
+      display: flex; position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+      gap: 6px; z-index: 26; pointer-events: auto;
+    }
+    .mob-camp-chip {
+      height: 30px; padding: 0 10px; border-radius: 7px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      background: rgba(18, 28, 26, 0.86); border: 1.5px solid rgba(114, 218, 190, 0.56);
+      color: #b4f8e4; font-family: var(--font-serif); font-size: 12px; font-weight: 900;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+    .mob-camp-chip.menu {
+      width: 32px; padding: 0;
+      background: rgba(20, 16, 13, 0.86); border-color: rgba(206, 168, 102, 0.6); color: #f6e4be;
+    }
+
+    /* Right-Edge Slim Vertical Utility Rail (Hero's Adventure 角色/物品/武学 exact pattern!) */
+    body.is-mobile-ui .mob-camp-rail {
+      display: flex; flex-direction: column; gap: 7px;
+      position: fixed; right: max(8px, env(safe-area-inset-right)); top: max(46px, calc(44px + env(safe-area-inset-top)));
+      z-index: 26; pointer-events: auto;
+    }
+    .mob-rail-btn {
+      width: 44px; height: 42px; border-radius: 8px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      background: rgba(20, 16, 12, 0.84);
+      border: 1.5px solid rgba(204, 166, 102, 0.58);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.68);
+      color: #f4e2bc; font-family: var(--font-serif); font-size: 11px; font-weight: 900; line-height: 1.1;
+    }
+    .mob-rail-btn span:first-child { font-size: 13px; color: #f4cc6c; }
+    .mob-rail-btn:active { transform: scale(0.92); filter: brightness(1.2); }
+
+    /* Bottom-Right Single Golden Depart CTA */
+    body.is-mobile-ui .mob-camp-depart {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 26; pointer-events: auto;
+      padding: 10px 18px; border-radius: 99px; cursor: pointer;
+      background: linear-gradient(180deg, #e8b84e 0%, #a46818 100%);
+      border: 2px solid #090605;
+      box-shadow: inset 0 1px 0 rgba(255, 244, 196, 0.65), 0 4px 16px rgba(0, 0, 0, 0.82);
+      color: #1b0e04; font-family: var(--font-serif); font-size: 14px; font-weight: 900; letter-spacing: 1px;
+    }
+    .mob-camp-depart:active { transform: scale(0.94); }
+
+    /* Black Market Mobile HUD */
+    body.is-mobile-ui .bm-hud .dx-home-top-plaque {
+      top: max(6px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      padding: 4px 10px; clip-path: none; border-radius: 7px; max-width: calc(100vw - 150px);
+    }
+    body.is-mobile-ui .bm-hud .dx-home-name { display: none; }
+    body.is-mobile-ui .bm-back-btn { top: max(6px, env(safe-area-inset-top)); left: 8px; padding: 5px 10px; font-size: 11.5px; }
+    body.is-mobile-ui .bm-stash-btn { bottom: 12px; right: 10px; padding: 8px 14px; font-size: 12.5px; }
+    body.is-mobile-ui #camp-facility-pins .dx-fac-pin { transform: translate(-50%, -100%) scale(0.84); }
+
+    /* =====================================================================
+       NATIVE MOBILE SHEETS & MODALS (Edge-to-Edge Hero's Adventure Mobile!)
+       ===================================================================== */
+    /* 1. Stronghold 6-Building Switcher Sheet (#plot-drawer) */
+    body.is-mobile-ui .plot-drawer {
+      top: 0; right: 0; bottom: 0; left: auto;
+      width: min(400px, 100vw); max-width: 100vw; height: var(--app-h, 100dvh);
+      border-radius: 0; border-left: 2px solid var(--bronze); border-top: none; border-right: none; border-bottom: none;
+    }
+    body.is-mobile-ui .pd-mob-tabs {
+      display: flex; gap: 5px; padding: 6px 10px; overflow-x: auto; flex-shrink: 0;
+      background: rgba(10, 8, 6, 0.72); border-bottom: 1px solid rgba(196, 158, 96, 0.30);
+      -webkit-overflow-scrolling: touch;
+    }
+    .pd-mob-tab {
+      flex-shrink: 0; padding: 5px 10px; border-radius: 99px; cursor: pointer;
+      background: rgba(34, 26, 20, 0.88); border: 1px solid rgba(186, 150, 92, 0.38);
+      color: #d8c6a2; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    }
+    .pd-mob-tab em { font-style: normal; margin-left: 3px; color: #8ff0b8; font-size: 10px; }
+    .pd-mob-tab.active {
+      background: linear-gradient(180deg, #deb04a, #9e651a); border-color: #ffe69a; color: #1b0e04;
+    }
+    .pd-mob-tab.active em { color: #1b0e04; }
+
+    /* 2. Full-Screen Edge-to-Edge Backpack / Gear / Martial Skills Sheet (#inv-modal — Hero's Adventure 5/16 exact style!) */
     body.is-mobile-ui .tome-stage {
-      width: min(98vw, 1080px); height: calc(var(--app-h, 100dvh) - 16px); max-height: calc(var(--app-h, 100dvh) - 16px);
+      flex-direction: column; width: 100vw; height: var(--app-h, 100dvh); max-height: var(--app-h, 100dvh);
+      gap: 0;
+    }
+    body.is-mobile-ui .tome-close-float { top: 4px; right: 6px; z-index: 30; }
+    body.is-mobile-ui .tome-left-flags {
+      flex-direction: row; justify-content: flex-start; align-items: center;
+      width: 100%; padding: 5px 46px 4px 8px; margin: 0; gap: 6px;
+      background: #130f0c; border-bottom: 1.5px solid rgba(196, 158, 96, 0.42);
+      flex-shrink: 0;
+    }
+    body.is-mobile-ui .tome-flag-tab {
+      width: auto; min-height: 30px; padding: 4px 14px; margin: 0 !important;
+      flex-direction: row; gap: 5px; font-size: 13px; letter-spacing: 1px;
+      border-radius: 6px; border: 1.5px solid rgba(186, 150, 92, 0.42);
+    }
+    body.is-mobile-ui .tome-flag-tab.active {
+      background: linear-gradient(180deg, #e0b24c, #9c641a); color: #1b0e04; border-color: #ffe698;
     }
     body.is-mobile-ui .inv-panel.tome-book {
-      grid-template-columns: 1.15fr 18px 0.85fr; padding: 8px;
+      flex: 1; min-height: 0; width: 100%; border-radius: 0; border: none; box-shadow: none;
+      grid-template-columns: 1.15fr 0.85fr; gap: 8px; padding: 8px; overflow: hidden;
     }
-    body.is-mobile-ui .tome-left-flags { padding: 10px 0; gap: 6px; }
-    body.is-mobile-ui .tome-flag-tab { width: 54px; min-height: 46px; font-size: 13px; padding: 4px; }
-    body.is-mobile-ui .tome-flag-tab.active { width: 62px; margin-left: -8px; }
-    body.is-mobile-ui .tome-right-roster { width: 54px; padding: 12px 0; gap: 5px; }
-    body.is-mobile-ui .tome-hero-badge { width: 48px; height: 52px; }
-    body.is-mobile-ui .tome-wheel-stage { transform: scale(0.76); transform-origin: center center; min-height: 290px; }
-    body.is-mobile-ui .tome-right-col { gap: 6px; }
-    body.is-mobile-ui .tome-preview-frame { height: 92px; padding: 5px 7px; }
-    body.is-mobile-ui .tome-detail-slate { padding: 7px 10px; gap: 5px; }
-    body.is-mobile-ui .tome-rank-track { padding: 2px 4px 5px; }
-    body.is-mobile-ui .tome-rank-node { width: 22px; height: 22px; font-size: 9.5px; }
-    body.is-mobile-ui .tome-slate-title { font-size: 14px; letter-spacing: 1px; }
-    body.is-mobile-ui .tome-slate-desc { font-size: 11px; line-height: 1.45; }
-    body.is-mobile-ui .plot-drawer { width: min(350px, 88vw); }
-    body.is-mobile-ui .depart-panel { width: calc(100vw - 14px); height: calc(var(--app-h, 100dvh) - 16px); }
-    body.is-mobile-ui .cm-float-card { width: min(272px, 56vw); padding: 10px 12px; bottom: 10px; right: 10px; }
-    body.is-mobile-ui .title-left { padding-left: 24px; max-width: 82vw; }
-    body.is-mobile-ui .dx-dlg-portrait { width: 150px; height: 200px; margin-right: -24px; }
-    body.is-mobile-ui .dx-dlg-box { padding: 16px 20px 18px 34px; min-height: 104px; }
-    body.is-mobile-ui .dx-dlg-text { font-size: 13.5px; line-height: 1.65; }
+    body.is-mobile-ui .tome-spine-rings,
+    body.is-mobile-ui .tome-preview-frame,
+    body.is-mobile-ui .dx-drop-trash,
+    body.is-mobile-ui .tome-wheel-bg,
+    body.is-mobile-ui .tome-hero-core,
+    body.is-mobile-ui .tome-right-roster,
+    body.is-mobile-ui .dx-doll-box canvas {
+      display: none !important;
+    }
+    body.is-mobile-ui .tome-left-page { padding: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+    body.is-mobile-ui .tome-right-col { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; gap: 6px; }
+    body.is-mobile-ui .tome-detail-slate { padding: 8px 10px; gap: 6px; min-height: 0; }
+    body.is-mobile-ui .tome-bag-pane { gap: 6px; justify-content: flex-start; }
+    body.is-mobile-ui .tome-bag-pane .inv-grid-big {
+      flex: 0 0 auto; align-content: start;
+      grid-template-columns: repeat(auto-fill, 44px); grid-auto-rows: 44px; gap: 5px;
+    }
+    body.is-mobile-ui .tome-bag-pane .inv-grid-big .ds-slot { width: 44px; height: 44px; }
+    body.is-mobile-ui .tome-gear-pane.open { grid-template-columns: 1fr; gap: 8px; }
+    body.is-mobile-ui .dx-doll-box { padding: 6px 10px; min-height: 0; }
 
-    /* Wide Phone Landscape (e.g. iPhone 14/15 844x390, height <= 430px) — keep clear gap between minimap & action wheel */
-    body.is-mobile-ui.is-short-h .tr-cluster { transform: scale(0.66); top: 4px; right: 4px; }
-    body.is-mobile-ui.is-short-h .mob-act-cluster {
-      right: max(8px, env(safe-area-inset-right));
-      bottom: max(8px, env(safe-area-inset-bottom));
-      transform: scale(0.82); transform-origin: bottom right;
+    /* Transform 480px Desktop Radial Wheel into Native Crisp 3x3 Mobile Skill Medallion Grid! */
+    body.is-mobile-ui .tome-wheel-stage {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; align-content: start;
+      width: 100%; height: auto !important; min-height: 0 !important;
+      transform: none !important; padding: 6px 2px 14px;
     }
-    body.is-mobile-ui.is-short-h .ds-inv-bar { bottom: max(4px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.72); }
+    body.is-mobile-ui .tome-skill-node {
+      position: relative !important; left: auto !important; top: auto !important; transform: none !important;
+      margin: 0 auto 18px; width: 54px; height: 54px;
+    }
+    body.is-mobile-ui .tome-skill-nm-tag {
+      top: auto !important; bottom: -17px !important; height: auto !important;
+      padding: 1px 5px; font-size: 9.5px; line-height: 1.2;
+    }
+    body.is-mobile-ui .tome-skill-badge { bottom: -16px !important; font-size: 9px; padding: 1px 5px; }
+    body.is-mobile-ui .tome-wheel-foot { display: none; }
 
-    /* Small Phone Landscape (e.g. iPhone SE 667x375, Android 640x360) */
-    body.is-mobile-ui.is-short-h.is-compact-w .dx-top-strip {
-      max-width: calc(100vw - 134px); padding: 3px 8px; gap: 6px;
+    /* Portrait Tome stacks cleanly: Upper Grid/Medallions + Lower Full Action Inspector */
+    body.is-mobile-ui.is-portrait .inv-panel.tome-book {
+      grid-template-columns: 1fr; grid-template-rows: minmax(0, 56%) minmax(0, 44%); gap: 6px; padding: 6px;
     }
-    body.is-mobile-ui.is-short-h.is-compact-w .dx-vital-body { min-width: 48px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .dx-vital-bar { width: 52px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tr-cluster { transform: scale(0.64); top: 4px; right: 4px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .mob-joy-zone { left: max(6px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 116px; height: 116px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .mob-joy-base { width: 96px; height: 96px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .mob-joy-knob { width: 38px; height: 38px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .ds-inv-bar { bottom: max(4px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.66); }
-    body.is-mobile-ui.is-short-h.is-compact-w .mob-act-cluster { right: max(6px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); transform: scale(0.76); transform-origin: bottom right; }
-    body.is-mobile-ui.is-short-h.is-compact-w .inv-panel.tome-book { grid-template-columns: 1.12fr 0.88fr; gap: 6px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-spine-rings { display: none; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-left-flags { gap: 4px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-flag-tab { width: 46px; min-height: 40px; font-size: 12px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-flag-tab.active { width: 52px; margin-left: -6px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-right-roster { width: 46px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-hero-badge { width: 42px; height: 46px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-wheel-stage { transform: scale(0.62); min-height: 232px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-right-col { gap: 4px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-preview-frame { height: 74px; padding: 3px 6px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-preview-screen { padding: 2px 4px; gap: 6px; overflow: hidden; }
-    body.is-mobile-ui.is-short-h.is-compact-w #tome-skill-preview { transform: scale(0.68); transform-origin: center center; white-space: nowrap; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-play-pill { white-space: nowrap; padding: 4px 10px; font-size: 11px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-detail-slate { padding: 5px 8px; gap: 4px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-slate-title { font-size: 13px; }
-    body.is-mobile-ui.is-short-h.is-compact-w .tome-slate-desc { font-size: 10.5px; line-height: 1.38; }
+    body.is-mobile-ui.is-portrait .tome-right-col { max-height: none; height: 100%; }
 
-    /* Portrait Phones (360x800, 375x667, 390x844, 430x932) — ZERO OVERLAP VERTICAL LAYOUT! */
-    body.is-portrait.is-compact-w .dx-top-strip {
-      top: max(6px, env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
-      max-width: calc(100vw - 130px); padding: 4px 8px; gap: 6px; flex-wrap: wrap;
+    /* 3. Full-Bleed Panoramic World Map (#depart-modal — Hero's Adventure 13/16 exact bottom bar!) */
+    body.is-mobile-ui .depart-panel {
+      width: 100vw; height: var(--app-h, 100dvh); max-width: 100vw; max-height: var(--app-h, 100dvh);
+      border-radius: 0; border: none;
     }
-    body.is-portrait.is-compact-w .dx-vital-ico { width: 20px; height: 20px; }
-    body.is-portrait.is-compact-w .dx-vital-body { min-width: 44px; }
-    body.is-portrait.is-compact-w .dx-vital-bar { width: 46px; }
-    body.is-portrait.is-compact-w .dx-coin-chip { font-size: 10.5px; gap: 4px; }
-    body.is-portrait.is-compact-w .tr-cluster {
-      transform: scale(0.62); transform-origin: top right;
-      top: max(4px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right));
+    body.is-mobile-ui .cm-vision-crest {
+      top: max(8px, env(safe-area-inset-top)); left: 10px; transform: none;
+      padding: 3px 9px; font-size: 10.5px; gap: 6px;
     }
-    body.is-portrait.is-compact-w .dx-menu-circle {
-      top: calc(88px + env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
-      right: auto; bottom: auto; width: 32px; height: 32px;
+    body.is-mobile-ui .cm-close-btn { top: max(6px, env(safe-area-inset-top)); right: 8px; }
+    body.is-mobile-ui .cm-float-card {
+      left: 0; right: 0; bottom: 0; width: 100%; max-width: none;
+      border-radius: 10px 10px 0 0; border-left: none; border-right: none; border-bottom: none;
+      padding: 8px 12px max(8px, env(safe-area-inset-bottom)); gap: 5px;
+      background: linear-gradient(180deg, rgba(24, 19, 15, 0.94), rgba(12, 9, 7, 0.98));
     }
-    body.is-portrait.is-compact-w .dx-tl-sub {
-      top: calc(126px + env(safe-area-inset-top)); left: 6px; width: min(210px, calc(100vw - 132px));
+    body.is-mobile-ui .cm-fc-kicker,
+    body.is-mobile-ui .cm-fc-brief,
+    body.is-mobile-ui .cm-story-pill,
+    body.is-mobile-ui .cm-silver-risk { display: none; }
+    body.is-mobile-ui .cm-fc-title { font-size: 15px; }
+    body.is-mobile-ui .cm-silver-row { padding: 4px 6px; gap: 4px; }
+    body.is-mobile-ui .cm-silver-hdr { font-size: 11px; }
+    body.is-mobile-ui .cm-fc-foot { padding-top: 2px; }
+    body.is-mobile-ui .cm-fc-cta { padding: 7px 18px; font-size: 13px; }
+    body.is-mobile-ui:not(.is-portrait) .cm-float-card {
+      flex-direction: row; align-items: center; justify-content: space-between;
+      padding: 6px 12px max(6px, env(safe-area-inset-bottom)); gap: 10px;
     }
-    body.is-portrait.is-compact-w .ds-inv-bar {
-      bottom: max(6px, env(safe-area-inset-bottom)); left: 50%;
-      transform: translateX(-50%) scale(0.76); transform-origin: bottom center;
-    }
-    body.is-portrait.is-compact-w .mob-joy-zone {
-      left: max(6px, env(safe-area-inset-left));
-      bottom: calc(76px + env(safe-area-inset-bottom));
-      width: 118px; height: 118px;
-    }
-    body.is-portrait.is-compact-w .mob-joy-base { width: 98px; height: 98px; }
-    body.is-portrait.is-compact-w .mob-joy-knob { width: 40px; height: 40px; }
-    body.is-portrait.is-compact-w .mob-act-cluster {
-      right: max(6px, env(safe-area-inset-right));
-      bottom: calc(74px + env(safe-area-inset-bottom));
-      transform: scale(0.78); transform-origin: bottom right;
-    }
-    body.is-portrait.is-compact-w .dx-home-top-plaque {
-      width: min(344px, calc(100vw - 64px)); padding: 5px 10px; gap: 3px;
-      flex-direction: column; clip-path: none; border-radius: 0 0 8px 8px;
-    }
-    body.is-portrait.is-compact-w .dx-home-name { font-size: 13.5px; letter-spacing: 2px; }
-    body.is-portrait.is-compact-w .dx-home-res { gap: 7px; font-size: 10.5px; flex-wrap: wrap; justify-content: center; }
-    body.is-portrait.is-compact-w .dx-vision-ribbon {
-      top: calc(74px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-      max-width: calc(100vw - 16px); font-size: 11px; padding: 4px 10px;
-    }
-    body.is-portrait.is-compact-w .dx-depart-plaque { bottom: calc(60px + env(safe-area-inset-bottom)); right: 10px; }
-    body.is-portrait.is-compact-w .dx-market-ghost-btn { bottom: calc(104px + env(safe-area-inset-bottom)); right: 10px; }
+    body.is-mobile-ui:not(.is-portrait) .cm-silver-row { display: none; }
+    body.is-mobile-ui:not(.is-portrait) .cm-fc-foot { padding-top: 0; gap: 10px; flex-shrink: 0; }
 
-    /* Portrait Martial Tome — Stacked Vertical Ancient Scroll Mode! */
-    body.is-portrait.is-compact-w .tome-stage {
-      flex-direction: column; width: calc(100vw - 12px); height: calc(var(--app-h, 100dvh) - 14px); max-height: calc(var(--app-h, 100dvh) - 14px);
+    /* 4. Chest Loot Sheet (#loot-drawer) — Upper-Center, Zero Overlap With Controls */
+    body.is-mobile-ui .chest-win {
+      top: max(50px, calc(46px + env(safe-area-inset-top))); bottom: auto;
+      left: 50%; transform: translateX(-50%);
+      width: min(340px, calc(100vw - 16px));
+      max-height: calc(var(--app-h, 100dvh) - 120px); overflow-y: auto;
     }
-    body.is-portrait.is-compact-w .tome-close-float { top: -4px; right: 0; }
-    body.is-portrait.is-compact-w .tome-left-flags {
-      flex-direction: row; justify-content: flex-start;
-      padding: 0 46px 0 4px; margin: 0 0 -3px 0; gap: 5px;
-    }
-    body.is-portrait.is-compact-w .tome-flag-tab {
-      width: auto; min-height: 34px; padding: 4px 12px;
-      flex-direction: row; font-size: 13px; letter-spacing: 1px;
-      border-right: 3px solid #0a0705; border-bottom: none; border-radius: 6px 6px 0 0;
-    }
-    body.is-portrait.is-compact-w .tome-flag-tab.active { width: auto; margin-left: 0; margin-bottom: -2px; }
-    body.is-portrait.is-compact-w .inv-panel.tome-book {
-      grid-template-columns: 1fr; grid-template-rows: auto 1fr;
-      padding: 8px; gap: 8px; overflow-y: auto;
-    }
-    body.is-portrait.is-compact-w .tome-spine-rings { display: none; }
-    body.is-portrait.is-compact-w .tome-left-page { padding: 6px 8px; overflow: visible; }
-    body.is-portrait.is-compact-w .tome-wheel-stage {
-      min-height: 256px; height: 256px; transform: scale(0.62); transform-origin: center center;
-    }
-    body.is-portrait.is-compact-w .tome-wheel-foot { font-size: 10.5px; padding-top: 4px; }
-    body.is-portrait.is-compact-w .tome-right-col { gap: 6px; }
-    body.is-portrait.is-compact-w .tome-preview-frame { height: 106px; padding: 5px 8px; }
-    body.is-portrait.is-compact-w .tome-preview-screen { padding: 5px 8px; gap: 10px; }
-    body.is-portrait.is-compact-w .tome-detail-slate { padding: 8px 10px; gap: 6px; overflow-y: visible; }
-    body.is-portrait.is-compact-w .tome-right-roster {
-      flex-direction: row; width: 100%; margin: 6px 0 0; padding: 2px; gap: 6px;
-      justify-content: center; overflow-x: auto;
-    }
-    body.is-portrait.is-compact-w .tome-hero-badge { width: 46px; height: 50px; flex-shrink: 0; }
-    body.is-portrait.is-compact-w .tome-bag-pane .inv-grid-big {
-      grid-template-columns: repeat(auto-fill, 46px); grid-auto-rows: 46px; gap: 6px;
-    }
-    body.is-portrait.is-compact-w .tome-bag-pane .inv-grid-big .ds-slot { width: 46px; height: 46px; }
-    body.is-portrait.is-compact-w .tome-gear-pane.open { grid-template-columns: 1fr; gap: 10px; }
+    body.is-mobile-ui .chest-grid { grid-template-columns: repeat(5, 48px); gap: 6px; justify-content: center; }
+    body.is-mobile-ui .chest-grid .ds-slot { width: 48px; height: 48px; }
 
-    /* Portrait Campaign Map & Dialogues */
-    body.is-portrait.is-compact-w .depart-panel { width: calc(100vw - 12px); height: calc(var(--app-h, 100dvh) - 14px); }
-    body.is-portrait.is-compact-w .cm-vision-crest {
-      top: 10px; left: 10px; transform: none; max-width: calc(100% - 66px);
-      padding: 4px 10px; font-size: 11px; gap: 6px;
+    /* 5. Dialogues & Choices (Hero's Adventure 6/16 exact proportions!) */
+    body.is-mobile-ui .dx-dlg-portrait { width: 96px; height: 130px; margin-right: -16px; }
+    body.is-mobile-ui .dx-dlg-box { padding: 12px 14px 12px 24px; min-height: 78px; }
+    body.is-mobile-ui .dx-dlg-text { font-size: 13px; line-height: 1.55; }
+    body.is-mobile-ui .dx-choice-stack { max-height: calc(var(--app-h, 100dvh) - 160px); overflow-y: auto; gap: 6px; }
+    body.is-mobile-ui .dx-choice-bar { padding: 8px 14px; font-size: 12.5px; }
+    body.is-mobile-ui .enc-portrait-pop { width: 94px; height: 126px; left: -4px; bottom: 4px; }
+    body.is-mobile-ui .enc-scroll-card { margin-left: 52px; padding: 12px 14px 10px 22px; max-height: calc(var(--app-h, 100dvh) - 24px); overflow-y: auto; }
+
+    /* 6. Universal Scroll-Safe Full-Viewport Protection on ALL Secondary Modals */
+    body.is-mobile-ui .stash-panel,
+    body.is-mobile-ui .shop-panel,
+    body.is-mobile-ui .vault-panel,
+    body.is-mobile-ui .bm-vendor-panel,
+    body.is-mobile-ui .raid-res-panel,
+    body.is-mobile-ui .save-panel,
+    body.is-mobile-ui .pause-panel,
+    body.is-mobile-ui .guide-panel,
+    body.is-mobile-ui .map-panel {
+      width: min(560px, calc(100vw - 12px));
+      max-width: calc(100vw - 12px);
+      max-height: calc(var(--app-h, 100dvh) - 14px);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
     }
-    body.is-portrait.is-compact-w .cm-float-card {
-      left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; padding: 10px 12px; gap: 6px;
-    }
-    body.is-portrait.is-compact-w .cm-fc-title { font-size: 17px; }
-    body.is-portrait.is-compact-w .cm-fc-brief { font-size: 11.5px; line-height: 1.5; }
-    body.is-portrait.is-compact-w .title-screen {
-      justify-content: center; padding: 16px;
-      background: linear-gradient(180deg, rgba(14, 12, 10, 0.48) 0%, rgba(14, 12, 10, 0.90) 100%);
-    }
-    body.is-portrait.is-compact-w .title-left { width: min(360px, 100%); padding-left: 0; gap: 14px; }
-    body.is-portrait.is-compact-w .title-main { font-size: clamp(44px, 12vw, 62px); letter-spacing: 8px; }
-    body.is-portrait.is-compact-w .dx-dlg-portrait { width: 110px; height: 148px; margin-right: -18px; }
-    body.is-portrait.is-compact-w .dx-dlg-box { padding: 14px 14px 16px 24px; min-height: 92px; }
-    body.is-portrait.is-compact-w .dx-dlg-text { font-size: 13px; line-height: 1.6; }
-    body.is-portrait.is-compact-w .enc-portrait-pop { width: 112px; height: 150px; left: -6px; bottom: 4px; }
-    body.is-portrait.is-compact-w .enc-scroll-card { margin-left: 64px; padding: 14px 16px 12px 24px; }
-    body.is-portrait.is-compact-w .plot-drawer { top: 8px; right: 8px; left: 8px; bottom: 8px; width: auto; max-width: none; }
+    body.is-mobile-ui .title-screen { justify-content: center; padding: 16px; }
+    body.is-mobile-ui .title-left { width: min(360px, 92vw); padding-left: 0; gap: 12px; }
+    body.is-mobile-ui .title-main { font-size: clamp(40px, 11vw, 56px); letter-spacing: 6px; }
 
-    /* Tablet Portrait & Landscape (768x1024, 1024x768) */
-    body.is-mobile-ui.is-tablet .tr-cluster { transform: scale(0.86); top: 10px; right: 10px; }
-    body.is-mobile-ui.is-tablet .dx-top-strip { max-width: calc(100vw - 186px); padding: 5px 12px; }
-    body.is-mobile-ui.is-tablet .dx-menu-circle { top: 56px; left: 10px; width: 36px; height: 36px; }
-    body.is-mobile-ui.is-tablet .ds-inv-bar { bottom: 12px; transform: translateX(-50%) scale(0.88); }
-    body.is-mobile-ui.is-tablet .mob-joy-zone { left: 18px; bottom: 20px; width: 148px; height: 148px; }
-    body.is-mobile-ui.is-tablet .mob-act-cluster { right: 18px; bottom: 20px; transform: scale(0.95); transform-origin: bottom right; }
-    body.is-mobile-ui.is-tablet.is-portrait .mob-joy-zone { bottom: 86px; }
-    body.is-mobile-ui.is-tablet.is-portrait .mob-act-cluster { bottom: 84px; }
-    body.is-mobile-ui.is-tablet .dx-vision-ribbon { top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
-    body.is-mobile-ui.is-tablet .dx-depart-plaque { bottom: calc(114px + env(safe-area-inset-bottom)); right: 16px; }
-    body.is-mobile-ui.is-tablet .dx-market-ghost-btn { bottom: calc(160px + env(safe-area-inset-bottom)); right: 16px; }
-    body.is-mobile-ui.is-tablet .mobile-touch-layer.is-camp-mode .mob-joy-zone { bottom: calc(114px + env(safe-area-inset-bottom)); }
-    body.is-mobile-ui.is-tablet .tome-stage { width: min(96vw, 980px); height: min(88dvh, 616px); }
-    body.is-mobile-ui.is-tablet .tome-wheel-stage { transform: scale(0.86); }
-    body.is-mobile-ui.is-tablet .tome-preview-frame { height: 146px; }
+    /* =====================================================================
+       PRECISION VIEWPORT TUNING (Portrait · Landscape · Ultra-Short 275px · Tablet · Laptop)
+       ===================================================================== */
+    /* Portrait Phones (360x800, 375x530, 390x844) */
+    body.is-mobile-ui.is-portrait .dx-top-strip { padding: 3px 7px 6px 5px; gap: 5px; max-width: calc(100vw - 114px); }
+    body.is-mobile-ui.is-portrait .dx-vital-body { min-width: 36px; }
+    body.is-mobile-ui.is-portrait .dx-vital-bar { width: 36px; }
+    body.is-mobile-ui.is-portrait .mob-joy-zone { width: 126px; height: 126px; }
+    body.is-mobile-ui.is-portrait .mob-joy-base { width: 96px; height: 96px; }
+    body.is-mobile-ui.is-portrait .mob-joy-knob { width: 38px; height: 38px; }
+    body.is-mobile-ui.is-portrait .mob-act-cluster { transform: scale(0.86); }
 
-    /* Ultra-Short Real Browser Landscape (H <= 355px: Safari/WeChat/Chrome with URL bar + toolbar, e.g. 844x295, 667x275!) */
-    body.is-short-h .title-screen { padding: 10px 24px; }
-    body.is-short-h .title-left { width: min(460px, 88vw); padding-left: 0; gap: 8px; }
-    body.is-short-h .title-kicker { font-size: 11px; letter-spacing: 2px; }
-    body.is-short-h .title-main { font-size: 36px; letter-spacing: 6px; }
-    body.is-short-h .song-seal { width: 32px; height: 32px; font-size: 11px; }
-    body.is-short-h .title-vision-sub { margin-top: 2px; font-size: 11.5px; letter-spacing: 1.5px; }
-    body.is-short-h .title-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    body.is-short-h .title-menu-btn { padding: 6px 10px; }
-    body.is-short-h .tmb-lbl { font-size: 13.5px; letter-spacing: 1px; }
-    body.is-short-h .tmb-sub { display: none; }
-    body.is-short-h .title-foot { padding-top: 6px; gap: 6px; }
+    /* Landscape Phones (667x375, 844x390, H <= 460px) */
+    body.is-mobile-ui.is-short-h .mob-joy-zone { width: 118px; height: 118px; bottom: max(6px, env(safe-area-inset-bottom)); }
+    body.is-mobile-ui.is-short-h .mob-joy-base { width: 92px; height: 92px; }
+    body.is-mobile-ui.is-short-h .mob-joy-knob { width: 36px; height: 36px; }
+    body.is-mobile-ui.is-short-h .mob-act-cluster { transform: scale(0.82); bottom: max(6px, env(safe-area-inset-bottom)); }
+    body.is-mobile-ui.is-short-h .title-screen { padding: 8px 20px; }
+    body.is-mobile-ui.is-short-h .title-left { width: min(440px, 88vw); gap: 7px; }
+    body.is-mobile-ui.is-short-h .title-main { font-size: 34px; letter-spacing: 5px; }
+    body.is-mobile-ui.is-short-h .song-seal { width: 30px; height: 30px; font-size: 10px; }
+    body.is-mobile-ui.is-short-h .title-vision-sub { font-size: 11px; margin-top: 2px; }
+    body.is-mobile-ui.is-short-h .title-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    body.is-mobile-ui.is-short-h .title-menu-btn { padding: 6px 10px; }
+    body.is-mobile-ui.is-short-h .tmb-lbl { font-size: 13px; }
+    body.is-mobile-ui.is-short-h .tmb-sub { display: none; }
 
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .dx-top-strip,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .dx-top-strip {
-      top: 4px; left: 6px; padding: 3px 8px; gap: 6px;
-      transform: scale(0.84); transform-origin: top left; max-width: calc(100vw - 118px);
-    }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .dx-menu-circle,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .dx-menu-circle { top: 38px; left: 6px; width: 28px; height: 28px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .tr-cluster,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tr-cluster { top: 4px; right: 4px; transform: scale(0.48); transform-origin: top right; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-zone,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-zone { left: max(6px, env(safe-area-inset-left)); bottom: max(6px, env(safe-area-inset-bottom)); width: 96px; height: 96px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-base,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-base { width: 80px; height: 80px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-joy-knob,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-joy-knob { width: 34px; height: 34px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .mob-act-cluster,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .mob-act-cluster { right: max(6px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); transform: scale(0.62); transform-origin: bottom right; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .ds-inv-bar,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .ds-inv-bar { bottom: 3px; transform: translateX(-50%) scale(0.58); }
-
-    body.is-mobile-ui.is-ultra-short-h .dx-home-top-plaque { padding: 3px 12px; gap: 8px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-home-name { font-size: 13px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-home-res { font-size: 10.5px; gap: 7px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-vision-ribbon { top: 31px; padding: 2px 8px; font-size: 10.5px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-home-dock-right { padding: 4px 10px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-depart-plaque { bottom: 44px; padding: 5px 14px; font-size: 12px; }
-    body.is-mobile-ui.is-ultra-short-h .dx-market-ghost-btn { bottom: 78px; padding: 3px 10px; font-size: 10.5px; }
-    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-zone { bottom: 44px; width: 90px; height: 90px; }
-    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-base { width: 74px; height: 74px; }
-    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-joy-knob { width: 32px; height: 32px; }
-
-    body.is-mobile-ui.is-ultra-short-h .tome-stage { height: calc(var(--app-h, 100dvh) - 8px); max-height: calc(var(--app-h, 100dvh) - 8px); }
-    body.is-mobile-ui.is-ultra-short-h .tome-close-float { top: 2px; right: 2px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .inv-panel.tome-book,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .inv-panel.tome-book { grid-template-columns: 1.08fr 0.92fr; padding: 5px; gap: 5px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-spine-rings { display: none; }
-    body.is-mobile-ui.is-ultra-short-h .tome-left-page { padding: 4px 6px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .tome-wheel-stage,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tome-wheel-stage { min-height: 0; height: 100%; transform: scale(0.48); }
-    body.is-mobile-ui.is-ultra-short-h .tome-wheel-foot { font-size: 9.5px; padding-top: 2px; }
-    body.is-mobile-ui.is-short-h.is-ultra-short-h .tome-preview-frame,
-    body.is-mobile-ui.is-short-h.is-compact-w.is-ultra-short-h .tome-preview-frame { display: none; }
+    /* Ultra-Short Real Browser Chrome Landscape (H <= 355px: Safari 667x275, 844x295!) */
+    body.is-mobile-ui.is-ultra-short-h .dx-top-strip { top: 4px; left: 6px; padding: 3px 8px 6px 5px; transform: scale(0.90); transform-origin: top left; }
+    body.is-mobile-ui.is-ultra-short-h .tr-cluster { top: 4px; right: 4px; transform: scale(0.84); transform-origin: top right; }
+    body.is-mobile-ui.is-ultra-short-h .mob-joy-zone { width: 98px; height: 98px; left: 4px; bottom: 4px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-joy-base { width: 78px; height: 78px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-joy-knob { width: 30px; height: 30px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-act-cluster { transform: scale(0.68); right: 4px; bottom: 4px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-camp-rail { top: 40px; gap: 4px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-rail-btn { width: 40px; height: 34px; font-size: 10px; }
+    body.is-mobile-ui.is-ultra-short-h .mob-camp-depart { bottom: 6px; right: 8px; padding: 6px 14px; font-size: 12.5px; }
+    body.is-mobile-ui.is-ultra-short-h .mobile-touch-layer.is-camp-mode .mob-act-cluster { bottom: 42px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-dlg-portrait { width: 68px; height: 92px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-dlg-box { padding: 8px 12px 8px 18px; min-height: 60px; }
+    body.is-mobile-ui.is-ultra-short-h .dx-dlg-text { font-size: 11.5px; line-height: 1.42; }
+    body.is-mobile-ui.is-ultra-short-h .cm-float-card { padding: 5px 10px; }
+    body.is-mobile-ui.is-ultra-short-h .cm-fc-title { font-size: 13px; }
+    body.is-mobile-ui.is-ultra-short-h .cm-silver-row { display: none; }
+    body.is-mobile-ui.is-ultra-short-h .tome-rank-track { display: none; }
     body.is-mobile-ui.is-ultra-short-h .tome-detail-slate { padding: 5px 8px; gap: 4px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-left-flags { padding: 4px 0; gap: 3px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-flag-tab { width: 42px; min-height: 32px; font-size: 11px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-flag-tab.active { width: 48px; margin-left: -6px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-right-roster { width: 40px; padding: 4px 0; gap: 3px; }
-    body.is-mobile-ui.is-ultra-short-h .tome-hero-badge { width: 36px; height: 38px; }
-    body.is-mobile-ui.is-ultra-short-h .cm-float-card { width: 248px; padding: 7px 9px; gap: 4px; bottom: 6px; right: 8px; }
-    body.is-mobile-ui.is-ultra-short-h .cm-fc-title { font-size: 14.5px; }
-    body.is-mobile-ui.is-ultra-short-h .cm-fc-brief { font-size: 10.5px; line-height: 1.38; }
-    body.is-mobile-ui.is-ultra-short-h .cm-fc-cta { padding: 5px 14px; font-size: 11.5px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-slate-title { font-size: 13px; }
+    body.is-mobile-ui.is-ultra-short-h .tome-slate-desc { font-size: 10.5px; line-height: 1.35; }
+    body.is-mobile-ui.is-ultra-short-h .tome-skill-node { width: 42px; height: 42px; margin: 0 auto 12px; }
 
-    /* Short Portrait Browser (e.g. iPhone SE Safari Portrait 375x530, WeChat 360x640) */
-    body.is-portrait.is-med-h .mob-joy-zone { bottom: calc(68px + env(safe-area-inset-bottom)); width: 106px; height: 106px; }
-    body.is-portrait.is-med-h .mob-joy-base { width: 88px; height: 88px; }
-    body.is-portrait.is-med-h .mob-joy-knob { width: 36px; height: 36px; }
-    body.is-portrait.is-med-h .mob-act-cluster { bottom: calc(66px + env(safe-area-inset-bottom)); transform: scale(0.72); }
-    body.is-portrait.is-med-h .tome-wheel-stage { min-height: 196px; height: 196px; transform: scale(0.48); }
-    body.is-portrait.is-med-h .tome-preview-frame { height: 70px; padding: 3px 6px; }
-    body.is-portrait.is-med-h #tome-skill-preview { transform: scale(0.62); transform-origin: center center; white-space: nowrap; }
-    body.is-portrait.is-med-h .tome-detail-slate { padding: 6px 8px; gap: 4px; }
-    body.is-portrait.is-med-h .tome-slate-title { font-size: 13.5px; }
-    body.is-portrait.is-med-h .tome-slate-desc { font-size: 10.5px; line-height: 1.4; }
-    body.is-portrait.is-med-h .tome-hero-badge { width: 40px; height: 44px; }
-    @media (max-height: 580px) {
-      body.is-portrait .tome-preview-frame { display: none; }
-      body.is-portrait .tome-wheel-stage { min-height: 186px; height: 186px; transform: scale(0.46); }
-    }
+    /* Tablet Touch (768x1024, 1024x768) */
+    body.is-mobile-ui.is-tablet .mob-act-cluster { transform: scale(1.0); right: 16px; bottom: 18px; }
+    body.is-mobile-ui.is-tablet .mob-joy-zone { left: 16px; bottom: 18px; width: 152px; height: 152px; }
+    body.is-mobile-ui.is-tablet .dx-shichen-ring-wrap,
+    body.is-mobile-ui.is-tablet .minimap-lens { width: 78px; height: 78px; }
+    body.is-mobile-ui.is-tablet .mob-tr-btn { width: 36px; height: 36px; }
 
-    /* Laptop Browser Desktop Height (e.g. 1280x610, 1366x660 with Chrome tabs + bookmarks + taskbar!) */
+    /* Desktop Laptop Short Height (1280x610, 1366x660 with Chrome tabs + bookmarks + taskbar) */
     body:not(.is-mobile-ui).is-med-h .tome-stage { height: min(580px, calc(var(--app-h, 100dvh) - 22px)); max-height: calc(var(--app-h, 100dvh) - 22px); }
     body:not(.is-mobile-ui).is-med-h .tome-wheel-stage { min-height: 290px; transform: scale(0.84); }
     body:not(.is-mobile-ui).is-med-h .tome-preview-frame { height: 136px; }
     body:not(.is-mobile-ui).is-med-h .depart-panel { height: min(580px, calc(var(--app-h, 100dvh) - 22px)); }
 
-    /* Universal Narrow-Viewport Modal Grid Collapse (zero horizontal overflow on ANY phone!) */
     @media (max-width: 680px) {
       .save-slot-grid, .shop-cols, .stash-body, .kb-cols,
       .guide-grid-2, .camp-cols, .merc-grid, .bm-shelf-grid {
         grid-template-columns: 1fr !important;
       }
       .stash-grid-clean { grid-template-columns: repeat(auto-fill, 48px); grid-auto-rows: 48px; }
-      .chest-win { width: calc(100vw - 16px); bottom: 78px; }
-      .chest-grid { grid-template-columns: repeat(5, 44px); gap: 5px; }
-      .chest-grid .ds-slot { width: 44px; height: 44px; }
     }
   </style>
 </head>
@@ -3117,30 +3269,39 @@
       <button class="dx-orbit-btn" id="btn-raid-keybinds" style="top:92px;left:12px" title="按键设置">键</button>
       <span class="hidden-meta" id="hud-bag-badge">0</span>
 
-      <div class="dx-shichen-ring-wrap" id="minimap-box" title="点击展开沧州大舆图 (M)">
-        <div class="minimap-lens"><canvas id="minimap-canvas"></canvas></div>
-        <svg class="dx-shichen-svg" viewBox="0 0 144 144">
-          <circle cx="72" cy="72" r="70" fill="none" stroke="#1b1714" stroke-width="4" />
-          <circle cx="72" cy="72" r="61" fill="none" stroke="#e5d7b8" stroke-width="14" />
-          <circle cx="72" cy="72" r="68.5" fill="none" stroke="#b5975c" stroke-width="1.8" />
-          <circle cx="72" cy="72" r="54" fill="none" stroke="#6b5432" stroke-width="1.4" />
-          <!-- Blizzard Lockout Progress Arc -->
-          <circle id="blizzard-arc" cx="72" cy="72" r="68.5" fill="none" stroke="#c94032" stroke-width="3.2" stroke-dasharray="430" stroke-dashoffset="430" transform="rotate(-90 72 72)" />
-          <g fill="#2b2014" font-size="8.5" font-weight="800" text-anchor="middle" dominant-baseline="middle">
-            <text x="72" y="12">子</text><text x="102" y="20">丑</text><text x="124" y="42">寅</text>
-            <text x="132" y="72">卯</text><text x="124" y="102">辰</text><text x="102" y="124">巳</text>
-            <text x="72" y="132">午</text><text x="42" y="124">未</text><text x="20" y="102">申</text>
-            <text x="12" y="72">酉</text><text x="20" y="42">戌</text><text x="42" y="20">亥</text>
-          </g>
-          <g id="clock-hand" transform="rotate(0 72 72)"><circle cx="72" cy="4" r="3" fill="#e64838" stroke="#fff2cc" stroke-width="1" /></g>
-        </svg>
+      <div class="tr-radar-col">
+        <div class="dx-shichen-ring-wrap" id="minimap-box" title="点击展开沧州大舆图 (M)">
+          <div class="minimap-lens"><canvas id="minimap-canvas"></canvas></div>
+          <svg class="dx-shichen-svg" viewBox="0 0 144 144">
+            <circle cx="72" cy="72" r="70" fill="none" stroke="#1b1714" stroke-width="4" />
+            <circle cx="72" cy="72" r="61" fill="none" stroke="#e5d7b8" stroke-width="14" />
+            <circle cx="72" cy="72" r="68.5" fill="none" stroke="#b5975c" stroke-width="1.8" />
+            <circle cx="72" cy="72" r="54" fill="none" stroke="#6b5432" stroke-width="1.4" />
+            <!-- Blizzard Lockout Progress Arc -->
+            <circle id="blizzard-arc" cx="72" cy="72" r="68.5" fill="none" stroke="#c94032" stroke-width="3.2" stroke-dasharray="430" stroke-dashoffset="430" transform="rotate(-90 72 72)" />
+            <g fill="#2b2014" font-size="8.5" font-weight="800" text-anchor="middle" dominant-baseline="middle">
+              <text x="72" y="12">子</text><text x="102" y="20">丑</text><text x="124" y="42">寅</text>
+              <text x="132" y="72">卯</text><text x="124" y="102">辰</text><text x="102" y="124">巳</text>
+              <text x="72" y="132">午</text><text x="42" y="124">未</text><text x="20" y="102">申</text>
+              <text x="12" y="72">酉</text><text x="20" y="42">戌</text><text x="42" y="20">亥</text>
+            </g>
+            <g id="clock-hand" transform="rotate(0 72 72)"><circle cx="72" cy="4" r="3" fill="#e64838" stroke="#fff2cc" stroke-width="1" /></g>
+          </svg>
+        </div>
+
+        <div class="raid-lockout-pill" id="raid-lockout-row" title="封关倒计时 · 超时未撤将迷失雪原">
+          <span id="hud-lockout-lbl">暴雪封山</span>
+          <span id="hud-countdown" style="color:#f5c066;font-variant-numeric:tabular-nums">09:00</span>
+        </div>
+        <div class="convoy-pill" id="convoy-pill"><span>纲</span><span id="convoy-status-txt">生辰纲行进中</span></div>
       </div>
 
-      <div class="raid-lockout-pill" id="raid-lockout-row" title="封关倒计时 · 超时未撤将迷失雪原">
-        <span id="hud-lockout-lbl">暴雪封山</span>
-        <span id="hud-countdown" style="color:#f5c066;font-variant-numeric:tabular-nums">09:00</span>
+      <!-- Mobile-Only Diablo Immortal 2-Icon Vertical Rail -->
+      <div class="mob-tr-rail" id="mob-tr-rail">
+        <button type="button" class="mob-tr-btn" id="mob-btn-menu-tr" title="系统菜单">≡</button>
+        <button type="button" class="mob-tr-btn" id="mob-btn-bag-tr" title="行囊与武学">囊<span class="mob-bag-badge" id="mob-bag-badge"></span></button>
       </div>
-      <div class="convoy-pill" id="convoy-pill"><span>纲</span><span id="convoy-status-txt">生辰纲行进中</span></div>
+
       <span class="hidden-meta" id="hud-phase">残阳</span>
       <span class="hidden-meta" id="hud-clock">06:30</span>
 
@@ -3184,10 +3345,10 @@
     <div class="dx-home-top-plaque">
       <span class="dx-home-name">梁山聚义寨</span>
       <div class="dx-home-res">
-        <span><img id="chud-ico-silver" class="px-icon" alt="" />纹银 <b id="chud-silver">360</b></span>
-        <span><img id="chud-ico-timber" class="px-icon" alt="" />杉木 <b id="chud-timber">3</b></span>
-        <span><img id="chud-ico-iron" class="px-icon" alt="" />精铁 <b id="chud-iron">2</b></span>
-        <span><img id="chud-ico-herb" class="px-icon" alt="" />草药 <b id="chud-herb">2</b></span>
+        <span><img id="chud-ico-silver" class="px-icon" alt="" /><em class="res-lbl">纹银 </em><b id="chud-silver">360</b></span>
+        <span><img id="chud-ico-timber" class="px-icon" alt="" /><em class="res-lbl">杉木 </em><b id="chud-timber">3</b></span>
+        <span><img id="chud-ico-iron" class="px-icon" alt="" /><em class="res-lbl">精铁 </em><b id="chud-iron">2</b></span>
+        <span><img id="chud-ico-herb" class="px-icon" alt="" /><em class="res-lbl">草药 </em><b id="chud-herb">2</b></span>
         <span style="color:#8ff0b0;padding-left:6px;border-left:1px solid rgba(191,162,106,0.35)">流民 <b id="chud-refugees" style="color:#a4ffbf">3/6</b></span>
       </div>
     </div>
@@ -3202,6 +3363,18 @@
 
     <button class="dx-market-ghost-btn" id="btn-chud-blackmarket" title="前往主城东侧独立场景【梁山鬼市 · 暗坊】">赴黑市 ▸</button>
     <button class="dx-depart-plaque" id="btn-chud-depart" title="打开北宋山河大舆图出征 (G)">踏雪出征 ▸</button>
+
+    <!-- Mobile-Only Native Stronghold Controls (Hero's Adventure Mobile exact pattern!) -->
+    <div class="mob-camp-tr" id="mob-camp-tr">
+      <button type="button" class="mob-camp-chip" id="mob-camp-market">黑市</button>
+      <button type="button" class="mob-camp-chip menu" id="mob-camp-menu">≡</button>
+    </div>
+    <div class="mob-camp-rail" id="mob-camp-rail">
+      <button type="button" class="mob-rail-btn" id="mob-camp-build"><span>堂</span><span>建寨</span></button>
+      <button type="button" class="mob-rail-btn" id="mob-camp-skills"><span>武</span><span>武学</span></button>
+      <button type="button" class="mob-rail-btn" id="mob-camp-stash"><span>库</span><span>私库</span></button>
+    </div>
+    <button type="button" class="mob-camp-depart" id="mob-camp-depart">出征 ▸</button>
 
     <div class="dx-home-bottom">
       <div class="dx-home-dock-left" id="camp-dock-bld"></div>
@@ -3245,6 +3418,7 @@
       </div>
       <button class="brush-close-btn" id="btn-close-pd" title="关闭 (Esc)"></button>
     </div>
+    <div class="pd-mob-tabs" id="pd-mob-tabs"></div>
     <div class="pd-body" id="pd-body"></div>
     <div class="pd-foot">
       <span id="pd-foot-tip"></span>

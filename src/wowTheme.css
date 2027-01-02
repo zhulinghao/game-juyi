@@ -195,20 +195,46 @@ body.art-wow .dx-fac-banner {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
 }
 
-/* Mobile Touch Controls in WoW Gilded-Bronze Style */
+/* Mobile Touch Controls & Native Sheets in WoW Gilded-Bronze Style */
+body.art-wow.is-mobile-ui .dx-top-strip {
+  background: linear-gradient(180deg, rgba(46, 36, 26, 0.86) 0%, rgba(18, 14, 10, 0.90) 100%);
+  border: 1.8px solid #080605;
+  box-shadow: inset 0 0 0 1px #9c783e, 0 4px 14px rgba(0, 0, 0, 0.72);
+  padding: 4px 9px 7px 5px;
+}
+body.art-wow.is-mobile-ui .wow-hero-medallion { width: 26px; height: 26px; border-width: 1.8px; box-shadow: 0 0 0 1.4px #d8a846; }
+body.art-wow.is-mobile-ui .minimap-lens {
+  border: 2px solid #080605;
+  box-shadow: 0 0 0 2px #c49844, 0 4px 14px rgba(0, 0, 0, 0.80);
+}
+body.art-wow .mob-tr-btn,
+body.art-wow .mob-rail-btn,
+body.art-wow .mob-camp-chip.menu {
+  background: linear-gradient(180deg, #3c2e22 0%, #19130e 100%);
+  border: 1.8px solid #080605;
+  box-shadow: inset 0 0 0 1px #b08844, 0 4px 12px rgba(0, 0, 0, 0.76);
+  color: #ffe69c;
+}
+body.art-wow .mob-camp-depart {
+  background: linear-gradient(180deg, #eab84a 0%, #a46818 65%, #72430c 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 244, 196, 0.65), 0 0 0 1.5px #d4a64c, 0 6px 18px rgba(0, 0, 0, 0.86);
+}
 body.art-wow .mob-joy-base {
-  background: radial-gradient(circle, rgba(22, 26, 38, 0.38), rgba(10, 12, 18, 0.76));
-  border: 2.5px solid #080605;
-  box-shadow: inset 0 0 0 1.5px rgba(222, 178, 92, 0.62), 0 6px 18px rgba(0, 0, 0, 0.78);
+  background: radial-gradient(circle, rgba(220, 190, 130, 0.05), rgba(10, 12, 18, 0.28));
+  border-color: rgba(226, 184, 96, 0.36);
+}
+body.art-wow .mob-joy-base.active {
+  background: radial-gradient(circle, rgba(24, 28, 42, 0.36), rgba(10, 12, 18, 0.68));
+  border-color: #e6b850;
 }
 body.art-wow .mob-joy-knob {
-  background: radial-gradient(circle at 35% 30%, #f5c85a, #945e16);
+  background: radial-gradient(circle at 35% 30%, rgba(245, 200, 90, 0.86), rgba(148, 94, 22, 0.80));
 }
 body.art-wow .mob-btn {
-  border: 2.5px solid #080605;
-  box-shadow: inset 0 0 0 1.5px #d4a64c, 0 6px 16px rgba(0, 0, 0, 0.84);
+  border: 2px solid #080605;
+  box-shadow: inset 0 0 0 1.5px #d4a64c, 0 5px 14px rgba(0, 0, 0, 0.82);
 }
 body.art-wow .mob-attack {
   background: radial-gradient(circle at 35% 30%, #d8442e 0%, #841b12 68%, #4a0c08 100%);
-  box-shadow: 0 0 0 2px #ffd100, 0 0 18px rgba(255, 200, 60, 0.45), 0 6px 18px rgba(0, 0, 0, 0.88);
+  box-shadow: 0 0 0 2px #ffd100, 0 0 16px rgba(255, 200, 60, 0.42), 0 5px 16px rgba(0, 0, 0, 0.88);
 }

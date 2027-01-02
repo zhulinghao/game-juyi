@@ -260,11 +260,13 @@ export class CampaignWorldMapRenderer {
     }
 
     const hitNode = (px, py, w, h) => {
+      const isMob = document.body.classList.contains('is-mobile-ui')
       let best = null
-      let bestD = 40
+      let bestD = isMob ? 52 : 40
       for (const n of CAMPAIGN_NODES) {
         const d = Math.hypot(n.x * w - px, n.y * h - py)
-        const hitR = n.kind === 'vision' ? 40 : n.kind === 'home' ? 38 : 34
+        const baseR = n.kind === 'vision' ? 40 : n.kind === 'home' ? 38 : 34
+        const hitR = isMob ? baseR + 14 : baseR
         if (d < hitR && d < bestD) { bestD = d; best = n }
       }
       return best
@@ -297,8 +299,8 @@ export class CampaignWorldMapRenderer {
 
   syncSize() {
     const rect = this.canvas.getBoundingClientRect()
-    const w = Math.max(560, Math.round(rect.width || 1140))
-    const h = Math.max(380, Math.round(rect.height || 640))
+    const w = Math.max(240, Math.round(rect.width || 1140))
+    const h = Math.max(180, Math.round(rect.height || 640))
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     if (this.width !== w || this.height !== h || this.dpr !== dpr) {
       this.width = w
@@ -764,18 +766,22 @@ export class CampaignWorldMapRenderer {
   }
 
   _drawNodeLabel(ctx, ox, oy, text, fg, bg, highlight) {
-    ctx.font = '800 11.5px "Noto Serif SC", "Microsoft YaHei", sans-serif'
-    const tw = ctx.measureText(text).width
-    const padX = 10
+    const compact = this.width < 520 || this.height < 360
+    const showTxt = compact ? text.replace(/ · .*$/, '') : text
+    ctx.font = compact
+      ? '800 10px "Noto Serif SC", "Microsoft YaHei", sans-serif'
+      : '800 11.5px "Noto Serif SC", "Microsoft YaHei", sans-serif'
+    const tw = ctx.measureText(showTxt).width
+    const padX = compact ? 6 : 10
     const boxW = tw + padX * 2
-    const boxH = 22
+    const boxH = compact ? 18 : 22
     const x0 = ox - boxW * 0.5
     const y0 = oy - boxH * 0.5
 
     // Thick hand-inked dark comic outline plaque matching Dark Martial Grimoire!
     ctx.fillStyle = bg
     ctx.strokeStyle = '#090605'
-    ctx.lineWidth = 3.2
+    ctx.lineWidth = compact ? 2.4 : 3.2
     ctx.fillRect(x0, y0, boxW, boxH)
     ctx.strokeRect(x0, y0, boxW, boxH)
 
@@ -785,10 +791,11 @@ export class CampaignWorldMapRenderer {
 
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center'
     ctx.fillStyle = fg
-    ctx.fillText(text, ox, oy + 0.5)
+    ctx.fillText(showTxt, ox, oy + 0.5)
   }
 
   _drawCartouche(ctx, W, H) {
+    if (document.body.classList.contains('is-mobile-ui') || W < 540 || H < 420) return
     ctx.save()
     ctx.fillStyle = 'rgba(18, 14, 11, 0.88)'
     ctx.strokeStyle = '#090605'
