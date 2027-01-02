@@ -27,9 +27,9 @@ function detectMobile() {
     if (q === '1') return true
     if (q === '0') return false
   } catch { /* ignore */ }
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-  const narrow = Math.min(window.innerWidth, window.innerHeight) <= 560 && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0)
-  return Boolean(coarse || narrow)
+  const primaryCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+  const noHoverTouch = window.matchMedia && window.matchMedia('(hover: none)').matches && (navigator.maxTouchPoints || 0) > 0
+  return Boolean(primaryCoarse || noHoverTouch)
 }
 
 function createFreshState() {
@@ -66,8 +66,20 @@ function bootWowGame() {
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)) } catch {} }
 
   let isMobile = detectMobile()
-  const applyMobileClass = () => document.body.classList.toggle('is-mobile', isMobile)
-  applyMobileClass()
+  let manualMobileOverride = null
+  const applyViewportClasses = () => {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    if (manualMobileOverride === null) isMobile = detectMobile()
+    document.body.classList.toggle('is-mobile', isMobile)
+    document.body.classList.toggle('is-portrait', h > w)
+    document.body.classList.toggle('is-short-h', h <= 450)
+    document.body.classList.toggle('is-compact-w', w <= 740)
+    document.body.classList.toggle('is-xs-w', w <= 430)
+    document.body.classList.toggle('is-tablet', isMobile && Math.min(w, h) >= 600 && Math.max(w, h) <= 1366)
+  }
+  applyViewportClasses()
+  const applyMobileClass = applyViewportClasses
 
   // =========================================================================
   // 1. HIGH-RES SMOOTH ANTIALIASED WOW THREE.JS RENDERER & LIGHTING
@@ -83,7 +95,11 @@ function bootWowGame() {
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog('#364d68', 68, 215)
 
-  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.3, 380)
+  const computeResponsiveFov = () => {
+    const asp = window.innerWidth / Math.max(1, window.innerHeight)
+    return asp < 0.75 ? 68 : asp < 1.15 ? 60 : 54
+  }
+  const camera = new THREE.PerspectiveCamera(computeResponsiveFov(), window.innerWidth / Math.max(1, window.innerHeight), 0.3, 380)
 
   const hemiLight = new THREE.HemisphereLight('#c4dcff', '#7d664e', 1.12)
   scene.add(hemiLight)
@@ -1304,7 +1320,8 @@ function bootWowGame() {
   document.getElementById('btn-mm-mob').addEventListener('click', (e) => {
     e.stopPropagation()
     isMobile = !isMobile
-    applyMobileClass()
+    manualMobileOverride = isMobile
+    applyViewportClasses()
     showToast(isMobile ? '已切换移动端触控轮盘模式' : '已切换桌面键鼠动作条模式', 1.8)
   })
   document.getElementById('btn-mm-mute').addEventListener('click', (e) => {
@@ -1692,11 +1709,16 @@ function bootWowGame() {
     if (e.touches.length === 0) touchCam.active = false
   }, { passive: true })
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight
+  const handleViewportResize = () => {
+    applyViewportClasses()
+    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight)
+    camera.fov = computeResponsiveFov()
     camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2))
     renderer.setSize(window.innerWidth, window.innerHeight)
-  })
+  }
+  window.addEventListener('resize', handleViewportResize)
+  window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 80))
 
   // =========================================================================
   // 11. MAIN 60FPS WOW SIMULATION & ANIMATION LOOP
@@ -2166,7 +2188,12 @@ function bootWowGame() {
       if (n) openQuestDialogForNpc(n)
     },
     closeModal,
-    setMobile(on) { isMobile = Boolean(on); applyMobileClass() },
+    setMobile(on) {
+      manualMobileOverride = Boolean(on)
+      isMobile = Boolean(on)
+      applyViewportClasses()
+    },
+    refreshViewport: handleViewportResize,
     teleport(x, z) {
       hero.pos.set(x, getWowTerrainHeight(x, z), z)
       partyAllies.forEach((al, idx) => al.pos.set(x + (idx === 0 ? -2.4 : 2.4), getWowTerrainHeight(x, z), z + 2.2))

@@ -54,9 +54,15 @@ export class PixelRenderer {
   }
 
   _initRenderTargets(viewW, viewH) {
-    const aspect = Math.max(0.5, viewW / Math.max(1, viewH))
-    this.lowH = this.pixelHeight
-    this.lowW = Math.max(160, Math.round(this.lowH * aspect))
+    const aspect = Math.max(0.35, viewW / Math.max(1, viewH))
+    if (aspect < 1.0) {
+      // Portrait screens: keep crisp HD-2D density with true aspect ratio (zero horizontal stretch!)
+      this.lowW = Math.max(200, Math.round(this.pixelHeight * 0.82))
+      this.lowH = Math.max(this.pixelHeight, Math.round(this.lowW / aspect))
+    } else {
+      this.lowH = this.pixelHeight
+      this.lowW = Math.max(200, Math.round(this.lowH * aspect))
+    }
     this.padW = this.lowW + 2
     this.padH = this.lowH + 2
 
@@ -417,7 +423,8 @@ export class PixelRenderer {
 
   updateCamera(targetPos, yaw, pitch, zoomHeight, shakeOffset) {
     const aspect = this.padW / this.padH
-    const frustumH = zoomHeight * (this.padH / this.lowH)
+    const portraitBoost = aspect < 1.0 ? Math.min(1.72, 1.0 + (1.0 - aspect) * 1.25) : 1.0
+    const frustumH = zoomHeight * portraitBoost * (this.padH / this.lowH)
     const frustumW = frustumH * aspect
 
     this.camera.left = -frustumW * 0.5

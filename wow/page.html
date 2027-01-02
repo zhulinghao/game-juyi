@@ -19,7 +19,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
+      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
       background: #0c1320; color: #f4ecda; font-family: var(--font-ui);
     }
     #wow-canvas {
@@ -418,7 +418,7 @@
     }
     .wow-modal-bg.open { opacity: 1; visibility: visible; pointer-events: auto; }
     .wow-win {
-      width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column;
+      width: min(560px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); display: flex; flex-direction: column;
       background: linear-gradient(180deg, #27201a 0%, #16120f 100%);
       border: 3px solid #090705; border-radius: 7px;
       box-shadow: inset 0 0 0 2px #8a6a3c, 0 24px 60px rgba(0, 0, 0, 0.92);
@@ -492,45 +492,65 @@
     }
 
     /* =====================================================================
-       MOBILE TOUCH CONTROLS (CURVED WOW-MOBILE ACTION WHEEL + LEFT JOYSTICK)
+       MOBILE & TABLET FULL-RESOLUTION ADAPTIVE TOUCH CONTROLS
+       (Portrait 360x800/390x844/430x932 · Small Landscape 667x375 · Modern 844x390 · Tablet 768x1024/1024x768)
        ===================================================================== */
     .wow-mob-layer { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none; }
     body.is-mobile .wow-mob-layer { display: block; }
-    body.is-mobile .wow-bottom-dock { display: none; }
+    /* Keep WoW Cast Bar visible on mobile while swapping desktop action bar for touch wheel! */
+    body.is-mobile .wow-action-stage { display: none; }
+    body.is-mobile .wow-bottom-dock {
+      bottom: calc(56px + env(safe-area-inset-bottom));
+      z-index: 24;
+    }
+    body.is-mobile .wow-castbar { width: min(240px, 60vw); height: 20px; }
+
+    /* Default Mobile Landscape (e.g. 844x390, 932x430) */
     body.is-mobile .wow-micro-bar {
       top: auto; bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; right: auto;
       transform: translateX(-50%) scale(0.86); transform-origin: bottom center;
-      gap: 4px; padding: 4px 6px;
+      gap: 4px; padding: 4px 6px; max-width: calc(100vw - 16px);
     }
     body.is-mobile .wow-micro-btn { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
     body.is-mobile .wm-hk { display: none; }
-    body.is-mobile .wow-zone-banner { top: 12%; }
-    body.is-mobile .wzb-main { font-size: 21px; letter-spacing: 2px; white-space: nowrap; }
+    body.is-mobile .wow-zone-banner { top: 12%; max-width: calc(100vw - 24px); }
+    body.is-mobile .wzb-main { font-size: clamp(18px, 3.2vw, 23px); letter-spacing: 2px; white-space: nowrap; }
     body.is-mobile .wzb-sub { font-size: 11px; letter-spacing: 1px; }
-    body.is-mobile .wow-unit-row { transform: scale(0.76); transform-origin: top left; gap: 10px; }
-    body.is-mobile .wow-party-col { transform: scale(0.76); transform-origin: top left; top: 76px; }
-    body.is-mobile .wow-tr-wrap { transform: scale(0.74); transform-origin: top right; }
+    body.is-mobile .wow-toast { max-width: calc(100vw - 24px); font-size: 12px; padding: 5px 14px; text-align: center; }
+    body.is-mobile .wow-unit-row {
+      top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+      transform: scale(0.76); transform-origin: top left; gap: 10px;
+    }
+    body.is-mobile .wow-party-col {
+      left: max(8px, env(safe-area-inset-left)); top: 72px;
+      transform: scale(0.76); transform-origin: top left;
+    }
+    body.is-mobile .wow-tr-wrap {
+      top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+      transform: scale(0.74); transform-origin: top right;
+    }
     body.is-mobile .wow-qtracker { display: none; }
 
     .wm-joy-zone {
-      position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
-      width: 148px; height: 148px; pointer-events: auto; touch-action: none;
+      position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom));
+      width: 140px; height: 140px; pointer-events: auto; touch-action: none;
       display: flex; align-items: center; justify-content: center;
     }
     .wm-joy-base {
-      position: relative; width: 116px; height: 116px; border-radius: 50%;
+      position: relative; width: 112px; height: 112px; border-radius: 50%;
       background: radial-gradient(circle, rgba(22, 26, 36, 0.36), rgba(10, 12, 18, 0.72));
       border: 2.5px solid #090705; box-shadow: inset 0 0 0 1.5px rgba(212, 172, 92, 0.55), 0 6px 18px rgba(0, 0, 0, 0.72);
     }
     .wm-joy-knob {
       position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: 46px; height: 46px; border-radius: 50%;
+      width: 44px; height: 44px; border-radius: 50%;
       background: radial-gradient(circle at 35% 30%, #f0c252, #925e18);
       border: 2.5px solid #090705; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
     }
     .wm-wheel {
-      position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+      position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
       width: 236px; height: 224px; pointer-events: none;
+      transform-origin: bottom right;
     }
     .wm-btn {
       position: absolute; pointer-events: auto; touch-action: none;
@@ -558,6 +578,83 @@
       display: none;
     }
     .wm-btn-interact.show { display: flex; }
+
+    /* Small Phone Landscape (e.g. iPhone SE 667x375, Android 640x360) */
+    body.is-mobile.is-short-h.is-compact-w .wow-unit-row { transform: scale(0.66); gap: 8px; }
+    body.is-mobile.is-short-h.is-compact-w .wow-party-col { top: 62px; transform: scale(0.66); }
+    body.is-mobile.is-short-h.is-compact-w .wow-tr-wrap { transform: scale(0.66); }
+    body.is-mobile.is-short-h.is-compact-w .wm-joy-zone { left: max(6px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 116px; height: 116px; }
+    body.is-mobile.is-short-h.is-compact-w .wm-joy-base { width: 96px; height: 96px; }
+    body.is-mobile.is-short-h.is-compact-w .wm-joy-knob { width: 38px; height: 38px; }
+    body.is-mobile.is-short-h.is-compact-w .wm-wheel { right: max(6px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); transform: scale(0.78); }
+    body.is-mobile.is-short-h.is-compact-w .wow-micro-bar { transform: translateX(-50%) scale(0.76); bottom: max(4px, env(safe-area-inset-bottom)); }
+
+    /* Portrait Phones (360x800, 375x667, 390x844, 430x932) — ZERO OVERLAP VERTICAL STACK! */
+    body.is-mobile.is-portrait.is-compact-w .wow-unit-row {
+      flex-direction: column; gap: 6px;
+      transform: scale(0.74); transform-origin: top left;
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-party-col {
+      top: calc(122px + env(safe-area-inset-top));
+      transform: scale(0.72); transform-origin: top left;
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-tr-wrap {
+      transform: scale(0.68); transform-origin: top right;
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-zone-banner { top: 20%; }
+    body.is-mobile.is-portrait.is-compact-w .wzb-main { font-size: clamp(18px, 5.2vw, 24px); letter-spacing: 1.5px; }
+    body.is-mobile.is-portrait.is-compact-w .wow-micro-bar {
+      left: 50%; right: auto; bottom: max(8px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); width: min(344px, calc(100vw - 14px));
+      justify-content: space-between; gap: 4px; padding: 5px 6px;
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-micro-btn { flex: 1; text-align: center; padding: 5px 2px; font-size: 11px; }
+    body.is-mobile.is-portrait.is-compact-w .wm-joy-zone {
+      left: max(6px, env(safe-area-inset-left));
+      bottom: calc(52px + env(safe-area-inset-bottom));
+      width: 118px; height: 118px;
+    }
+    body.is-mobile.is-portrait.is-compact-w .wm-joy-base { width: 98px; height: 98px; }
+    body.is-mobile.is-portrait.is-compact-w .wm-joy-knob { width: 40px; height: 40px; }
+    body.is-mobile.is-portrait.is-compact-w .wm-wheel {
+      right: max(6px, env(safe-area-inset-right));
+      bottom: calc(50px + env(safe-area-inset-bottom));
+      transform: scale(0.76);
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-bottom-dock {
+      bottom: calc(230px + env(safe-area-inset-bottom));
+    }
+    body.is-mobile.is-portrait.is-compact-w .wow-map-pin { font-size: 9.5px; padding: 2px 5px; border-width: 1.5px; }
+    body.is-mobile.is-portrait.is-compact-w .wow-item-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+
+    /* Tablet Portrait & Landscape (768x1024, 1024x768) */
+    body.is-mobile.is-tablet .wow-unit-row { transform: scale(0.88); gap: 12px; }
+    body.is-mobile.is-tablet .wow-party-col { top: 88px; transform: scale(0.88); }
+    body.is-mobile.is-tablet .wow-tr-wrap { transform: scale(0.86); }
+    body.is-mobile.is-tablet .wow-qtracker { display: block; width: 196px; }
+    body.is-mobile.is-tablet .wm-joy-zone { left: 20px; bottom: 22px; width: 148px; height: 148px; }
+    body.is-mobile.is-tablet .wm-wheel { right: 20px; bottom: 22px; transform: scale(0.95); }
+    body.is-mobile.is-tablet .wow-micro-bar { bottom: 14px; transform: translateX(-50%) scale(0.96); }
+    body.is-mobile.is-tablet .wow-bottom-dock { bottom: 72px; }
+
+    /* Non-touch Desktop Medium/Narrow Window Graceful Adaptation (zero overlap on 1280x720 & smaller!) */
+    @media (max-width: 1440px) {
+      body:not(.is-mobile) .wow-bottom-dock { transform: translateX(-50%) scale(0.84); transform-origin: bottom center; }
+      body:not(.is-mobile) .wow-micro-bar { transform: scale(0.84); transform-origin: bottom right; }
+    }
+    @media (max-width: 1120px) {
+      body:not(.is-mobile) .wow-endcap { display: none; }
+      body:not(.is-mobile) .wow-bottom-dock { transform: translateX(-50%) scale(0.76); transform-origin: bottom center; }
+      body:not(.is-mobile) .wow-micro-bar { transform: scale(0.76); transform-origin: bottom right; }
+    }
+    @media (max-width: 720px) {
+      .wow-win-title { font-size: 16px; }
+      .wow-win-body { padding: 10px 12px; gap: 8px; }
+      .wow-parch { padding: 10px 12px; font-size: 12.5px; }
+      body:not(.is-mobile) .wow-endcap { display: none; }
+      body:not(.is-mobile) .wow-unit-row { flex-direction: column; transform: scale(0.78); transform-origin: top left; }
+      body:not(.is-mobile) .wow-tr-wrap { transform: scale(0.72); transform-origin: top right; }
+    }
   </style>
 </head>
 <body>

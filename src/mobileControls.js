@@ -12,9 +12,9 @@ export function detectMobileTouchDevice() {
     if (qs.get('mobile') === '1') return true
     if (qs.get('mobile') === '0') return false
   } catch { /* ignore */ }
-  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-  const narrow = Math.min(window.innerWidth, window.innerHeight) <= 560 && ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0)
-  return Boolean(coarse || narrow)
+  const primaryCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+  const noHoverTouch = window.matchMedia && window.matchMedia('(hover: none)').matches && (navigator.maxTouchPoints || 0) > 0
+  return Boolean(primaryCoarse || noHoverTouch)
 }
 
 export function createMobileControls({
@@ -76,7 +76,10 @@ export function createMobileControls({
   const interactLbl = root.querySelector('#mob-interact-lbl')
   const btnStealth = root.querySelector('#mob-btn-stealth')
 
-  const MAX_R = 46
+  function getMaxJoyRadius() {
+    const w = joyBase.getBoundingClientRect().width
+    return Math.max(30, Math.min(50, w * 0.40))
+  }
 
   function resetJoy() {
     joyState.active = false
@@ -89,24 +92,25 @@ export function createMobileControls({
   }
 
   function updateJoy(cx, cy) {
+    const maxR = getMaxJoyRadius()
     const dx = cx - joyState.originX
     const dy = cy - joyState.originY
     const dist = Math.hypot(dx, dy)
-    const clamped = Math.min(MAX_R, dist)
+    const clamped = Math.min(maxR, dist)
     const ang = Math.atan2(dy, dx)
     const kx = Math.cos(ang) * clamped
     const ky = Math.sin(ang) * clamped
     joyKnob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`
-    if (dist < 8) {
+    if (dist < 7) {
       joyState.x = 0
       joyState.z = 0
       joyState.sprint = false
       joyBase.classList.remove('sprinting')
     } else {
-      const mag = Math.min(1, dist / MAX_R)
+      const mag = Math.min(1, dist / maxR)
       joyState.x = Math.cos(ang) * mag
       joyState.z = Math.sin(ang) * mag
-      joyState.sprint = dist >= MAX_R * 0.86
+      joyState.sprint = dist >= maxR * 0.85
       joyBase.classList.toggle('sprinting', joyState.sprint)
     }
   }
@@ -240,21 +244,34 @@ export function createMobileControls({
     canvas.addEventListener('touchcancel', endCam, { passive: true })
   }
 
-  function applyEnabledClass() {
+  let manualOverride = null
+  function syncViewportClasses() {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    if (manualOverride === null) enabled = detectMobileTouchDevice()
     document.body.classList.toggle('is-mobile-ui', enabled)
+    document.body.classList.toggle('is-portrait', h > w)
+    document.body.classList.toggle('is-short-h', h <= 450)
+    document.body.classList.toggle('is-compact-w', w <= 740)
+    document.body.classList.toggle('is-xs-w', w <= 430)
+    document.body.classList.toggle('is-tablet', enabled && Math.min(w, h) >= 600 && Math.max(w, h) <= 1366)
     if (!enabled) resetJoy()
   }
-  applyEnabledClass()
+  syncViewportClasses()
+  window.addEventListener('resize', syncViewportClasses)
+  window.addEventListener('orientationchange', () => setTimeout(syncViewportClasses, 80))
 
   return {
     isEnabled: () => enabled,
     setEnabled(v) {
+      manualOverride = Boolean(v)
       enabled = Boolean(v)
-      applyEnabledClass()
+      syncViewportClasses()
     },
     toggle() {
       enabled = !enabled
-      applyEnabledClass()
+      manualOverride = enabled
+      syncViewportClasses()
       return enabled
     },
     getMoveVector() {
@@ -268,6 +285,9 @@ export function createMobileControls({
         return
       }
       const inRaid = sceneMode === 'raid'
+      root.classList.toggle('is-camp-mode', !inRaid)
+      btnAtk.style.display = inRaid ? 'flex' : 'none'
+      btnDodge.style.display = inRaid ? 'flex' : 'none'
       btnGuard.style.display = inRaid ? 'flex' : 'none'
       btnStealth.style.display = inRaid ? 'flex' : 'none'
       btnStealth.classList.toggle('active', Boolean(stealthOn))
