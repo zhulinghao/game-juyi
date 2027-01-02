@@ -1763,19 +1763,31 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
   addFenceSpan(-5.5, -33.5, 6.8, -32.5, 1.45)
 
   // 4. Diegetic 3D Snow-Trail Chevrons + Stage-Scoped Crisp Ground Callouts!
-  addGroundDecal('move', 0, 1, 0, 28.4, 2.7, 0, '#f5d988', (k) => ({
+  addGroundDecal('move', 0, 1, 0, 28.4, 2.7, 0, '#f5d988', (k) => (k.isMobile ? {
+    title: '搜刮暖炉木箱',
+    sub: '走近木箱点【搜刮】取走物资',
+  } : {
     title: `${k.move} 移动 · ${k.sprint} 疾跑`,
     sub: `走近暖炉木箱按 [${k.interact}] 搜刮`,
   }))
-  addGroundDecal('loot', 0, 1, -3.0, 22.8, 2.5, 0, '#84f2d2', (k) => ({
+  addGroundDecal('loot', 0, 1, -3.0, 22.8, 2.5, 0, '#84f2d2', (k) => (k.isMobile ? {
+    title: '搜箱 → 锁入暗袋',
+    sub: '玉佩锁入暗袋即可开启前栅',
+  } : {
     title: `[${k.interact}] 搜箱 → [${k.inv}] 锁暗袋`,
     sub: '羊脂玉佩锁入最右暗袋即开前栅',
   }))
-  addGroundDecal('dodge', 2, 2, 0, 13.4, 2.8, 0, '#fae088', (k) => ({
+  addGroundDecal('dodge', 2, 2, 0, 13.4, 2.8, 0, '#fae088', (k) => (k.isMobile ? {
+    title: '【滚】翻滚闪避',
+    sub: '翻滚一次即可降下演武横栏',
+  } : {
     title: `[${k.dodge}] 翻滚闪避`,
     sub: '翻滚一次即可降下演武横栏',
   }))
-  addGroundDecal('combat', 3, 3, 0, 5.2, 2.8, 0, '#ffad7a', (k) => ({
+  addGroundDecal('combat', 3, 3, 0, 5.2, 2.8, 0, '#ffad7a', (k) => (k.isMobile ? {
+    title: '【潜】潜行 · 【斩】挥击 · 绝学',
+    sub: '长按【挡】格挡 · 放倒两贼开启北门',
+  } : {
     title: `[${k.stealth}] 潜行背刺 · 左键挥斩 · [${k.skill1}] 绝学`,
     sub: '右键格挡 · 放倒两贼开启北门',
   }))
@@ -1791,7 +1803,10 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
     title: '北后门潜入金库',
     sub: '避开正门守卫无声开库 · 额外赏 150 银',
   }))
-  addGroundDecal('extract', 5, 5, 0, -24.8, 2.9, 0, '#88f5c8', (k) => ({
+  addGroundDecal('extract', 5, 5, 0, -24.8, 2.9, 0, '#88f5c8', (k) => (k.isMobile ? {
+    title: '赴北渡光圈点火撤离',
+    sub: '坚守 6 秒（持响箭 3 秒）满载归寨',
+  } : {
     title: `赴北渡光圈按 [${k.interact}] 点火撤离`,
     sub: '坚守 6 秒（持响箭 3 秒）满载归寨',
   }))
@@ -1975,7 +1990,7 @@ function buildTutorialWorld(scene, globalUniforms, textures, seed = 2026) {
             ctx.giveItem('sleepWine')
             ctx.giveItem('fireBomb')
             ctx.audio.playChime(659.25)
-            return '朱贵笑递包裹：「装进腰带 [1-4]，蒙汗药酒迷倒巡哨，轰天雷可直接炸开官亭小库！」'
+            return '朱贵笑递包裹：「装进随身腰带，蒙汗药酒迷倒巡哨，轰天雷可直接炸开官亭小库！」'
           },
         },
         {

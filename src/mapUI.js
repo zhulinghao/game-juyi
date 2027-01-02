@@ -915,8 +915,10 @@ export class MapAndLabelUI {
   }
 
   renderWorldLabels(camera, hero, enemies, activeInteract, dt, shopkeepers = [], encounters = [], allies = []) {
-    const W = window.innerWidth
-    const H = window.innerHeight
+    const vv = window.visualViewport
+    const W = Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth)
+    const H = Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight)
+    const isMob = document.body.classList.contains('is-mobile-ui')
     const proj = new THREE.Vector3()
     const toScreen = (wx, wy, wz) => {
       proj.set(wx, wy, wz).project(camera)
@@ -928,8 +930,8 @@ export class MapAndLabelUI {
     }
 
     const htmlParts = []
-    // Diegetic Stage-Scoped World-Space Tutorial Floor Markers (zero clutter — only current stage!)
-    if (this.tutorialWorldSigns && this.tutorialWorldSigns.length) {
+    // Diegetic Stage-Scoped World-Space Tutorial Floor Markers (Desktop only — mobile uses compact top strip + NPC bubble to avoid screen clutter & overlaps!)
+    if (!isMob && this.tutorialWorldSigns && this.tutorialWorldSigns.length) {
       for (const s of this.tutorialWorldSigns) {
         if (!s.mesh?.visible) continue
         const p = toScreen(s.x, s.y, s.z)
@@ -1036,9 +1038,13 @@ export class MapAndLabelUI {
       if (!showBubble && !showState) continue
       const p = toScreen(npc.pos.x, npc.pos.y + (npc.state === 'cower' ? 2.15 : 2.85), npc.pos.z)
       if (!p) continue
-      if (showBubble) {
+      if (showBubble && !(isMob && (document.body.classList.contains('loot-open') || document.body.classList.contains('inv-open')))) {
         const lift = isActivePrompt ? 38 : showState ? 20 : 0
-        htmlParts.push(`<div class="npc-bubble" style="left:${p.x.toFixed(0)}px;top:${(p.y - lift).toFixed(0)}px;color:${npc.speechColor || '#f6ecd2'}">${npc.speechText}</div>`)
+        const bx = isMob ? Math.max(110, Math.min(W - 110, p.x)) : p.x
+        const by = isMob
+          ? Math.max(H <= 355 ? 124 : 146, Math.min(H - (H <= 355 ? 86 : 148), p.y - lift))
+          : (p.y - lift)
+        htmlParts.push(`<div class="npc-bubble" style="left:${bx.toFixed(0)}px;top:${by.toFixed(0)}px;color:${npc.speechColor || '#f6ecd2'}">${npc.speechText}</div>`)
       }
       if (showState) {
         const tag = npc.state === 'flee_bell'

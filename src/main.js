@@ -38,7 +38,7 @@ import {
   TOME_UI_ASSETS,
 } from './uiArt.js'
 import { installWuxiaCursorSystem, WUXIA_CURSORS } from './cursorSystem.js'
-import { createMobileControls } from './mobileControls.js'
+import { createMobileControls, detectMobileTouchDevice } from './mobileControls.js'
 import { isWowArt } from './artStyle.js'
 import { WOW_QILIN_ENDCAP } from '../wow/src/wowAssets.js'
 import { createProceduralTextures } from './textures.js'
@@ -551,7 +551,8 @@ function boot() {
     save.equippedSkills[slotIdx] = skillId
     persistSave(save, false)
     if (audio.playUiClick) audio.playUiClick()
-    showToast(`已将【${SKILLS[skillId].name}】装配至 [${slotIdx === 0 ? 'Q' : 'R'}] 键！`, 2.0)
+    const isMobEq = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+    showToast(isMobEq ? `已将【${SKILLS[skillId].name}】装配至绝学 ${slotIdx + 1}！` : `已将【${SKILLS[skillId].name}】装配至 [${slotIdx === 0 ? 'Q' : 'R'}] 键！`, 2.0)
     renderSkillHudSlots()
     if (activePlotDrawer) renderPlotDrawer()
     if (invOpen) renderInventoryModal()
@@ -1123,6 +1124,7 @@ function boot() {
     const d = formatKeyShort(keybinds.moveDown)
     const r = formatKeyShort(keybinds.moveRight)
     return {
+      isMobile: Boolean(mobileCtrl && mobileCtrl.isEnabled()),
       move: `${u}${l}${d}${r}`,
       sprint: formatKeyShort(keybinds.sprint),
       interact: formatKeyShort(keybinds.interact),
@@ -1136,20 +1138,20 @@ function boot() {
   function getTutorialSteps() {
     const k = getTutorialKeyLabels()
     const hasDrillCode = knownCodes.has('drillVault')
-    if (mobileCtrl && mobileCtrl.isEnabled()) {
+    if (k.isMobile) {
       return [
-        { idx: 0, title: '搜刮路旁演武木箱', hint: '左摇杆走近木箱，点金色【搜刮】收入物资' },
-        { idx: 1, title: '将重宝锁入安全暗袋', hint: '点右上【囊】开行囊，选玉佩点【暗袋】锁稳即开前栅' },
-        { idx: 2, title: '穿窄道演练翻滚闪避', hint: '沿石道前行，点右下【滚】翻滚一次即降下横栏' },
-        { idx: 3, title: '潜行背刺或试剑破敌', hint: '点【潜】绕背，或点【斩】/绝学击败 2 名巡哨' },
+        { idx: 0, title: '搜刮路旁木箱', hint: '走近暖炉旁木箱，点【搜刮】取走物资' },
+        { idx: 1, title: '重宝锁入暗袋', hint: '点右上【囊】，选玉佩点【暗袋】锁稳即开前栅' },
+        { idx: 2, title: '翻滚越障', hint: '沿石道前行，点【滚】翻滚一次降下横栏' },
+        { idx: 3, title: '潜行或试剑', hint: '点【潜】绕背偷袭，或用【斩】/绝学击败 2 名巡哨' },
         {
           idx: 4,
-          title: hasDrillCode ? '走北后门无声旋开金库' : '绕后盗码 或 强破金库',
+          title: hasDrillCode ? '北后门无声开库' : '绕后盗码 或 强破金库',
           hint: hasDrillCode
-            ? '密押到手！绕北后门点金色按钮无声开库（另赏 150 银）'
-            : '绕西墙窃密押走北后门 0 警报盗宝，或正面硬闯',
+            ? '密押到手！绕北后门点【开金库】无声盗宝（另赏 150 银）'
+            : '贴西墙窃密押走北后门 0 警报盗宝，或正面硬闯',
         },
-        { idx: 5, title: '赴正北【山寨北渡】撤离', hint: '走入北渡光圈点金色按钮点火，坚守 6 秒归寨' },
+        { idx: 5, title: '赴正北【山寨北渡】撤离', hint: '走入北渡光圈点【点火撤离】，坚守 6 秒归寨' },
       ]
     }
     return [
@@ -1174,6 +1176,10 @@ function boot() {
     tutStripEl.classList.toggle('show', show)
     const bagBtn = document.getElementById('btn-wing-bag')
     if (bagBtn) bagBtn.classList.toggle('tut-pulse', show && tutorialStage === 1)
+    const mobBagBtn = document.getElementById('mob-btn-bag-tr')
+    if (mobBagBtn) mobBagBtn.classList.toggle('tut-pulse', show && tutorialStage === 1)
+    const mobDodgeBtn = document.getElementById('mob-btn-dodge')
+    if (mobDodgeBtn) mobDodgeBtn.classList.toggle('tut-pulse', show && tutorialStage === 2)
     if (!show) return
 
     const steps = getTutorialSteps()
@@ -1217,15 +1223,28 @@ function boot() {
 
     if (prev < 1 && tutorialStage >= 1) {
       audio.playChime(659.25)
-      guide?.say(`好！按 [${k.inv}] 开行囊，把奇珍锁进最右暗袋——战死也不掉！`, 5.2, '#96f5da')
+      guide?.say(
+        k.isMobile
+          ? '好！点右上【囊】开行囊，把玉佩锁进暗袋——战死也不掉！'
+          : `好！按 [${k.inv}] 开行囊，把奇珍锁进最右暗袋——战死也不掉！`,
+        5.2, '#96f5da',
+      )
     }
     if (prev < 2 && tutorialStage >= 2) {
       openGateWithFx('gate_loot', '前寨木栅已开 · 穿窄道演练翻滚闪避！')
-      guide?.guideTo([[1.6, 18.0], [2.4, 10.6]], `暗袋锁稳！随我进窄道按 [${k.dodge}] 翻滚越障！`, '#fae088')
+      guide?.guideTo(
+        [[1.6, 18.0], [2.4, 10.6]],
+        k.isMobile ? '暗袋锁稳！随我进窄道点【滚】翻滚越障！' : `暗袋锁稳！随我进窄道按 [${k.dodge}] 翻滚越障！`,
+        '#fae088',
+      )
     }
     if (prev < 3 && tutorialStage >= 3) {
       openGateWithFx('gate_dodge', '演武横栏已降 · 进入松林演武坪试剑！')
-      guide?.guideTo([[1.8, 8.2], [-6.6, 5.2]], `身法利落！按 [${k.stealth}] 潜行背刺，或直接挥斩/[${k.skill1}] 放倒两贼！`, '#ffd494')
+      guide?.guideTo(
+        [[1.8, 8.2], [-6.6, 5.2]],
+        k.isMobile ? '身法利落！点【潜】绕背偷袭，或挥【斩】与绝学放倒两贼！' : `身法利落！按 [${k.stealth}] 潜行背刺，或直接挥斩/[${k.skill1}] 放倒两贼！`,
+        '#ffd494',
+      )
     }
     if (prev < 4 && tutorialStage >= 4) {
       openGateWithFx('gate_combat', '北栅门已开 · 正门重兵把守，西侧可绕后潜入！')
@@ -1234,7 +1253,11 @@ function boot() {
     if (prev < 5 && tutorialStage >= 5) {
       openGateWithFx('gate_vault', '北渡水门大开 · 翠金狼烟已起，速去撤离！')
       if (world?.setTutorialExtractBeacon) world.setTutorialExtractBeacon(true)
-      guide?.guideTo([[0, -20.5], [2.8, -27.2]], `渡船已备妥！速踏入北渡光圈按 [${k.interact}] 点火归寨！`, '#96f5da')
+      guide?.guideTo(
+        [[0, -20.5], [2.8, -27.2]],
+        k.isMobile ? '渡船备妥！踏入北渡光圈点【点火撤离】归寨！' : `渡船已备妥！速踏入北渡光圈按 [${k.interact}] 点火归寨！`,
+        '#96f5da',
+      )
     }
     if (world?.setTutorialStageVisuals) world.setTutorialStageVisuals(tutorialStage)
     renderTutorialStrip()
@@ -1256,7 +1279,11 @@ function boot() {
       renderTutorialStrip()
       const k = getTutorialKeyLabels()
       const guide = getTutorialGuideNpc()
-      guide?.guideTo([[-7.8, -18.8], [-2.2, -19.2]], `密押到手！快从北后门溜进官亭按 [${k.interact}] 无声旋开金库！`, '#8ef5d4')
+      guide?.guideTo(
+        [[-7.8, -18.8], [-2.2, -19.2]],
+        k.isMobile ? '密押到手！从北后门溜进官亭点【开金库】无声盗宝！' : `密押到手！快从北后门溜进官亭按 [${k.interact}] 无声旋开金库！`,
+        '#8ef5d4',
+      )
     } else if (stepKey === 'vaultOpened') {
       if (tutorialStage < 5) {
         const guardsUndisturbed = enemies
@@ -2672,7 +2699,7 @@ function boot() {
       return true
     }
     if (def.id === 'ironKey') {
-      showToast('【暗道铁钥】携带至地图中央「时迁暗桩密道」按 E 即可直接撤离！', 3.0)
+      showToast(mobileCtrl?.isEnabled() ? '【暗道铁钥】携带至地图中央「时迁暗桩密道」即可直接撤离！' : '【暗道铁钥】携带至地图中央「时迁暗桩密道」按 E 即可直接撤离！', 3.0)
       return false
     }
     if (def.id === 'signalArrow') {
@@ -2688,7 +2715,9 @@ function boot() {
       showToast(`【${def.name}】为建寨建材（单格叠 ×5），带回 3D 梁山即可兴建升级`)
       return false
     }
-    showToast(`【${def.name}】为奇珍（${def.value} 银），可按 [I] 锁入暗袋或卖给掌柜`)
+    showToast(mobileCtrl?.isEnabled()
+      ? `【${def.name}】为奇珍（${def.value} 银），可点【暗袋】锁保底或卖给掌柜`
+      : `【${def.name}】为奇珍（${def.value} 银），可按 [I] 锁入暗袋或卖给掌柜`)
     return false
   }
 
@@ -3514,6 +3543,7 @@ function boot() {
     closeInventory()
     liveLoot = { container, revealTimer: 0 }
     lootDrawer.classList.add('open')
+    document.body.classList.add('loot-open')
     if (audio.playBoxOpen) audio.playBoxOpen()
     renderLiveLootDrawer()
     for (const e of enemies) {
@@ -3523,7 +3553,7 @@ function boot() {
     }
   }
 
-  function closeLiveLoot() { liveLoot = null; lootDrawer.classList.remove('open'); hideTooltip() }
+  function closeLiveLoot() { liveLoot = null; lootDrawer.classList.remove('open'); document.body.classList.remove('loot-open'); hideTooltip() }
 
   function renderLiveLootDrawer() {
     if (!liveLoot) return
@@ -3570,7 +3600,7 @@ function boot() {
     const c = liveLoot.container
     if (idx >= c.revealedCount || !c.items[idx]) return
     const inst = c.items[idx]
-    if (!addItemToBag(inst)) { showToast('行囊已满！可右键吃掉干粮或丢弃杂物腾位'); return }
+    if (!addItemToBag(inst)) { showToast(mobileCtrl?.isEnabled() ? '行囊已满！可先用干粮或丢弃杂物腾位' : '行囊已满！可右键吃掉干粮或丢弃杂物腾位'); return }
     const def = getItemDef(inst)
     c.items.splice(idx, 1); c.revealedCount = Math.max(0, c.revealedCount - 1)
     hideTooltip(); audio.playLoot(); mapUI.spawnFloatingText(hero.pos, `+ ${def.name}`, RARITY[def.rarity].color)
@@ -3843,12 +3873,13 @@ function boot() {
     ensureHeroSkills()
     if (!SKILLS[selectedTomeSkillId]) selectedTomeSkillId = save.equippedSkills[0] || 'basic_snow_slash'
     invModal.classList.add('open')
+    document.body.classList.add('inv-open')
     renderInventoryModal()
     syncHudForSceneMode()
   }
   function closeInventory() {
     if (!invOpen) return
-    clearInvDragState(); hoveredInvSlot = null; invOpen = false; invModal.classList.remove('open'); hideTooltip()
+    clearInvDragState(); hoveredInvSlot = null; invOpen = false; invModal.classList.remove('open'); document.body.classList.remove('inv-open'); hideTooltip()
     syncHudForSceneMode()
   }
 
@@ -3901,7 +3932,8 @@ function boot() {
           equipped ? 'equipped' : '',
           !learned ? 'locked' : '',
         ].filter(Boolean).join(' ')
-        const badgeTxt = inQ ? '启用中 · Q' : inR ? '启用中 · R' : ''
+        const isMobSk = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+        const badgeTxt = inQ ? (isMobSk ? '启用 · 1' : '启用中 · Q') : inR ? (isMobSk ? '启用 · 2' : '启用中 · R') : ''
         return `
           <button type="button" class="${cls}" data-tome-skill="${sid}" style="left:calc(50% + ${dx}px);top:calc(50% + ${dy}px)" title="${s.name}（${s.ownerLabel}）">
             <img src="${imgSrc}" alt="${s.name}" />
@@ -3962,10 +3994,11 @@ function boot() {
 
       let actHtml = ''
       if (learned) {
+        const isMobSkBtn = Boolean(mobileCtrl && mobileCtrl.isEnabled())
         actHtml = `
           <div style="display:flex;gap:8px;margin-top:auto">
-            <button type="button" class="ds-btn ${inQ ? 'parch' : ''}" data-tome-equip-slot="0" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inQ ? '✓ 已装配 [Q]' : '装配至 [Q] 键'}</button>
-            <button type="button" class="ds-btn ${inR ? 'moss' : ''}" data-tome-equip-slot="1" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inR ? '✓ 已装配 [R]' : '装配至 [R] 键'}</button>
+            <button type="button" class="ds-btn ${inQ ? 'parch' : ''}" data-tome-equip-slot="0" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inQ ? (isMobSkBtn ? '✓ 绝学 1' : '✓ 已装配 [Q]') : (isMobSkBtn ? '装配 绝学 1' : '装配至 [Q] 键')}</button>
+            <button type="button" class="ds-btn ${inR ? 'moss' : ''}" data-tome-equip-slot="1" data-tome-equip-skill="${s.id}" style="flex:1;padding:8px 10px">${inR ? (isMobSkBtn ? '✓ 绝学 2' : '✓ 已装配 [R]') : (isMobSkBtn ? '装配 绝学 2' : '装配至 [R] 键')}</button>
           </div>
         `
       } else if (ownerMerc && ownerHired) {
@@ -4224,11 +4257,13 @@ function boot() {
         buildItemHighlightPillsHtml(d),
       ].filter(Boolean).join('')
 
+      const isMobBtns = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+      const beltBtnLbl = isMobBtns ? '快捷补给' : '腰带 [1-4]'
       const btns = []
       if (curLoc.src === 'bag') {
         const actLabel = ['weapon', 'armor', 'backpack'].includes(d.type) ? '披挂装备' : ['treasure', 'material'].includes(d.type) ? null : '立即使用'
         if (actLabel) btns.push(`<button class="ds-btn parch" data-ins-act="use">${actLabel}</button>`)
-        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">腰带 [1-4]</button>')
+        if (isBeltEligible(curIt)) btns.push(`<button class="ds-btn" data-ins-act="toBelt">${beltBtnLbl}</button>`)
         btns.push('<button class="ds-btn moss" data-ins-act="secure">暗袋</button>')
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       } else if (curLoc.src === 'belt') {
@@ -4238,7 +4273,7 @@ function boot() {
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       } else if (curLoc.src === 'secure') {
         btns.push('<button class="ds-btn parch" data-ins-act="toBag">回行囊</button>')
-        if (isBeltEligible(curIt)) btns.push('<button class="ds-btn" data-ins-act="toBelt">腰带 [1-4]</button>')
+        if (isBeltEligible(curIt)) btns.push(`<button class="ds-btn" data-ins-act="toBelt">${beltBtnLbl}</button>`)
         btns.push('<button class="ds-btn crimson" data-ins-act="drop">丢弃</button>')
       }
 
@@ -4252,7 +4287,7 @@ function boot() {
     } else {
       ins.innerHTML = `
         <div class="tome-slate-title" style="font-size:16px;opacity:0.8">【✦ 梁山行囊 ✦】</div>
-        <div class="tome-slate-desc" style="text-align:center">${highlightText('择物查验 · 拖拽互换 · 工具与伤药可按 [1-4] 绑入腰带快捷施放', 'dark')}</div>
+        <div class="tome-slate-desc" style="text-align:center">${highlightText(mobileCtrl?.isEnabled() ? '点选物品查验 · 一键使用、装入补给或锁入贴身暗袋' : '择物查验 · 拖拽互换 · 工具与伤药可按 [1-4] 绑入腰带快捷施放', 'dark')}</div>
       `
     }
   }
@@ -5729,7 +5764,7 @@ function boot() {
       wantedStars = 0; enemies = []; allies = []; encounters = []
       buildBlackMarketScene()
       syncHudForSceneMode()
-      showToast('已至【梁山鬼市 · 暗坊】· 走近摊主按 [E] 或点飞签交易', 2.6)
+      showToast(mobileCtrl?.isEnabled() ? '已至【梁山鬼市 · 暗坊】· 走近摊主或点摊位名交易' : '已至【梁山鬼市 · 暗坊】· 走近摊主按 [E] 或点飞签交易', 2.6)
     }
     if (skipTransition) doEnter()
     else runSceneTransition('梁山鬼市', '东坡雪夜暗坊', doEnter)
@@ -6263,7 +6298,12 @@ function boot() {
       renderTutorialStrip()
       const k = getTutorialKeyLabels()
       const guide = getTutorialGuideNpc()
-      guide?.say(`少侠随我沿雪径演武！先去暖炉旁木箱按 [${k.interact}] 搜刮！`, 5.4, '#f6e4b4')
+      guide?.say(
+        k.isMobile
+          ? '随我沿雪径演武！先去暖炉旁木箱点【搜刮】！'
+          : `少侠随我沿雪径演武！先去暖炉旁木箱按 [${k.interact}] 搜刮！`,
+        5.4, '#f6e4b4',
+      )
     } else {
       mapUI.tutorialWorldSigns = []
       renderTutorialStrip()
@@ -6997,7 +7037,7 @@ function boot() {
       markTutorialStep('codeStolen')
       mapUI.spawnFloatingText(hero.pos, `窃得暗码 ${note.code}`, '#f2cf78')
       const vaultBackTip = matchVault
-        ? `已标出回【${matchVault.vaultTitle}】路线，靠近按 [E] 一键无声解锁！`
+        ? (mobileCtrl?.isEnabled() ? `已标出回【${matchVault.vaultTitle}】路线，靠近点【开金库】即可无声解锁！` : `已标出回【${matchVault.vaultTitle}】路线，靠近按 [E] 一键无声解锁！`)
         : '现可无声开启对应金库！'
       showToast(`窃得【${note.title}】：四位铜轮密押 ${note.code}！${vaultBackTip}`, 4.6)
     } else if (activeInteract.type === 'shop') {
@@ -7309,7 +7349,10 @@ function boot() {
   renderSkillHudSlots()
   renderBottomBar()
   const initMobBtn = document.getElementById('btn-pause-mobile')
-  if (initMobBtn) initMobBtn.textContent = mobileCtrl.isEnabled() ? '触控摇杆：已开启' : '触控摇杆：已关闭'
+  if (initMobBtn) {
+    if (detectMobileTouchDevice()) initMobBtn.style.display = 'none'
+    else initMobBtn.textContent = mobileCtrl.isEnabled() ? '触控摇杆：已开启' : '触控摇杆：已关闭'
+  }
 
   function computeMoveInput() {
     let ix = 0, iz = 0
@@ -8275,8 +8318,9 @@ function boot() {
           tutorialPrevDodgeState = isDodging
           if (!tutorialHealTipped && hero.hp < hero.maxHp * 0.85 && tutorialStage >= 3) {
             tutorialHealTipped = true
-            getTutorialGuideNpc()?.say('受了轻伤！按 [1] 或 [2] 用腰带干粮/绷带回血！', 4.5, '#96f5da')
-            showToast('按 [1] 或 [2] 使用腰带干粮 / 绷带止血回血', 3.0)
+            const isMobHeal = Boolean(mobileCtrl && mobileCtrl.isEnabled())
+            getTutorialGuideNpc()?.say(isMobHeal ? '受了轻伤！点右侧药瓶图标立刻回血！' : '受了轻伤！按 [1] 或 [2] 用腰带干粮/绷带回血！', 4.5, '#96f5da')
+            showToast(isMobHeal ? '点右侧快捷补给图标立刻止血回血' : '按 [1] 或 [2] 使用腰带干粮 / 绷带止血回血', 3.0)
           }
         }
 
@@ -8328,6 +8372,9 @@ function boot() {
           }
         } else extractBanner.classList.remove('show')
 
+        document.body.classList.toggle('crisis-active', Boolean(
+          extracting || wantedStars > 0 || securityBarEl?.classList.contains('show') || raidUrgentBannerEl?.classList.contains('show'),
+        ))
         activeInteract = liveLoot ? null : findNearestRaidInteraction()
       }
     }

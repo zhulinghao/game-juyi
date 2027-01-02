@@ -55,7 +55,7 @@ export function createMobileControls({
     </div>
     <div class="mob-act-cluster" id="mob-act-cluster">
       <button type="button" class="mob-btn mob-interact" id="mob-btn-interact" style="display:none">
-        <span class="mob-ico">掌</span>
+        <span class="mob-interact-dot" aria-hidden="true"></span>
         <span class="mob-lbl" id="mob-interact-lbl">交互</span>
       </button>
       <button type="button" class="mob-btn mob-potion" id="mob-btn-potion" style="display:none" title="快速补给">
@@ -377,8 +377,36 @@ export function createMobileControls({
       }
 
       if (activeInteract) {
+        const typeVerb = {
+          loot: '搜刮',
+          lootDrop: '拾取',
+          vault: '开金库',
+          codeNote: '窃密押',
+          door: '开关门',
+          hearth: '烤火',
+          extract: '点火撤离',
+          shop: '交易',
+          bmVendor: '交易',
+          encounter: '交谈',
+          campMerc: '请教',
+          campRefugee: '交谈',
+          campPlot: '管理',
+          campStash: '开私库',
+          campGate: '出征',
+          campMarketGate: '赴黑市',
+          bmReturnGate: '回梁山',
+          convoy: '夺纲',
+        }
+        const raw = (activeInteract.shortLabel || '').trim()
+        let verb = typeVerb[activeInteract.type] || ''
+        if (activeInteract.type === 'campPlot') verb = raw.startsWith('兴建') ? '兴建' : '管理'
+        else if (activeInteract.type === 'campMerc') verb = raw.startsWith('请教') ? '请教' : '切磋'
+        else if (activeInteract.type === 'campRefugee' && raw.includes('谢礼')) verb = '领谢礼'
+        else if (activeInteract.type === 'door') verb = raw.includes('后门') ? '开后门' : raw.includes('关') ? '关门' : '开门'
+        else if (activeInteract.type === 'extract') verb = raw.includes('密道') ? '密道撤离' : '点火撤离'
+        else if (!verb) verb = raw.length <= 5 ? (raw || '交互') : raw.slice(0, 4)
         btnInteract.style.display = 'flex'
-        interactLbl.textContent = (activeInteract.shortLabel || '交互').slice(0, 6)
+        interactLbl.textContent = verb
       } else {
         btnInteract.style.display = 'none'
       }

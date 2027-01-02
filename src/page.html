@@ -2736,16 +2736,19 @@
     }
     .mob-pot-qty:empty { display: none; }
 
-    /* Contextual Golden Interact Pill (Diablo Immortal inward-left hand button, zero overlap!) */
+    /* Contextual Golden Interact Pill (Diablo Immortal inward-left hand button, zero weird 掌 character!) */
     .mob-interact {
-      right: 148px; bottom: 68px; width: auto; min-width: 78px; height: 38px; padding: 0 12px;
-      border-radius: 99px; flex-direction: row; gap: 5px; font-size: 12px;
+      right: 148px; bottom: 68px; width: auto; min-width: 66px; height: 36px; padding: 0 13px;
+      border-radius: 99px; flex-direction: row; gap: 6px; font-size: 12.5px;
       background: linear-gradient(180deg, #e2ae4c 0%, #9b631c 100%);
       color: #1a0e05; text-shadow: none;
       box-shadow: inset 0 1px 0 rgba(255, 244, 196, 0.65), 0 0 14px rgba(242, 196, 86, 0.55), 0 4px 12px rgba(0, 0, 0, 0.85);
     }
-    .mob-interact .mob-ico { font-size: 12px; }
-    .mob-interact .mob-lbl { font-family: var(--font-ui); font-size: 11.5px; font-weight: 900; white-space: nowrap; }
+    .mob-interact-dot {
+      width: 6px; height: 6px; transform: rotate(45deg); flex-shrink: 0;
+      background: #2c1606; box-shadow: 0 0 0 1px rgba(255, 240, 194, 0.55);
+    }
+    .mob-interact .mob-lbl { font-family: var(--font-ui); font-size: 12.5px; font-weight: 900; white-space: nowrap; letter-spacing: 0.5px; }
 
     /* In Camp/BlackMarket, place golden interact pill neatly right above the bottom-right Depart button */
     .mobile-touch-layer.is-camp-mode .mob-act-cluster { bottom: max(58px, calc(54px + env(safe-area-inset-bottom))); }
@@ -2764,6 +2767,8 @@
     body.is-mobile-ui .dx-shichen-svg,
     body.is-mobile-ui #btn-title-keybinds,
     body.is-mobile-ui #btn-title-dev,
+    body.is-mobile-ui #title-foot-sep-dev,
+    body.is-mobile-ui .tmb-tag,
     body.is-mobile-ui #btn-pause-keybinds,
     body.is-mobile-ui .ds-tooltip {
       display: none !important;
@@ -2841,23 +2846,57 @@
     }
     .mob-bag-badge:empty { display: none; }
 
-    /* Top-Center Crisis Banners & Top-Left Tutorial Strip — Zero Overlap Below Top Row */
+    /* Top-Center Crisis Banners & Top-Left Tutorial Strip — STRICT ZERO OVERLAP! */
     body.is-mobile-ui .top-center {
       top: max(46px, calc(42px + env(safe-area-inset-top)));
       max-width: calc(100vw - 120px);
     }
     body.is-mobile-ui .dx-tl-sub {
-      top: max(46px, calc(42px + env(safe-area-inset-top)));
+      top: max(48px, calc(44px + env(safe-area-inset-top)));
       left: max(8px, env(safe-area-inset-left));
-      width: min(204px, calc(100vw - 126px));
+      width: min(214px, calc(100vw - 118px));
+      transition: opacity 0.14s ease;
     }
-    body.is-mobile-ui .tut-strip { padding: 5px 8px; gap: 2px; }
-    body.is-mobile-ui .tut-title { font-size: 11.5px; }
-    body.is-mobile-ui .tut-hint { font-size: 10px; line-height: 1.35; }
+    body.is-mobile-ui.loot-open .dx-tl-sub,
+    body.is-mobile-ui.crisis-active .dx-tl-sub,
+    body.is-mobile-ui.inv-open .toast,
+    body.is-mobile-ui.loot-open .toast {
+      opacity: 0 !important; pointer-events: none !important;
+    }
+    body.is-mobile-ui.loot-open #tut-strip,
+    body.is-mobile-ui.crisis-active #tut-strip {
+      display: none !important;
+    }
+    body.is-mobile-ui .tut-strip {
+      padding: 4px 8px; gap: 2px; border-radius: 6px;
+      background: rgba(14, 19, 17, 0.82); border-left: 2.5px solid #68dfbe;
+    }
+    body.is-mobile-ui .tut-head { gap: 6px; }
+    body.is-mobile-ui .tut-kicker { font-size: 9.5px; letter-spacing: 0.8px; }
+    body.is-mobile-ui .tut-dot { width: 5px; height: 5px; }
+    body.is-mobile-ui .tut-title { font-size: 11.5px; line-height: 1.2; }
+    body.is-mobile-ui .tut-hint { font-size: 10px; line-height: 1.3; }
+    body.is-mobile-ui .npc-bubble {
+      max-width: 204px; padding: 4px 9px; font-size: 11px; line-height: 1.35;
+      white-space: normal; text-align: center;
+    }
+    body.is-mobile-ui .toast {
+      top: auto; bottom: max(10px, env(safe-area-inset-bottom));
+      max-width: calc(100vw - 180px);
+    }
+    body.is-mobile-ui.is-portrait .toast {
+      top: max(46px, calc(42px + env(safe-area-inset-top))); bottom: auto;
+      max-width: calc(100vw - 130px);
+    }
     body.is-mobile-ui .autosave-pill {
       top: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; right: auto;
       transform: translateX(-50%); font-size: 10px; padding: 2px 9px;
     }
+    .kb-only { font-style: normal; }
+    body.is-mobile-ui .kb-only,
+    body.is-mobile-ui .slot-key,
+    body.is-mobile-ui #btn-pause-keybinds,
+    body.is-mobile-ui #btn-pause-dev { display: none !important; }
 
     /* =====================================================================
        MOBILE 3D STRONGHOLD (CAMP) — EXACT 《大侠立志传》手游 CLEAN LAYOUT!
@@ -3067,13 +3106,13 @@
     body.is-mobile-ui:not(.is-portrait) .cm-silver-row { display: none; }
     body.is-mobile-ui:not(.is-portrait) .cm-fc-foot { padding-top: 0; gap: 10px; flex-shrink: 0; }
 
-    /* 4. Chest Loot Sheet (#loot-drawer) — Upper-Center, Zero Overlap With Controls */
+    /* 4. Chest Loot Sheet (#loot-drawer) — Centered Cleanly, Zero Overlap With Controls or Tutorial Strip */
     body.is-mobile-ui .chest-win {
-      top: max(50px, calc(46px + env(safe-area-inset-top))); bottom: auto;
-      left: 50%; transform: translateX(-50%);
-      width: min(340px, calc(100vw - 16px));
-      max-height: calc(var(--app-h, 100dvh) - 120px); overflow-y: auto;
+      top: 50%; bottom: auto; left: 50%; transform: translate(-50%, -50%); z-index: 44;
+      width: min(330px, calc(100vw - 20px));
+      max-height: calc(var(--app-h, 100dvh) - 40px); overflow-y: auto;
     }
+    body.is-mobile-ui .chest-hdr .chest-sub { display: none; }
     body.is-mobile-ui .chest-grid { grid-template-columns: repeat(5, 48px); gap: 6px; justify-content: center; }
     body.is-mobile-ui .chest-grid .ds-slot { width: 48px; height: 48px; }
 
@@ -3134,6 +3173,12 @@
 
     /* Ultra-Short Real Browser Chrome Landscape (H <= 355px: Safari 667x275, 844x295!) */
     body.is-mobile-ui.is-ultra-short-h .dx-top-strip { top: 4px; left: 6px; padding: 3px 8px 6px 5px; transform: scale(0.90); transform-origin: top left; }
+    body.is-mobile-ui.is-ultra-short-h .dx-tl-sub { top: 40px; left: 6px; width: 204px; }
+    body.is-mobile-ui.is-ultra-short-h .chest-win { padding: 8px 10px; max-height: calc(var(--app-h, 100dvh) - 16px); }
+    body.is-mobile-ui.is-ultra-short-h .tut-head { display: none; }
+    body.is-mobile-ui.is-ultra-short-h .tut-strip { padding: 3px 7px; }
+    body.is-mobile-ui.is-ultra-short-h .tut-title { font-size: 10.5px; }
+    body.is-mobile-ui.is-ultra-short-h .tut-hint { font-size: 9.5px; }
     body.is-mobile-ui.is-ultra-short-h .tr-cluster { top: 4px; right: 4px; transform: scale(0.84); transform-origin: top right; }
     body.is-mobile-ui.is-ultra-short-h .mob-joy-zone { width: 98px; height: 98px; left: 4px; bottom: 4px; }
     body.is-mobile-ui.is-ultra-short-h .mob-joy-base { width: 78px; height: 78px; }
@@ -3434,7 +3479,7 @@
     <div class="chest-grid" id="ld-grid"></div>
     <div class="chest-foot">
       <span class="chest-sub" id="ld-status">搜寻中</span>
-      <button class="ds-btn parch" id="btn-take-all" style="padding:5px 14px">全收 [F]</button>
+      <button class="ds-btn parch" id="btn-take-all" style="padding:5px 14px">全收<em class="kb-only"> [F]</em></button>
     </div>
   </div>
 
@@ -3523,7 +3568,7 @@
             <div class="inv-grid-big" id="inv-bag-grid"></div>
             <div class="dx-belt-panel">
               <div class="dx-belt-hdr">
-                <span>腰带快捷 [1-4]</span>
+                <span>快捷补给<em class="kb-only"> [1-4]</em></span>
                 <span style="color:#f09c8a">贴身暗袋（战死不掉）</span>
               </div>
               <div class="dx-belt-unified-row">
@@ -3546,7 +3591,7 @@
                 <div style="display:flex;flex-direction:column;gap:8px" id="inv-equip-row"></div>
               </div>
               <div>
-                <div class="sec-hdr"><span>快捷腰带 [1-4]</span></div>
+                <div class="sec-hdr"><span>快捷补给<em class="kb-only"> [1-4]</em></span></div>
                 <div style="display:flex;gap:8px" id="inv-belt-row"></div>
               </div>
               <div id="inv-skill-row" style="display:none"></div>
@@ -3559,7 +3604,7 @@
             <div class="tome-wheel-foot">
               <span style="display:inline-flex;align-items:center;gap:7px">
                 <span class="tome-hex-mini">初</span>
-                <span>招式火候随忠义堂精进 · 点击装配至 <b style="color:#f5d078">[Q] / [R]</b></span>
+                <span>招式火候随忠义堂精进 · 点击装配<em class="kb-only">至 <b style="color:#f5d078">[Q] / [R]</b></em></span>
               </span>
               <span id="tome-skill-learned-cnt" style="color:#f0c45c">已习得 1/6</span>
             </div>
@@ -3719,7 +3764,7 @@
         <button class="ghost-btn" id="btn-title-intro">前尘序幕</button>
         <span>·</span>
         <button class="ghost-btn" id="btn-title-mute">音效：开</button>
-        <span>·</span>
+        <span id="title-foot-sep-dev">·</span>
         <button class="ghost-btn" id="btn-title-dev">平衡 [F9]</button>
       </div>
     </div>
