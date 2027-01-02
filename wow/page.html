@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>聚义：山河纪 · 魔兽质感 3D 版</title>
+  <style>
+    :root {
+      --wow-gold: #ffd100;
+      --wow-gold-soft: #e6be64;
+      --wow-bronze: #8e6c38;
+      --wow-ink: #0a090c;
+      --wow-slate: rgba(14, 16, 22, 0.90);
+      --wow-parch-top: #ece0c2;
+      --wow-parch-bot: #d4be8e;
+      --wow-parch-ink: #24180c;
+      --font-ui: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      --font-serif: "KaiTi", "STKaiti", "Songti SC", "Microsoft YaHei", serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0c1320; color: #f4ecda; font-family: var(--font-ui);
+    }
+    #wow-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+    }
+
+    /* World-space overlays (Nameplates, Scrolling Combat Text, Zone Banner) */
+    #wow-nameplates, #wow-sct-layer {
+      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6;
+    }
+    #wow-sct-layer { z-index: 9; }
+
+    .np-plate {
+      position: absolute; transform: translate(-50%, -100%);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      will-change: transform;
+    }
+    .np-name {
+      font-size: 11.5px; font-weight: 800; white-space: nowrap;
+      text-shadow: 0 1px 3px #000, 0 0 6px #000; letter-spacing: 0.3px;
+    }
+    .np-name.hostile { color: #ff6c5c; }
+    .np-name.elite { color: #ffd45e; }
+    .np-name.friendly { color: #68f59a; }
+    .np-bar-wrap {
+      width: 82px; height: 9px; background: rgba(10, 10, 14, 0.88);
+      border: 1.5px solid #09080a; border-radius: 2px; overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .np-plate.is-target .np-bar-wrap {
+      width: 98px; height: 11px; border-color: #ffd100;
+      box-shadow: 0 0 10px rgba(255, 209, 0, 0.65);
+    }
+    .np-bar-fill { height: 100%; background: linear-gradient(180deg, #e84434, #9c1a12); transition: width 0.08s linear; }
+    .np-bar-fill.friendly { background: linear-gradient(180deg, #40d46a, #1c8038); }
+    .np-cast-wrap {
+      width: 82px; height: 6px; background: rgba(12, 10, 8, 0.9);
+      border: 1px solid #d49c32; border-radius: 2px; overflow: hidden; display: none;
+    }
+    .np-cast-wrap.show { display: block; }
+    .np-cast-fill { height: 100%; background: linear-gradient(90deg, #e8881c, #ffe066); }
+    .np-quest-mark {
+      font-family: Georgia, serif; font-size: 28px; font-weight: 900; line-height: 1;
+      color: #ffd428; text-shadow: 0 2px 0 #5a3204, 0 0 14px rgba(255, 212, 40, 0.9);
+      animation: qBob 1.3s ease-in-out infinite;
+    }
+    .np-quest-mark.turnin { color: #ffe65c; }
+    .np-quest-mark.silver { color: #b8c2cc; text-shadow: 0 2px 0 #262c34; }
+    @keyframes qBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+    /* Iconic WoW Scrolling Combat Text */
+    .sct-num {
+      position: absolute; transform: translate(-50%, -50%);
+      font-weight: 900; white-space: nowrap; pointer-events: none;
+      text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, 0 0 8px rgba(0, 0, 0, 0.85);
+      animation: sctFloat 1.05s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+    }
+    .sct-num.normal { font-size: 18px; color: #ffffff; }
+    .sct-num.skill { font-size: 20px; color: #ffe052; }
+    .sct-num.crit { font-size: 29px; color: #ffcf24; text-shadow: 0 3px 0 #5c1604, 0 0 14px rgba(255, 178, 36, 0.9); }
+    .sct-num.heal { font-size: 19px; color: #46f57a; }
+    .sct-num.xp { font-size: 18px; color: #d08cff; }
+    .sct-num.dmg-taken { font-size: 19px; color: #ff4e42; }
+    @keyframes sctFloat {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+      15% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+      72% { opacity: 1; transform: translate(-50%, -135%) scale(1.0); }
+      100% { opacity: 0; transform: translate(-50%, -175%) scale(0.92); }
+    }
+
+    /* Classic WoW Zone-Entry Banner */
+    .wow-zone-banner {
+      position: fixed; top: 15%; left: 50%; transform: translateX(-50%) scale(0.94); z-index: 25;
+      text-align: center; pointer-events: none; opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .wow-zone-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .wzb-main {
+      font-family: var(--font-serif); font-size: 36px; font-weight: 900; letter-spacing: 5px;
+      color: #ffe284; text-shadow: 0 3px 0 #1a0f04, 0 6px 24px rgba(0, 0, 0, 0.95);
+    }
+    .wzb-sub {
+      margin-top: 4px; font-size: 14px; font-weight: 800; letter-spacing: 2px;
+      color: #d6e4f2; text-shadow: 0 2px 6px #000;
+    }
+
+    /* Toast */
+    .wow-toast {
+      position: fixed; top: 11%; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 60;
+      padding: 6px 20px; border-radius: 4px; pointer-events: none; opacity: 0;
+      background: linear-gradient(180deg, rgba(22, 18, 14, 0.94), rgba(12, 10, 9, 0.95));
+      border: 2px solid #b88c3e; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+      font-size: 13.5px; font-weight: 800; color: #ffe696; text-shadow: 0 1px 3px #000;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .wow-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* =====================================================================
+       TOP-LEFT: ICONIC WORLD OF WARCRAFT UNIT FRAMES (PLAYER + TARGET + PARTY)
+       ===================================================================== */
+    .wow-hud { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+    .wow-unit-row {
+      position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+      display: flex; align-items: flex-start; gap: 16px; pointer-events: none;
+    }
+    .wow-uframe {
+      position: relative; display: flex; align-items: center; gap: 0;
+      pointer-events: auto; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.82));
+    }
+    .wow-uframe.hidden { display: none; }
+    .wow-uf-port-wrap {
+      position: relative; width: 64px; height: 64px; flex-shrink: 0; z-index: 4;
+    }
+    .wow-uf-port {
+      width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
+      border: 3px solid #0b0908;
+      box-shadow: 0 0 0 2.5px #c89a42, inset 0 0 10px rgba(0, 0, 0, 0.75);
+      background: #181c26;
+    }
+    .wow-uf-port img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+    .wow-elite-dragon {
+      position: absolute; left: -16px; top: -14px; width: 96px; height: 92px;
+      pointer-events: none; z-index: 6; display: none;
+    }
+    .wow-uframe.is-elite .wow-elite-dragon { display: block; }
+    .wow-uf-lvl {
+      position: absolute; left: -4px; bottom: -3px; z-index: 7;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #4e3b24, #1c140c);
+      border: 2px solid #e6b84c; color: #ffe488;
+      font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+      text-shadow: 0 1px 2px #000;
+    }
+    .wow-uf-bars {
+      margin-left: -12px; padding: 5px 10px 6px 18px; width: 174px;
+      background: linear-gradient(180deg, #2b241d 0%, #16120f 100%);
+      border: 2.5px solid #0a0806; border-radius: 0 8px 8px 0;
+      box-shadow: inset 0 0 0 1.5px #7c6036;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .wow-uf-name {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 900; color: #ffe8a6; text-shadow: 0 1px 3px #000;
+      padding: 1px 4px; border-radius: 3px;
+      background: linear-gradient(90deg, rgba(16, 36, 72, 0.72), rgba(16, 36, 72, 0.12));
+    }
+    .wow-uf-name.hostile { background: linear-gradient(90deg, rgba(138, 26, 20, 0.85), rgba(138, 26, 20, 0.15)); color: #ffdad4; }
+    .wow-uf-name.friendly { background: linear-gradient(90deg, rgba(22, 92, 46, 0.82), rgba(22, 92, 46, 0.14)); color: #c8ffda; }
+    .wow-bar {
+      position: relative; height: 15px; background: #0c0a09;
+      border: 1.5px solid #080706; border-radius: 3px; overflow: hidden;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+    }
+    .wow-bar.sm { height: 11px; }
+    .wow-bar-fill {
+      height: 100%; transition: width 0.12s ease-out;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .wow-bar-fill.hp { background: linear-gradient(180deg, #3ad85c 0%, #1d9638 60%, #126624 100%); }
+    .wow-bar-fill.hp-hostile { background: linear-gradient(180deg, #e84434 0%, #a81c14 60%, #6e100a 100%); }
+    .wow-bar-fill.qi { background: linear-gradient(180deg, #f2ba36 0%, #c47a14 65%, #7e4808 100%); }
+    .wow-bar-txt {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 10.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000;
+      font-variant-numeric: tabular-nums;
+    }
+    .wow-buff-row {
+      position: absolute; left: 56px; top: 68px; display: flex; gap: 4px;
+    }
+    .wow-buff-ico {
+      position: relative; width: 24px; height: 24px; border-radius: 3px; overflow: hidden;
+      border: 1.5px solid #48d878; box-shadow: 0 2px 6px #000;
+    }
+    .wow-buff-ico.debuff { border-color: #e84438; }
+    .wow-buff-ico img { width: 100%; height: 100%; display: block; }
+    .wow-buff-ico span {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.45); font-size: 10px; font-weight: 900; color: #ffe892;
+    }
+
+    /* Compact Left Party Frames */
+    .wow-party-col {
+      position: absolute; top: 108px; left: max(14px, env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 7px; pointer-events: none;
+    }
+    .wow-party-card {
+      display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px;
+      background: linear-gradient(90deg, rgba(24, 20, 16, 0.90), rgba(14, 12, 10, 0.72));
+      border: 2px solid #090706; border-radius: 5px;
+      box-shadow: inset 0 0 0 1px rgba(176, 140, 82, 0.42), 0 4px 10px rgba(0, 0, 0, 0.7);
+      width: 158px;
+    }
+    .wow-party-ava { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px solid #b88e44; flex-shrink: 0; }
+    .wow-party-ava img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+    .wow-party-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .wow-party-nm { font-size: 11px; font-weight: 800; color: #f4e2ba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* =====================================================================
+       TOP-RIGHT: ICONIC WOW CIRCULAR MINIMAP + MINIMAL QUEST TRACKER
+       ===================================================================== */
+    .wow-tr-wrap {
+      position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none;
+    }
+    .wow-mm-header {
+      padding: 3px 14px; border-radius: 99px; pointer-events: auto; cursor: pointer;
+      background: linear-gradient(180deg, #34291e, #1a140f);
+      border: 2px solid #090706; box-shadow: inset 0 0 0 1px #9c7942, 0 4px 12px rgba(0, 0, 0, 0.75);
+      font-size: 11.5px; font-weight: 900; color: #ffe498; letter-spacing: 0.6px;
+      text-shadow: 0 1px 2px #000;
+    }
+    .wow-mm-ring {
+      position: relative; width: 146px; height: 146px; pointer-events: auto; cursor: pointer;
+    }
+    .wow-mm-lens {
+      position: absolute; inset: 8px; border-radius: 50%; overflow: hidden;
+      border: 3px solid #090706;
+      box-shadow: 0 0 0 3px #9e793e, 0 0 0 5.5px #1d150e, 0 8px 24px rgba(0, 0, 0, 0.85);
+      background: #141c28;
+    }
+    #wow-minimap-canvas { width: 100%; height: 100%; display: block; }
+    .wow-mm-n {
+      position: absolute; top: 1px; left: 50%; transform: translateX(-50%); z-index: 4;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: radial-gradient(circle, #5e4422, #1e150c); border: 1.5px solid #e6ba52;
+      font-family: var(--font-serif); font-size: 10.5px; font-weight: 900; color: #ffe8a2;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .wow-mm-orbit {
+      position: absolute; width: 28px; height: 28px; border-radius: 50%; z-index: 6;
+      background: linear-gradient(180deg, #4b3a28, #1f1711);
+      border: 2px solid #0a0806; box-shadow: inset 0 0 0 1px #c49648, 0 3px 8px rgba(0, 0, 0, 0.8);
+      color: #f6e2b2; font-size: 11px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .wow-mm-orbit:hover { transform: scale(1.1); filter: brightness(1.2); }
+
+    /* Clean Translucent Right-Edge WoW Quest Tracker */
+    .wow-qtracker {
+      width: 216px; padding: 6px 10px 8px; pointer-events: auto;
+      background: linear-gradient(90deg, rgba(10, 12, 18, 0.08), rgba(10, 12, 18, 0.66));
+      border-right: 2.5px solid rgba(230, 190, 96, 0.65);
+      text-align: right;
+    }
+    .wqt-hdr {
+      font-size: 11px; font-weight: 900; color: #d6b66c; letter-spacing: 1.2px;
+      margin-bottom: 4px; text-shadow: 0 1px 3px #000;
+    }
+    .wqt-item { margin-bottom: 5px; cursor: pointer; }
+    .wqt-title { font-size: 12.5px; font-weight: 900; color: #ffd952; text-shadow: 0 1px 3px #000; }
+    .wqt-obj { font-size: 11.5px; color: #eae2d2; text-shadow: 0 1px 3px #000; }
+    .wqt-obj.done { color: #5ef28e; }
+
+    /* =====================================================================
+       BOTTOM-CENTER: ICONIC WOW ACTION BAR + TWIN GILDED QILIN END-CAPS!
+       ===================================================================== */
+    .wow-bottom-dock {
+      position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); z-index: 18;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      pointer-events: none;
+    }
+
+    /* Classic WoW Cast Bar floating directly above Action Bar */
+    .wow-castbar {
+      width: 280px; height: 22px; position: relative; pointer-events: none;
+      background: linear-gradient(180deg, #1b1612, #0d0b09);
+      border: 2px solid #090705; border-radius: 4px;
+      box-shadow: inset 0 0 0 1px #b88c3c, 0 6px 18px rgba(0, 0, 0, 0.85);
+      overflow: hidden; opacity: 0; transform: translateY(6px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .wow-castbar.show { opacity: 1; transform: translateY(0); }
+    .wow-castbar-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #c66a10 0%, #f5b62c 70%, #fff09e 100%);
+      box-shadow: 0 0 12px rgba(255, 200, 68, 0.75);
+    }
+    .wow-castbar-txt {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 9px; font-size: 11.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000;
+    }
+
+    .wow-action-stage {
+      position: relative; display: flex; align-items: flex-end; pointer-events: none;
+    }
+    .wow-endcap {
+      width: 72px; height: 108px; object-fit: contain; pointer-events: none;
+      margin-bottom: -4px; z-index: 4;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.88));
+    }
+    .wow-endcap.left { margin-right: -18px; }
+    .wow-endcap.right { margin-left: -18px; transform: scaleX(-1); }
+
+    .wow-bar-chassis {
+      pointer-events: auto; display: flex; flex-direction: column; gap: 5px;
+      padding: 7px 14px 6px;
+      background: linear-gradient(180deg, #352a20 0%, #1d1611 55%, #120e0b 100%);
+      border: 2.5px solid #090705; border-radius: 6px;
+      box-shadow: inset 0 1px 0 rgba(250, 214, 138, 0.32), inset 0 0 0 1.5px #7c5e34, 0 10px 28px rgba(0, 0, 0, 0.88);
+    }
+    .wow-slots-row { display: flex; align-items: center; gap: 6px; }
+    .wow-slot-sep { width: 2px; height: 42px; background: linear-gradient(180deg, transparent, #8c6a38, transparent); margin: 0 2px; }
+
+    .wow-act-btn {
+      position: relative; width: 48px; height: 48px; border-radius: 5px; padding: 0;
+      background: #14110f; border: 2px solid #090705; cursor: pointer; overflow: hidden;
+      box-shadow: inset 0 0 0 1.5px #9e7c44, 0 4px 10px rgba(0, 0, 0, 0.82);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+    .wow-act-btn:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 2px #ffe078, 0 0 12px rgba(255, 209, 0, 0.4), 0 6px 12px rgba(0, 0, 0, 0.85); }
+    .wow-act-btn:active { transform: scale(0.93); }
+    .wow-act-btn img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .wow-act-btn.no-qi img { filter: saturate(0.25) brightness(0.55) sepia(0.35) hue-rotate(190deg); }
+    .wow-act-btn.proc {
+      box-shadow: 0 0 0 2.5px #ffdc52, 0 0 18px rgba(255, 214, 62, 0.92);
+      animation: wowProc 0.9s ease-in-out infinite;
+    }
+    @keyframes wowProc { 0%, 100% { filter: brightness(1.05); } 50% { filter: brightness(1.3); } }
+    .wow-act-btn.active-buff { box-shadow: 0 0 0 2px #62f598, 0 0 14px rgba(98, 245, 152, 0.65); }
+    .wow-act-key {
+      position: absolute; top: 1px; right: 3px; z-index: 4;
+      font-size: 10.5px; font-weight: 900; color: #f6eed8;
+      text-shadow: 0 1px 2px #000, 1px 0 2px #000; pointer-events: none;
+    }
+    .wow-act-cd {
+      position: absolute; inset: 0; z-index: 3; display: none;
+      align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #ffe04a;
+      text-shadow: 0 2px 3px #000; pointer-events: none;
+    }
+    .wow-act-cd.show { display: flex; }
+
+    /* Classic 20-Segment Violet-to-Gold WoW XP Bar */
+    .wow-xp-bar {
+      position: relative; height: 11px; border-radius: 3px; overflow: hidden;
+      background: #100c18; border: 1.5px solid #090705;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .wow-xp-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(180deg, #9842e8 0%, #641ea8 60%, #421274 100%);
+      transition: width 0.35s ease;
+    }
+    .wow-xp-ticks {
+      position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(90deg, transparent 0, transparent calc(5% - 1px), rgba(9, 7, 5, 0.65) calc(5% - 1px), rgba(9, 7, 5, 0.65) 5%);
+    }
+    .wow-xp-lbl {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 9.5px; font-weight: 800; color: #efe4ff; text-shadow: 0 1px 2px #000;
+    }
+
+    /* Classic WoW Micro-Menu & Bag Dock (bottom-right) */
+    .wow-micro-bar {
+      position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 18; display: flex; align-items: center; gap: 5px;
+      padding: 5px 8px; border-radius: 6px; pointer-events: auto;
+      background: linear-gradient(180deg, #32271d, #19130f);
+      border: 2px solid #090705; box-shadow: inset 0 0 0 1px #7c5e34, 0 6px 18px rgba(0, 0, 0, 0.85);
+    }
+    .wow-micro-btn {
+      padding: 5px 9px; border-radius: 4px; cursor: pointer;
+      background: linear-gradient(180deg, #4b3a29, #241b14);
+      border: 1.5px solid #090705; box-shadow: inset 0 1px 0 rgba(246, 212, 142, 0.25);
+      color: #f4e2b8; font-size: 11.5px; font-weight: 900; text-shadow: 0 1px 2px #000;
+      transition: filter 0.12s, transform 0.1s;
+    }
+    .wow-micro-btn:hover { filter: brightness(1.22); color: #ffe690; }
+    .wow-micro-btn.gold {
+      background: linear-gradient(180deg, #d8a23c, #8c5a16); color: #1b0e04; text-shadow: none;
+    }
+
+    /* Classic WoW Hover Tooltip */
+    .wow-tooltip {
+      position: fixed; z-index: 80; pointer-events: none; max-width: 280px;
+      padding: 10px 12px; border-radius: 5px; display: none;
+      background: rgba(11, 13, 20, 0.96);
+      border: 2px solid #8a7856; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
+    }
+    .wow-tooltip.show { display: block; }
+    .wtt-name { font-size: 14px; font-weight: 900; color: #ffe284; margin-bottom: 3px; }
+    .wtt-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: #e4dcce; margin-bottom: 4px; }
+    .wtt-desc { font-size: 12px; color: #ffd44a; line-height: 1.5; }
+
+    /* =====================================================================
+       CLASSIC WOW INTERACTIVE MODALS (QUEST / CHARACTER / BAG / HALL / MAP / LOOT)
+       ===================================================================== */
+    .wow-modal-bg {
+      position: fixed; inset: 0; z-index: 45;
+      background: rgba(6, 8, 14, 0.62);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .wow-modal-bg.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .wow-win {
+      width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, #27201a 0%, #16120f 100%);
+      border: 3px solid #090705; border-radius: 7px;
+      box-shadow: inset 0 0 0 2px #8a6a3c, 0 24px 60px rgba(0, 0, 0, 0.92);
+      transform: translateY(14px) scale(0.97); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+    .wow-modal-bg.open .wow-win { transform: translateY(0) scale(1); }
+    .wow-win-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px;
+      background: linear-gradient(180deg, #3f3124, #241b14);
+      border-bottom: 2px solid #090705; box-shadow: inset 0 -1px 0 #7c5e34;
+    }
+    .wow-win-title { font-family: var(--font-serif); font-size: 19px; font-weight: 900; color: #ffe28c; letter-spacing: 1.5px; }
+    .wow-win-close {
+      width: 30px; height: 28px; border-radius: 4px; cursor: pointer;
+      background: linear-gradient(180deg, #8c2e24, #4e1510); border: 2px solid #090705;
+      color: #ffe8c8; font-weight: 900; font-size: 15px;
+    }
+    .wow-win-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+    .wow-parch {
+      padding: 14px 16px; border-radius: 4px;
+      background: linear-gradient(180deg, var(--wow-parch-top), var(--wow-parch-bot));
+      border: 2px solid #4a351d; color: var(--wow-parch-ink);
+      box-shadow: inset 0 0 18px rgba(74, 48, 20, 0.28);
+      font-size: 13.5px; line-height: 1.72; font-weight: 700;
+    }
+    .wow-btn {
+      padding: 8px 18px; border-radius: 5px; cursor: pointer;
+      border: 2px solid #090705; font-size: 13px; font-weight: 900;
+      background: linear-gradient(180deg, #982820, #5a130e);
+      color: #ffe89e; box-shadow: inset 0 1px 0 rgba(255, 210, 148, 0.35), 0 4px 10px rgba(0, 0, 0, 0.72);
+      transition: filter 0.12s, transform 0.1s;
+    }
+    .wow-btn:hover:not(:disabled) { filter: brightness(1.18); }
+    .wow-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .wow-btn.gold { background: linear-gradient(180deg, #e0ac3c, #926014); color: #1b0f04; }
+    .wow-btn.slate { background: linear-gradient(180deg, #3c332b, #201a16); color: #efe2c6; }
+
+    .wow-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: 5px;
+      background: rgba(16, 14, 12, 0.84); border: 1.5px solid #4e3d2b;
+    }
+    .wow-item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 8px; }
+    .wow-loot-popup {
+      position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 50;
+      width: 280px; display: none; flex-direction: column;
+      background: linear-gradient(180deg, #27201a, #14100d);
+      border: 2.5px solid #090705; border-radius: 6px;
+      box-shadow: inset 0 0 0 1.5px #a68246, 0 18px 46px rgba(0, 0, 0, 0.92);
+      overflow: hidden;
+    }
+    .wow-loot-popup.open { display: flex; }
+
+    /* World Map Modal (reusing AI-painted Panoramic Northern Song Map!) */
+    .wow-map-win { width: min(1040px, 95vw); }
+    .wow-map-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #14100c; border: 2px solid #090705; overflow: hidden; }
+    .wow-map-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .wow-map-pin {
+      position: absolute; transform: translate(-50%, -50%);
+      padding: 3px 9px; border-radius: 4px; cursor: pointer;
+      background: rgba(20, 15, 11, 0.92); border: 2px solid #e6b84c;
+      font-size: 11.5px; font-weight: 900; color: #ffe496; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+    }
+    .wow-map-pin.player {
+      width: 16px; height: 16px; padding: 0; border-radius: 50%;
+      background: #48f0ff; border: 2.5px solid #090705;
+      box-shadow: 0 0 12px #48f0ff; pointer-events: none;
+    }
+
+    /* =====================================================================
+       MOBILE TOUCH CONTROLS (CURVED WOW-MOBILE ACTION WHEEL + LEFT JOYSTICK)
+       ===================================================================== */
+    .wow-mob-layer { position: fixed; inset: 0; z-index: 22; pointer-events: none; display: none; }
+    body.is-mobile .wow-mob-layer { display: block; }
+    body.is-mobile .wow-bottom-dock { display: none; }
+    body.is-mobile .wow-micro-bar {
+      top: auto; bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; right: auto;
+      transform: translateX(-50%) scale(0.86); transform-origin: bottom center;
+      gap: 4px; padding: 4px 6px;
+    }
+    body.is-mobile .wow-micro-btn { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
+    body.is-mobile .wm-hk { display: none; }
+    body.is-mobile .wow-zone-banner { top: 12%; }
+    body.is-mobile .wzb-main { font-size: 21px; letter-spacing: 2px; white-space: nowrap; }
+    body.is-mobile .wzb-sub { font-size: 11px; letter-spacing: 1px; }
+    body.is-mobile .wow-unit-row { transform: scale(0.76); transform-origin: top left; gap: 10px; }
+    body.is-mobile .wow-party-col { transform: scale(0.76); transform-origin: top left; top: 76px; }
+    body.is-mobile .wow-tr-wrap { transform: scale(0.74); transform-origin: top right; }
+    body.is-mobile .wow-qtracker { display: none; }
+
+    .wm-joy-zone {
+      position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+      width: 148px; height: 148px; pointer-events: auto; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .wm-joy-base {
+      position: relative; width: 116px; height: 116px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(22, 26, 36, 0.36), rgba(10, 12, 18, 0.72));
+      border: 2.5px solid #090705; box-shadow: inset 0 0 0 1.5px rgba(212, 172, 92, 0.55), 0 6px 18px rgba(0, 0, 0, 0.72);
+    }
+    .wm-joy-knob {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 46px; height: 46px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f0c252, #925e18);
+      border: 2.5px solid #090705; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+    }
+    .wm-wheel {
+      position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+      width: 236px; height: 224px; pointer-events: none;
+    }
+    .wm-btn {
+      position: absolute; pointer-events: auto; touch-action: none;
+      border-radius: 50%; border: 2.5px solid #090705; overflow: hidden; cursor: pointer;
+      box-shadow: inset 0 0 0 1.5px #d4a64c, 0 5px 14px rgba(0, 0, 0, 0.85);
+      background: #1a1512; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #ffe8a2; font-weight: 900; font-size: 13px; text-shadow: 0 1px 3px #000;
+    }
+    .wm-btn:active { transform: scale(0.91); filter: brightness(1.22); }
+    .wm-btn img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .wm-btn-main { right: 4px; bottom: 4px; width: 76px; height: 76px; box-shadow: 0 0 0 2.5px #ffd100, 0 0 18px rgba(255, 200, 60, 0.45), 0 6px 16px rgba(0, 0, 0, 0.88); }
+    .wm-btn-s2 { right: 92px; bottom: 6px; width: 52px; height: 52px; }
+    .wm-btn-s3 { right: 86px; bottom: 68px; width: 52px; height: 52px; }
+    .wm-btn-s4 { right: 32px; bottom: 96px; width: 52px; height: 52px; }
+    .wm-btn-s6 { right: 146px; bottom: 42px; width: 48px; height: 48px; }
+    .wm-btn-heal { right: 144px; bottom: 102px; width: 46px; height: 46px; }
+    .wm-btn-jump { right: 2px; bottom: 158px; width: 44px; height: 44px; font-size: 12px; background: linear-gradient(180deg, #3c3126, #1c1612); }
+    .wm-btn-mount { right: 54px; bottom: 158px; width: 44px; height: 44px; }
+    .wm-btn-tab { right: 106px; bottom: 158px; width: 48px; height: 34px; border-radius: 99px; font-size: 11px; background: linear-gradient(180deg, #4b3828, #1e1610); }
+    .wm-btn-interact {
+      right: 162px; bottom: 158px; width: auto; min-width: 72px; height: 36px; padding: 0 12px;
+      border-radius: 99px; font-size: 12px;
+      background: linear-gradient(180deg, #e0ac3c, #926014); color: #1b0f04; text-shadow: none;
+      display: none;
+    }
+    .wm-btn-interact.show { display: flex; }
+  </style>
+</head>
+<body>
+  <canvas id="wow-canvas"></canvas>
+  <div id="wow-nameplates"></div>
+  <div id="wow-sct-layer"></div>
+  <div class="wow-zone-banner" id="wow-zone-banner">
+    <div class="wzb-main" id="wzb-main">水泊梁山 · 聚义大寨</div>
+    <div class="wzb-sub" id="wzb-sub">安全主城 · 梁山义军领地</div>
+  </div>
+  <div class="wow-toast" id="wow-toast"></div>
+  <div class="wow-tooltip" id="wow-tooltip"></div>
+
+  <!-- MAIN WOW HUD -->
+  <div class="wow-hud" id="wow-hud">
+    <!-- Top-Left: Player & Target Unit Frames -->
+    <div class="wow-unit-row">
+      <div class="wow-uframe" id="wow-player-frame">
+        <div class="wow-uf-port-wrap">
+          <div class="wow-uf-port"><img id="uf-p-img" alt="归舟" /></div>
+          <div class="wow-uf-lvl" id="uf-p-lvl">12</div>
+        </div>
+        <div class="wow-uf-bars">
+          <div class="wow-uf-name"><span>归舟 · 梁山游侠</span><span id="uf-p-silver" style="color:#ffd85c">120银</span></div>
+          <div class="wow-bar"><div class="wow-bar-fill hp" id="uf-p-hp-fill" style="width:100%"></div><div class="wow-bar-txt" id="uf-p-hp-txt">620 / 620</div></div>
+          <div class="wow-bar sm"><div class="wow-bar-fill qi" id="uf-p-qi-fill" style="width:40%"></div><div class="wow-bar-txt" id="uf-p-qi-txt" style="font-size:9.5px">罡气 40 / 100</div></div>
+        </div>
+        <div class="wow-buff-row" id="uf-p-buffs"></div>
+      </div>
+
+      <div class="wow-uframe hidden" id="wow-target-frame">
+        <div class="wow-uf-port-wrap">
+          <!-- Classic WoW Sculpted Golden/Silver Elite Dragon Portrait Wrap SVG -->
+          <svg class="wow-elite-dragon" id="uf-t-dragon" viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M50,6 C76,6 94,25 94,50 C94,75 75,92 50,92 C25,92 10,74 10,50 C10,27 24,10 44,7" fill="none" stroke="#140c04" stroke-width="10" stroke-linecap="round"/>
+            <path id="uf-t-dragon-stroke" d="M50,6 C76,6 94,25 94,50 C94,75 75,92 50,92 C25,92 10,74 10,50 C10,27 24,10 44,7" fill="none" stroke="#ffd24c" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M12,24 L26,12 L30,26 Z M84,22 L72,10 L68,25 Z M86,74 L74,88 L68,72 Z" fill="#ffdf70" stroke="#140c04" stroke-width="2"/>
+          </svg>
+          <div class="wow-uf-port"><img id="uf-t-img" alt="目标" /></div>
+          <div class="wow-uf-lvl" id="uf-t-lvl">14</div>
+        </div>
+        <div class="wow-uf-bars">
+          <div class="wow-uf-name hostile" id="uf-t-name-bar"><span id="uf-t-name">官军巡哨</span><span id="uf-t-rank" style="font-size:10px"></span></div>
+          <div class="wow-bar"><div class="wow-bar-fill hp-hostile" id="uf-t-hp-fill" style="width:100%"></div><div class="wow-bar-txt" id="uf-t-hp-txt">420 / 420</div></div>
+          <div class="wow-bar sm" id="uf-t-cast-wrap" style="display:none"><div class="wow-bar-fill qi" id="uf-t-cast-fill" style="width:0%"></div><div class="wow-bar-txt" id="uf-t-cast-txt" style="font-size:9px">蓄力中</div></div>
+        </div>
+        <div class="wow-buff-row" id="uf-t-debuffs"></div>
+      </div>
+    </div>
+
+    <!-- Left Compact Party Frames -->
+    <div class="wow-party-col" id="wow-party-frames"></div>
+
+    <!-- Top-Right Circular WoW Minimap + Quest Tracker -->
+    <div class="wow-tr-wrap">
+      <div class="wow-mm-header" id="wow-mm-zone" title="点击打开世界大舆图 (M)">水泊梁山 · 聚义大寨</div>
+      <div class="wow-mm-ring" id="wow-mm-ring">
+        <div class="wow-mm-n">北</div>
+        <div class="wow-mm-lens"><canvas id="wow-minimap-canvas" width="160" height="160"></canvas></div>
+        <button type="button" class="wow-mm-orbit" id="btn-mm-map" style="left:-6px;top:24px" title="世界大舆图 (M)">图</button>
+        <button type="button" class="wow-mm-orbit" id="btn-mm-hall" style="left:-10px;top:62px" title="聚义厅招揽好汉 (H)">义</button>
+        <button type="button" class="wow-mm-orbit" id="btn-mm-mob" style="left:-2px;top:100px" title="切换移动端触控界面">触</button>
+        <button type="button" class="wow-mm-orbit" id="btn-mm-mute" style="right:-6px;top:100px" title="开关声音">音</button>
+      </div>
+      <div class="wow-qtracker" id="wow-quest-tracker"></div>
+    </div>
+
+    <!-- Bottom-Center: Iconic WoW Action Bar with Flanking Gilded Qilin Guardians! -->
+    <div class="wow-bottom-dock">
+      <div class="wow-castbar" id="wow-castbar">
+        <div class="wow-castbar-fill" id="wow-castbar-fill"></div>
+        <div class="wow-castbar-txt"><span id="wow-castbar-lbl">施法中</span><span id="wow-castbar-rem">1.0s</span></div>
+      </div>
+      <div class="wow-action-stage">
+        <img class="wow-endcap left" id="wow-qilin-l" alt="" />
+        <div class="wow-bar-chassis">
+          <div class="wow-slots-row" id="wow-action-slots"></div>
+          <div class="wow-xp-bar">
+            <div class="wow-xp-fill" id="wow-xp-fill"></div>
+            <div class="wow-xp-ticks"></div>
+            <div class="wow-xp-lbl" id="wow-xp-lbl">聚义经验 0 / 300</div>
+          </div>
+        </div>
+        <img class="wow-endcap right" id="wow-qilin-r" alt="" />
+      </div>
+    </div>
+
+    <!-- Bottom-Right: WoW Micro-Menu Strip -->
+    <div class="wow-micro-bar">
+      <button type="button" class="wow-micro-btn" id="btn-micro-char">角色<span class="wm-hk"> [C]</span></button>
+      <button type="button" class="wow-micro-btn" id="btn-micro-bag">行囊<span class="wm-hk"> [B]</span></button>
+      <button type="button" class="wow-micro-btn gold" id="btn-micro-hall">聚义厅<span class="wm-hk"> [H]</span></button>
+      <button type="button" class="wow-micro-btn" id="btn-micro-quest">任务<span class="wm-hk"> [L]</span></button>
+      <button type="button" class="wow-micro-btn" id="btn-micro-map">舆图<span class="wm-hk"> [M]</span></button>
+    </div>
+  </div>
+
+  <!-- MOBILE TOUCH LAYER -->
+  <div class="wow-mob-layer" id="wow-mob-layer">
+    <div class="wm-joy-zone" id="wm-joy-zone">
+      <div class="wm-joy-base" id="wm-joy-base"><div class="wm-joy-knob" id="wm-joy-knob"></div></div>
+    </div>
+    <div class="wm-wheel" id="wm-wheel">
+      <button type="button" class="wm-btn wm-btn-interact" id="wm-btn-interact">交互</button>
+      <button type="button" class="wm-btn wm-btn-tab" id="wm-btn-tab">切目标</button>
+      <button type="button" class="wm-btn wm-btn-mount" id="wm-btn-mount"></button>
+      <button type="button" class="wm-btn wm-btn-jump" id="wm-btn-jump">跳</button>
+      <button type="button" class="wm-btn wm-btn-heal" id="wm-btn-heal" data-mob-skill="heal_gourd"></button>
+      <button type="button" class="wm-btn wm-btn-s6" data-mob-skill="five_thunder"></button>
+      <button type="button" class="wm-btn wm-btn-s4" data-mob-skill="tiger_palm"></button>
+      <button type="button" class="wm-btn wm-btn-s3" data-mob-skill="whirlwind"></button>
+      <button type="button" class="wm-btn wm-btn-s2" data-mob-skill="frost_charge"></button>
+      <button type="button" class="wm-btn wm-btn-main" data-mob-skill="slash"></button>
+    </div>
+  </div>
+
+  <!-- WOW LOOT POPUP -->
+  <div class="wow-loot-popup" id="wow-loot-popup">
+    <div class="wow-win-hdr" style="padding:7px 12px">
+      <span class="wow-win-title" style="font-size:15px" id="wl-title">战利品</span>
+      <button type="button" class="wow-win-close" id="btn-wl-close">×</button>
+    </div>
+    <div class="wow-win-body" id="wl-body" style="padding:10px 12px;gap:7px"></div>
+  </div>
+
+  <!-- UNIFIED WOW MODAL CONTAINER (Quest / Character / Bag / Hall / World Map) -->
+  <div class="wow-modal-bg" id="wow-modal-bg">
+    <div class="wow-win" id="wow-modal-win">
+      <div class="wow-win-hdr">
+        <span class="wow-win-title" id="wm-title">梁山聚义厅</span>
+        <button type="button" class="wow-win-close" id="btn-wm-close">×</button>
+      </div>
+      <div class="wow-win-body" id="wm-body"></div>
+    </div>
+  </div>
+
+  /*__GAME_SCRIPT__*/
+</body>
+</html>

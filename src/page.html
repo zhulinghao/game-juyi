@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>聚义</title>
   <style>
     :root {
@@ -2594,6 +2594,130 @@
       background: rgba(18, 14, 11, 0.88); border: 1.5px solid rgba(208, 168, 98, 0.45);
       font-size: 11px; font-weight: 800; color: #f4d892; line-height: 1.35;
     }
+
+    /* =====================================================================
+       CLASSIC VERSION MOBILE TOUCH CONTROLS & RESPONSIVE LAYOUT
+       ===================================================================== */
+    #gl-canvas { touch-action: none; }
+    .mobile-touch-layer {
+      position: fixed; inset: 0; z-index: 28; pointer-events: none;
+      display: none;
+    }
+    .mobile-touch-layer.show { display: block; }
+    .mob-joy-zone {
+      position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+      width: 152px; height: 152px; pointer-events: auto; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .mob-joy-base {
+      position: relative; width: 118px; height: 118px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(28, 22, 17, 0.44) 0%, rgba(12, 9, 7, 0.72) 100%);
+      border: 2.5px solid #090605;
+      box-shadow: inset 0 0 0 1.5px rgba(196, 156, 94, 0.42), 0 6px 18px rgba(0, 0, 0, 0.65);
+    }
+    .mob-joy-base.sprinting {
+      box-shadow: inset 0 0 0 2px #f4cf6a, 0 0 16px rgba(244, 207, 106, 0.45), 0 6px 18px rgba(0, 0, 0, 0.7);
+    }
+    .mob-joy-ring {
+      position: absolute; inset: 14px; border-radius: 50%;
+      border: 1px dashed rgba(214, 178, 108, 0.34); pointer-events: none;
+    }
+    .mob-joy-knob {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 48px; height: 48px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #e0b458 0%, #8f5c20 68%, #472a0d 100%);
+      border: 2.5px solid #090605;
+      box-shadow: inset 0 2px 2px rgba(255, 240, 194, 0.48), 0 4px 12px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+    }
+    .mob-act-cluster {
+      position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+      width: 210px; height: 210px; pointer-events: none;
+    }
+    .mob-btn {
+      position: absolute; pointer-events: auto; touch-action: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border-radius: 50%; border: 2.5px solid #090605; cursor: pointer;
+      background: radial-gradient(circle at 38% 30%, #4b392a 0%, #241a13 70%, #150f0b 100%);
+      box-shadow: inset 0 0 0 1.5px rgba(204, 166, 102, 0.48), 0 6px 16px rgba(0, 0, 0, 0.78);
+      color: #f6e7c8; font-family: var(--font-serif); font-weight: 900;
+      text-shadow: 0 1.5px 3px #000;
+      transition: transform 0.08s ease, filter 0.08s ease;
+    }
+    .mob-btn.pressed, .mob-btn:active { transform: scale(0.91); filter: brightness(1.22); }
+    .mob-attack {
+      right: 6px; bottom: 8px; width: 76px; height: 76px; font-size: 24px;
+      background: radial-gradient(circle at 35% 30%, #c84232 0%, #7d1e16 68%, #470e0a 100%);
+      box-shadow: inset 0 0 0 2px #f2be68, 0 0 16px rgba(214, 72, 52, 0.42), 0 6px 18px rgba(0, 0, 0, 0.85);
+    }
+    .mob-dodge { right: 94px; bottom: 8px; width: 58px; height: 58px; font-size: 18px; }
+    .mob-guard { right: 90px; bottom: 78px; width: 54px; height: 54px; font-size: 17px; }
+    .mob-stealth { right: 152px; bottom: 52px; width: 46px; height: 46px; font-size: 15px; }
+    .mob-stealth.active {
+      background: radial-gradient(circle, #2a6e58, #14382c);
+      box-shadow: inset 0 0 0 2px #78f0cc, 0 4px 12px rgba(0, 0, 0, 0.8);
+    }
+    .mob-interact {
+      right: 10px; bottom: 98px; width: auto; min-width: 82px; height: 42px; padding: 0 14px;
+      border-radius: 99px; flex-direction: row; gap: 6px; font-size: 13px;
+      background: linear-gradient(180deg, #d8a446 0%, #99621e 100%);
+      color: #1a0e05; text-shadow: none;
+      box-shadow: inset 0 1px 0 rgba(255, 240, 190, 0.55), 0 0 16px rgba(242, 196, 86, 0.55), 0 5px 14px rgba(0, 0, 0, 0.85);
+    }
+    .mob-interact .mob-ico { font-size: 13px; }
+    .mob-interact .mob-lbl { font-family: var(--font-ui); font-size: 12px; font-weight: 900; white-space: nowrap; }
+
+    /* Responsive Mobile Compact Scaling for Classic HUD & Modals */
+    body.is-mobile-ui .dx-top-strip {
+      top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+      padding: 4px 10px; gap: 8px; transform-origin: top left;
+      max-width: calc(100vw - 146px); flex-wrap: nowrap; overflow: hidden;
+    }
+    body.is-mobile-ui .dx-vital-body { min-width: 58px; }
+    body.is-mobile-ui .dx-vital-top span:first-child { display: none; }
+    body.is-mobile-ui .dx-loc-chip, body.is-mobile-ui .dx-bl-log { display: none !important; }
+    body.is-mobile-ui .tr-cluster { transform: scale(0.76); transform-origin: top right; top: 6px; right: 6px; }
+    body.is-mobile-ui .ds-inv-bar {
+      bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(0.78); transform-origin: bottom center;
+    }
+    body.is-mobile-ui .dx-wing-bar { display: none; }
+    body.is-mobile-ui .dx-menu-circle { top: 50px; left: max(8px, env(safe-area-inset-left)); right: auto; bottom: auto; width: 32px; height: 32px; }
+    body.is-mobile-ui .dx-home-bottom {
+      padding: 0 8px 6px; gap: 8px;
+    }
+    body.is-mobile-ui .dx-home-dock-left { display: none; }
+    body.is-mobile-ui .dx-home-dock-right {
+      margin-left: auto; margin-right: auto; padding: 6px 10px;
+      transform: scale(0.84); transform-origin: bottom center;
+    }
+    body.is-mobile-ui .dx-depart-plaque { bottom: 86px; right: 12px; padding: 8px 16px; font-size: 13px; }
+    body.is-mobile-ui .dx-market-ghost-btn { bottom: 130px; right: 12px; padding: 5px 12px; font-size: 11.5px; }
+    body.is-mobile-ui .tome-stage {
+      width: 98vw; height: 92vh; max-height: 94vh;
+    }
+    body.is-mobile-ui .inv-panel.tome-book {
+      grid-template-columns: 1.15fr 18px 0.85fr; padding: 8px;
+    }
+    body.is-mobile-ui .tome-left-flags { padding: 10px 0; gap: 6px; }
+    body.is-mobile-ui .tome-flag-tab { width: 54px; min-height: 46px; font-size: 13px; padding: 4px; }
+    body.is-mobile-ui .tome-flag-tab.active { width: 62px; margin-left: -8px; }
+    body.is-mobile-ui .tome-right-roster { width: 54px; padding: 12px 0; gap: 5px; }
+    body.is-mobile-ui .tome-hero-badge { width: 48px; height: 52px; }
+    body.is-mobile-ui .tome-wheel-stage { transform: scale(0.76); transform-origin: center center; min-height: 290px; }
+    body.is-mobile-ui .tome-right-col { gap: 6px; }
+    body.is-mobile-ui .tome-preview-frame { height: 92px; padding: 5px 7px; }
+    body.is-mobile-ui .tome-detail-slate { padding: 7px 10px; gap: 5px; }
+    body.is-mobile-ui .tome-rank-track { padding: 2px 4px 5px; }
+    body.is-mobile-ui .tome-rank-node { width: 22px; height: 22px; font-size: 9.5px; }
+    body.is-mobile-ui .tome-slate-title { font-size: 14px; letter-spacing: 1px; }
+    body.is-mobile-ui .tome-slate-desc { font-size: 11px; line-height: 1.45; }
+    body.is-mobile-ui .plot-drawer { width: min(350px, 88vw); }
+    body.is-mobile-ui .depart-panel { width: 97vw; height: 90vh; }
+    body.is-mobile-ui .cm-float-card { width: min(272px, 56vw); padding: 10px 12px; bottom: 10px; right: 10px; }
+    body.is-mobile-ui .title-left { padding-left: 24px; max-width: 82vw; }
+    body.is-mobile-ui .dx-dlg-portrait { width: 150px; height: 200px; margin-right: -24px; }
+    body.is-mobile-ui .dx-dlg-box { padding: 16px 20px 18px 34px; min-height: 104px; }
+    body.is-mobile-ui .dx-dlg-text { font-size: 13.5px; line-height: 1.65; }
   </style>
 </head>
 <body>
@@ -3221,6 +3345,7 @@
         <button class="pause-item" id="btn-pause-intro">重温开场序幕</button>
         <button class="pause-item" id="btn-pause-mute">全部声音：开启</button>
         <button class="pause-item" id="btn-pause-bgm">江湖配乐：开启</button>
+        <button class="pause-item" id="btn-pause-mobile">触控摇杆：自动</button>
         <button class="pause-item" id="btn-pause-dev">研发平衡台 (F9)</button>
         <div class="pause-sep"></div>
         <button class="pause-item danger" id="btn-pause-abort" style="display:none">放弃本局并退回山寨</button>

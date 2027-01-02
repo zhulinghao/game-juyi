@@ -38,6 +38,7 @@ import {
   TOME_UI_ASSETS,
 } from './uiArt.js'
 import { installWuxiaCursorSystem, WUXIA_CURSORS } from './cursorSystem.js'
+import { createMobileControls } from './mobileControls.js'
 import { createProceduralTextures } from './textures.js'
 import { createGlobalUniforms } from './pixelMaterial.js'
 import { PixelRenderer } from './pixelRenderer.js'
@@ -2149,6 +2150,12 @@ function boot() {
   document.getElementById('btn-pause-intro')?.addEventListener('click', () => { closePauseModal(); openIntroPrologue(null) })
   document.getElementById('btn-pause-mute').addEventListener('click', toggleMuteUI)
   document.getElementById('btn-pause-bgm')?.addEventListener('click', toggleBgmUI)
+  document.getElementById('btn-pause-mobile')?.addEventListener('click', () => {
+    if (!mobileCtrl) return
+    const on = mobileCtrl.toggle()
+    const b = document.getElementById('btn-pause-mobile')
+    if (b) b.textContent = on ? '触控摇杆：已开启' : '触控摇杆：已关闭'
+  })
   document.getElementById('btn-pause-dev').addEventListener('click', () => {
     closePauseModal(); const o = devConsole.toggle(); devTabBtn?.classList.toggle('active', o)
   })
@@ -7078,14 +7085,47 @@ function boot() {
     return false
   }
 
+  const mobileCtrl = createMobileControls({
+    canvas,
+    isBlocked: () => titleOpen || loadingBusy || isBlockingModalOpen(),
+    onAttack: () => performHeroAttack(getMouseAimDir()),
+    onDodge: () => {
+      if (!hero) return
+      if (sceneMode === 'raid') closeLiveLoot()
+      hero.requestDodge(computeMoveInput())
+    },
+    onGuardChange: (on) => {
+      if (!hero || sceneMode !== 'raid') return
+      if (on) closeLiveLoot()
+      hero.setGuarding(Boolean(on))
+    },
+    onInteract: () => triggerContextInteract(),
+    onStealthToggle: () => { if (sceneMode === 'raid') stealthToggle = !stealthToggle },
+    onCameraRotate: (dx, dy) => {
+      camYaw -= dx * 0.0075
+      camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0045, 0.44, 0.90)
+    },
+    onCameraZoom: (delta) => {
+      camZoom = THREE.MathUtils.clamp(camZoom + delta, 6.8, 28.0)
+    },
+    onUnlockAudio: () => audio.unlock(),
+  })
+  const initMobBtn = document.getElementById('btn-pause-mobile')
+  if (initMobBtn) initMobBtn.textContent = mobileCtrl.isEnabled() ? '触控摇杆：已开启' : '触控摇杆：已关闭'
+
   function computeMoveInput() {
     let ix = 0, iz = 0
     if (isKeybindHeld('moveUp') || keys.has('ArrowUp')) iz -= 1
     if (isKeybindHeld('moveDown') || keys.has('ArrowDown')) iz += 1
     if (isKeybindHeld('moveLeft') || keys.has('ArrowLeft')) ix -= 1
     if (isKeybindHeld('moveRight') || keys.has('ArrowRight')) ix += 1
+    if (ix === 0 && iz === 0 && mobileCtrl && mobileCtrl.isEnabled()) {
+      const mv = mobileCtrl.getMoveVector()
+      ix = mv.x
+      iz = mv.z
+    }
     const v = new THREE.Vector3()
-    if (ix === 0 && iz === 0) return v
+    if (Math.hypot(ix, iz) < 0.01) return v
     const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw)
     return v.set(ix * cosY + iz * sinY, 0, -ix * sinY + iz * cosY).normalize()
   }
@@ -7912,7 +7952,7 @@ function boot() {
 
     if (!isBlockingModalOpen()) {
       const moveInput = computeMoveInput()
-      const sprinting = isKeybindHeld('sprint')
+      const sprinting = isKeybindHeld('sprint') || Boolean(mobileCtrl?.isEnabled() && mobileCtrl.getMoveVector().sprint)
       const crouching = sceneMode === 'raid' && (stealthToggle || keys.has('ControlLeft') || keys.has('ControlRight'))
 
       if (sceneMode === 'camp') {
@@ -8272,6 +8312,15 @@ function boot() {
     pixelRenderer.updateCamera(camTarget, camYaw, camPitch + sPitch, Math.max(6.8, camZoom + sZoom), shakeOffset)
     pixelRenderer.render(scene, camTarget, world.waterMeshes)
     if (cutsceneOpen) drawOpeningAtmosphere(cutsceneCanvas, cutsceneIdx, simTime)
+
+    if (mobileCtrl) {
+      mobileCtrl.syncUI({
+        visible: !titleOpen && !loadingBusy && !isBlockingModalOpen() && !outcomeStinger,
+        sceneMode,
+        activeInteract,
+        stealthOn: stealthToggle,
+      })
+    }
 
     if (!titleOpen) {
       const shownInteract = isBlockingModalOpen() ? null : activeInteract
